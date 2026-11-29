@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
 export interface CartItem {
   id: string;
@@ -18,7 +18,29 @@ interface CartContextType {
   count: number;
 }
 
+const CART_STORAGE_KEY = "concept-cleaning-shop-cart";
 const CartContext = createContext<CartContextType | null>(null);
+
+const readSavedCart = (): CartItem[] => {
+  try {
+    const saved = localStorage.getItem(CART_STORAGE_KEY);
+    if (!saved) return [];
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is CartItem =>
+      item !== null &&
+      typeof item === "object" &&
+      typeof item.id === "string" &&
+      typeof item.name === "string" &&
+      typeof item.price === "number" &&
+      (typeof item.image_url === "string" || item.image_url === null) &&
+      Number.isInteger(item.qty) &&
+      item.qty > 0
+    );
+  } catch {
+    return [];
+  }
+};
 
 export const useCart = () => {
   const ctx = useContext(CartContext);
@@ -27,7 +49,15 @@ export const useCart = () => {
 };
 
 export const CartProvider = ({ children }: { children: ReactNode }) => {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(readSavedCart);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Cart remains usable for this session if browser storage is unavailable.
+    }
+  }, [items]);
 
   const addItem = (product: Omit<CartItem, "qty">) => {
     setItems((prev) => {
