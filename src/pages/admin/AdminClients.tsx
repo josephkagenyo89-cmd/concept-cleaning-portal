@@ -6,14 +6,14 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Phone, MessageCircle, Eye, Users, UserPlus, Pencil, Trash2 } from 'lucide-react';
+import { Search, Phone, MessageCircle, Eye, Users, UserPlus, Pencil, Trash2, ShieldCheck, ShieldX, RefreshCw } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/use-toast';
 import CreateClientDialog from '@/components/booking/CreateClientDialog';
 
-type Client = {
+type LinkRequest = { id: string; user_id: string; full_name: string; phone: string; email: string | null; created_at: string; status: string; };\n\ntype Client = {
   id: string;
   client_code: string | null;
   full_name: string;
@@ -51,7 +51,7 @@ export default function AdminClients() {
   const [editTarget, setEditTarget] = useState<Client | null>(null);
   const [editForm, setEditForm] = useState({ full_name: '', client_type: 'individual' as 'individual' | 'company', company_name: '', contact_person: '', kra_pin: '', email: '', phone: '', location: '' });
   const [editSaving, setEditSaving] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);\n  const [linkRequests, setLinkRequests] = useState<LinkRequest[]>([]);\n  const [linkCandidates, setLinkCandidates] = useState<Client[]>([]);\n  const [selectedLinks, setSelectedLinks] = useState<Record<string, string>>({});\n  const [reviewingLink, setReviewingLink] = useState<string | null>(null);
 
   useEffect(() => {
     loadClients();
@@ -63,7 +63,7 @@ export default function AdminClients() {
     if (user) {
       const { data } = await supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle();
       if (data && (data.role === 'admin' || data.role === 'super_admin')) {
-        setIsAdmin(true);
+        setIsAdmin(true);\n        loadAccountLinkRequests();
       }
     }
   };
@@ -85,7 +85,42 @@ export default function AdminClients() {
     setLoading(false);
   };
 
-  const deleteClient = async (clientId: string, clientName: string) => {
+\n  const loadAccountLinkRequests = async () => {
+    const { data, error } = await supabase.from('customer_account_link_requests')
+      .select('id,user_id,full_name,phone,email,created_at,status')
+      .eq('status', 'pending').order('created_at', { ascending: true });
+    if (error) { toast({ title: 'Could not load account-link requests', description: error.message, variant: 'destructive' }); return; }
+    setLinkRequests((data ?? []) as LinkRequest[]);
+    const { data: candidates, error: candidateError } = await supabase.from('clients')
+      .select('*').is('user_id', null).order('created_at', { ascending: false });
+    if (candidateError) { toast({ title: 'Could not load unlinked CRM clients', description: candidateError.message, variant: 'destructive' }); return; }
+    setLinkCandidates((candidates ?? []) as Client[]);
+  };
+
+  const reviewAccountLink = async (requestId: string, decision: 'approve' | 'reject') => {
+    const clientId = selectedLinks[requestId];
+    if (decision === 'approve' && !clientId) {
+      toast({ title: 'Select the verified CRM client first', variant: 'destructive' });
+      return;
+    }
+    if (decision === 'approve') {
+      const chosen = linkCandidates.find(client => client.id === clientId);
+      if (!chosen || !confirm(`Confirm that ${chosen.full_name} (${chosen.phone}) is the correct CRM record for this account request? Please verify identity with the customer before approving.`)) return;
+    } else if (!confirm('Reject this customer account-link request?')) return;
+    setReviewingLink(requestId);
+    const { error } = await supabase.rpc(
+      decision === 'approve' ? 'approve_customer_account_link' : 'reject_customer_account_link',
+      decision === 'approve' ? { p_request_id: requestId, p_client_id: clientId } : { p_request_id: requestId, p_review_notes: 'Rejected by staff after review' }
+    );
+    setReviewingLink(null);
+    if (error) {
+      toast({ title: 'Account-link review failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    toast({ title: decision === 'approve' ? 'Customer account linked' : 'Account-link request rejected' });
+    await Promise.all([loadAccountLinkRequests(), loadClients()]);
+  };
+\n  const deleteClient = async (clientId: string, clientName: string) => {
     if (!confirm(`Are you sure you want to permanently delete "${clientName}" and ALL associated records?`)) return;
     try {
       // Delete related records
@@ -188,7 +223,54 @@ export default function AdminClients() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+\n      {isAdmin && (
+        <Card>
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Customer account verification</h2>
+                <p className="text-xs text-muted-foreground">Manually verify identity and select the correct existing CRM record before linking.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{linkRequests.length} pending</Badge>
+                <Button variant="outline" size="sm" onClick={loadAccountLinkRequests}><RefreshCw className="h-3.5 w-3.5" /></Button>
+              </div>
+            </div>
+            {linkRequests.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-3">No pending account-link requests.</p>
+            ) : linkRequests.map(request => (
+              <div key={request.id} className="rounded-lg border p-3 space-y-3">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{request.full_name}</p>
+                    <p className="text-sm text-muted-foreground">{request.phone}{request.email ? ` · ${request.email}` : ''}</p>
+                    <p className="text-xs text-muted-foreground">Requested {new Date(request.created_at).toLocaleString()}</p>
+                  </div>
+                  <Badge variant="outline">Pending verification</Badge>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Choose the verified existing CRM client</label>
+                  <Select value={selectedLinks[request.id] ?? ''} onValueChange={value => setSelectedLinks(prev => ({ ...prev, [request.id]: value }))}>
+                    <SelectTrigger><SelectValue placeholder="Select CRM client — do not rely on phone match alone" /></SelectTrigger>
+                    <SelectContent>
+                      {linkCandidates.map(client => <SelectItem key={client.id} value={client.id}>{client.full_name} · {client.phone}{client.client_code ? ` · ${client.client_code}` : ''}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => reviewAccountLink(request.id, 'approve')} disabled={reviewingLink === request.id || !selectedLinks[request.id]}>
+                    <ShieldCheck className="h-3.5 w-3.5 mr-1" /> {reviewingLink === request.id ? 'Processing…' : 'Approve & link'}
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => reviewAccountLink(request.id, 'reject')} disabled={reviewingLink === request.id}>
+                    <ShieldX className="h-3.5 w-3.5 mr-1" /> Reject
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+\n      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Total', value: stats.total, color: 'text-foreground' },
           { label: 'VIP', value: stats.vip, color: 'text-amber-600' },
