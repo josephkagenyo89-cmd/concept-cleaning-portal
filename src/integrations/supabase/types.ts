@@ -1040,9 +1040,70 @@ export type Database = {
           },
         ]
       }
+      booking_engine_package_items: {
+        Row: {
+          active: boolean
+          complimentary: boolean
+          created_at: string
+          display_order: number
+          id: string
+          individual_price: number | null
+          item_label: string | null
+          offer_id: string
+          quantity: number
+          service_id: string
+          size_label: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          complimentary?: boolean
+          created_at?: string
+          display_order?: number
+          id?: string
+          individual_price?: number | null
+          item_label?: string | null
+          offer_id: string
+          quantity?: number
+          service_id: string
+          size_label?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          complimentary?: boolean
+          created_at?: string
+          display_order?: number
+          id?: string
+          individual_price?: number | null
+          item_label?: string | null
+          offer_id?: string
+          quantity?: number
+          service_id?: string
+          size_label?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_engine_package_items_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "booking_engine_value_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_engine_package_items_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_engine_pricing_rules: {
         Row: {
           active: boolean
+          conditions: Json
           created_at: string
           created_by: string | null
           currency: string
@@ -1059,6 +1120,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          conditions?: Json
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -1075,6 +1137,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          conditions?: Json
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -1147,8 +1210,63 @@ export type Database = {
           },
         ]
       }
+      booking_engine_question_templates: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          description: string | null
+          display_order: number
+          id: string
+          input_type: string
+          label: string
+          options: Json
+          prompt_group: string | null
+          question_key: string
+          required_default: boolean
+          updated_at: string
+          updated_by: string | null
+          validation_rules: Json
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          id?: string
+          input_type: string
+          label: string
+          options?: Json
+          prompt_group?: string | null
+          question_key: string
+          required_default?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          validation_rules?: Json
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          id?: string
+          input_type?: string
+          label?: string
+          options?: Json
+          prompt_group?: string | null
+          question_key?: string
+          required_default?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          validation_rules?: Json
+        }
+        Relationships: []
+      }
       booking_engine_questions: {
         Row: {
+          active: boolean
           created_at: string
           description: string | null
           display_order: number
@@ -1157,11 +1275,14 @@ export type Database = {
           label: string
           options: Json
           question_key: string
+          question_template_id: string | null
           required: boolean
           service_config_id: string
           updated_at: string
+          validation_rules: Json
         }
         Insert: {
+          active?: boolean
           created_at?: string
           description?: string | null
           display_order?: number
@@ -1170,11 +1291,14 @@ export type Database = {
           label: string
           options?: Json
           question_key: string
+          question_template_id?: string | null
           required?: boolean
           service_config_id: string
           updated_at?: string
+          validation_rules?: Json
         }
         Update: {
+          active?: boolean
           created_at?: string
           description?: string | null
           display_order?: number
@@ -1183,11 +1307,20 @@ export type Database = {
           label?: string
           options?: Json
           question_key?: string
+          question_template_id?: string | null
           required?: boolean
           service_config_id?: string
           updated_at?: string
+          validation_rules?: Json
         }
         Relationships: [
+          {
+            foreignKeyName: "booking_engine_questions_question_template_id_fkey"
+            columns: ["question_template_id"]
+            isOneToOne: false
+            referencedRelation: "booking_engine_question_templates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "booking_engine_questions_service_config_id_fkey"
             columns: ["service_config_id"]
@@ -1332,6 +1465,58 @@ export type Database = {
           },
         ]
       }
+      booking_engine_request_offers: {
+        Row: {
+          created_at: string
+          id: string
+          offer_id: string | null
+          offer_snapshot: Json
+          request_id: string
+          request_item_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          offer_id?: string | null
+          offer_snapshot: Json
+          request_id: string
+          request_item_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          offer_id?: string | null
+          offer_snapshot?: Json
+          request_id?: string
+          request_item_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_engine_request_offers_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "booking_engine_value_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_engine_request_offers_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "booking_engine_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_engine_request_offers_request_item_id_fkey"
+            columns: ["request_item_id"]
+            isOneToOne: true
+            referencedRelation: "booking_engine_request_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_engine_request_photos: {
         Row: {
           created_at: string
@@ -1394,6 +1579,8 @@ export type Database = {
       }
       booking_engine_requests: {
         Row: {
+          assigned_at: string | null
+          assigned_to: string | null
           converted_at: string | null
           converted_booking_id: string | null
           created_at: string
@@ -1404,6 +1591,7 @@ export type Database = {
           dialogue_transcript: Json | null
           extracted_facts: Json | null
           id: string
+          lead_id: string | null
           original_customer_request: string | null
           quotation_id: string | null
           request_number: string
@@ -1417,6 +1605,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          assigned_at?: string | null
+          assigned_to?: string | null
           converted_at?: string | null
           converted_booking_id?: string | null
           created_at?: string
@@ -1427,6 +1617,7 @@ export type Database = {
           dialogue_transcript?: Json | null
           extracted_facts?: Json | null
           id?: string
+          lead_id?: string | null
           original_customer_request?: string | null
           quotation_id?: string | null
           request_number?: string
@@ -1440,6 +1631,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          assigned_at?: string | null
+          assigned_to?: string | null
           converted_at?: string | null
           converted_booking_id?: string | null
           created_at?: string
@@ -1450,6 +1643,7 @@ export type Database = {
           dialogue_transcript?: Json | null
           extracted_facts?: Json | null
           id?: string
+          lead_id?: string | null
           original_customer_request?: string | null
           quotation_id?: string | null
           request_number?: string
@@ -1475,6 +1669,13 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_engine_requests_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
             referencedColumns: ["id"]
           },
           {
@@ -1696,6 +1897,146 @@ export type Database = {
           },
         ]
       }
+      booking_engine_setup_step_approvals: {
+        Row: {
+          approved_at: string
+          approved_by: string
+          service_config_id: string
+          skipped: boolean
+          snapshot_hash: string
+          step_key: string
+        }
+        Insert: {
+          approved_at?: string
+          approved_by: string
+          service_config_id: string
+          skipped?: boolean
+          snapshot_hash: string
+          step_key: string
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string
+          service_config_id?: string
+          skipped?: boolean
+          snapshot_hash?: string
+          step_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_engine_setup_step_approvals_service_config_id_fkey"
+            columns: ["service_config_id"]
+            isOneToOne: false
+            referencedRelation: "booking_engine_service_config"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_engine_value_offer_services: {
+        Row: {
+          created_at: string
+          id: string
+          offer_id: string
+          quantity: number
+          relationship: string
+          service_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          offer_id: string
+          quantity?: number
+          relationship: string
+          service_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          offer_id?: string
+          quantity?: number
+          relationship?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_engine_value_offer_services_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "booking_engine_value_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_engine_value_offer_services_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_engine_value_offers: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          currency: string
+          description: string | null
+          display_order: number
+          ends_at: string | null
+          featured: boolean
+          id: string
+          offer_key: string
+          offer_type: string
+          price_mode: string
+          price_value: number | null
+          starts_at: string | null
+          terms: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          display_order?: number
+          ends_at?: string | null
+          featured?: boolean
+          id?: string
+          offer_key: string
+          offer_type: string
+          price_mode?: string
+          price_value?: number | null
+          starts_at?: string | null
+          terms?: string | null
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          display_order?: number
+          ends_at?: string | null
+          featured?: boolean
+          id?: string
+          offer_key?: string
+          offer_type?: string
+          price_mode?: string
+          price_value?: number | null
+          starts_at?: string | null
+          terms?: string | null
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       bookings: {
         Row: {
           agent_id: string
@@ -1711,6 +2052,8 @@ export type Database = {
           client_signed_at: string | null
           commission_created: boolean
           completion_percent: number | null
+          contract_id: string | null
+          contract_site_id: string | null
           created_at: string
           created_by_name: string | null
           created_by_role: string | null
@@ -1741,6 +2084,7 @@ export type Database = {
           salesperson_role: string | null
           service_date: string
           service_id: string
+          service_time: string | null
           size_sqm: number | null
           staff_signature: string | null
           staff_signed_at: string | null
@@ -1764,6 +2108,8 @@ export type Database = {
           client_signed_at?: string | null
           commission_created?: boolean
           completion_percent?: number | null
+          contract_id?: string | null
+          contract_site_id?: string | null
           created_at?: string
           created_by_name?: string | null
           created_by_role?: string | null
@@ -1794,6 +2140,7 @@ export type Database = {
           salesperson_role?: string | null
           service_date: string
           service_id: string
+          service_time?: string | null
           size_sqm?: number | null
           staff_signature?: string | null
           staff_signed_at?: string | null
@@ -1817,6 +2164,8 @@ export type Database = {
           client_signed_at?: string | null
           commission_created?: boolean
           completion_percent?: number | null
+          contract_id?: string | null
+          contract_site_id?: string | null
           created_at?: string
           created_by_name?: string | null
           created_by_role?: string | null
@@ -1847,6 +2196,7 @@ export type Database = {
           salesperson_role?: string | null
           service_date?: string
           service_id?: string
+          service_time?: string | null
           size_sqm?: number | null
           staff_signature?: string | null
           staff_signed_at?: string | null
@@ -1865,6 +2215,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "bookings_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_contract_site_id_fkey"
+            columns: ["contract_site_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_sites"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "bookings_service_id_fkey"
             columns: ["service_id"]
             isOneToOne: false
@@ -1880,13 +2244,13 @@ export type Database = {
           client_type: string
           company_name: string | null
           contact_person: string | null
-          kra_pin: string | null
           created_at: string
           created_by: string
           created_by_role: string
           email: string | null
           full_name: string
           id: string
+          kra_pin: string | null
           last_booking_date: string | null
           local_id: string | null
           location: string | null
@@ -1904,13 +2268,13 @@ export type Database = {
           client_type?: string
           company_name?: string | null
           contact_person?: string | null
-          kra_pin?: string | null
           created_at?: string
           created_by: string
           created_by_role?: string
           email?: string | null
           full_name: string
           id?: string
+          kra_pin?: string | null
           last_booking_date?: string | null
           local_id?: string | null
           location?: string | null
@@ -1928,13 +2292,13 @@ export type Database = {
           client_type?: string
           company_name?: string | null
           contact_person?: string | null
-          kra_pin?: string | null
           created_at?: string
           created_by?: string
           created_by_role?: string
           email?: string | null
           full_name?: string
           id?: string
+          kra_pin?: string | null
           last_booking_date?: string | null
           local_id?: string | null
           location?: string | null
@@ -1947,6 +2311,78 @@ export type Database = {
           whatsapp_number?: string | null
         }
         Relationships: []
+      }
+      commercial_enquiries: {
+        Row: {
+          company_name: string | null
+          contract_preference: string
+          created_at: string
+          email: string | null
+          frequency: string | null
+          full_name: string
+          id: string
+          lead_id: string | null
+          location: string | null
+          message: string | null
+          phone: string
+          property_size: string | null
+          service_id: string | null
+          service_interest: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          company_name?: string | null
+          contract_preference?: string
+          created_at?: string
+          email?: string | null
+          frequency?: string | null
+          full_name: string
+          id?: string
+          lead_id?: string | null
+          location?: string | null
+          message?: string | null
+          phone: string
+          property_size?: string | null
+          service_id?: string | null
+          service_interest?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          company_name?: string | null
+          contract_preference?: string
+          created_at?: string
+          email?: string | null
+          frequency?: string | null
+          full_name?: string
+          id?: string
+          lead_id?: string | null
+          location?: string | null
+          message?: string | null
+          phone?: string
+          property_size?: string | null
+          service_id?: string | null
+          service_interest?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_enquiries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_enquiries_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       commissions: {
         Row: {
@@ -2127,10 +2563,94 @@ export type Database = {
           },
         ]
       }
+      customer_account_link_requests: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          phone: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          phone: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          phone?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_account_link_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_booking_drafts: {
+        Row: {
+          client_id: string | null
+          draft_payload: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_id?: string | null
+          draft_payload?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          draft_payload?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_booking_drafts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_feedback: {
         Row: {
           agent_id: string | null
           agent_name: string | null
+          approved_at: string | null
+          approved_by: string | null
           booking_id: string | null
           client_id: string | null
           client_name: string
@@ -2138,15 +2658,21 @@ export type Database = {
           created_at: string
           id: string
           is_complaint: boolean
+          is_featured: boolean
           local_id: string | null
+          public_display_consent: boolean
+          publication_status: string
           rating: number
           service_name: string | null
+          source: string
           submitted_by: string | null
           submitted_by_role: string | null
         }
         Insert: {
           agent_id?: string | null
           agent_name?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
           booking_id?: string | null
           client_id?: string | null
           client_name: string
@@ -2154,15 +2680,21 @@ export type Database = {
           created_at?: string
           id?: string
           is_complaint?: boolean
+          is_featured?: boolean
           local_id?: string | null
+          public_display_consent?: boolean
+          publication_status?: string
           rating: number
           service_name?: string | null
+          source?: string
           submitted_by?: string | null
           submitted_by_role?: string | null
         }
         Update: {
           agent_id?: string | null
           agent_name?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
           booking_id?: string | null
           client_id?: string | null
           client_name?: string
@@ -2170,13 +2702,61 @@ export type Database = {
           created_at?: string
           id?: string
           is_complaint?: boolean
+          is_featured?: boolean
           local_id?: string | null
+          public_display_consent?: boolean
+          publication_status?: string
           rating?: number
           service_name?: string | null
+          source?: string
           submitted_by?: string | null
           submitted_by_role?: string | null
         }
         Relationships: []
+      }
+      customer_loyalty_accounts: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          id: string
+          lifetime_spend: number
+          membership_tier: string
+          points_balance: number
+          referral_code: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          lifetime_spend?: number
+          membership_tier?: string
+          points_balance?: number
+          referral_code?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          lifetime_spend?: number
+          membership_tier?: string
+          points_balance?: number
+          referral_code?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_loyalty_accounts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       customer_notifications: {
         Row: {
@@ -2221,6 +2801,209 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      customer_properties: {
+        Row: {
+          address: string | null
+          bedrooms: number | null
+          client_id: string | null
+          county: string | null
+          created_at: string
+          estate: string | null
+          floors: number | null
+          gate_notes: string | null
+          id: string
+          maps_url: string | null
+          name: string
+          notes: string | null
+          parking_notes: string | null
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          address?: string | null
+          bedrooms?: number | null
+          client_id?: string | null
+          county?: string | null
+          created_at?: string
+          estate?: string | null
+          floors?: number | null
+          gate_notes?: string | null
+          id?: string
+          maps_url?: string | null
+          name: string
+          notes?: string | null
+          parking_notes?: string | null
+          type?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          bedrooms?: number | null
+          client_id?: string | null
+          county?: string | null
+          created_at?: string
+          estate?: string | null
+          floors?: number | null
+          gate_notes?: string | null
+          id?: string
+          maps_url?: string | null
+          name?: string
+          notes?: string | null
+          parking_notes?: string | null
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_properties_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_property_assets: {
+        Row: {
+          category: string
+          client_id: string | null
+          created_at: string
+          id: string
+          last_cleaned_at: string | null
+          material: string | null
+          name: string
+          notes: string | null
+          property_id: string
+          room: string
+          size: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          last_cleaned_at?: string | null
+          material?: string | null
+          name: string
+          notes?: string | null
+          property_id: string
+          room?: string
+          size?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          last_cleaned_at?: string | null
+          material?: string | null
+          name?: string
+          notes?: string | null
+          property_id?: string
+          room?: string
+          size?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_property_assets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_property_assets_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "customer_properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_referrals: {
+        Row: {
+          created_at: string
+          id: string
+          referral_code: string
+          referred_user_id: string
+          referrer_user_id: string
+          rewarded_at: string | null
+          status: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          referral_code: string
+          referred_user_id: string
+          referrer_user_id: string
+          rewarded_at?: string | null
+          status?: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          referral_code?: string
+          referred_user_id?: string
+          referrer_user_id?: string
+          rewarded_at?: string | null
+          status?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      delivery_zones: {
+        Row: {
+          county: string | null
+          created_at: string
+          delivery_fee: number
+          estimated_delivery_days: number
+          id: string
+          is_active: boolean
+          locations: string[]
+          minimum_order_amount: number
+          sort_order: number
+          updated_at: string
+          zone_name: string
+        }
+        Insert: {
+          county?: string | null
+          created_at?: string
+          delivery_fee?: number
+          estimated_delivery_days?: number
+          id?: string
+          is_active?: boolean
+          locations?: string[]
+          minimum_order_amount?: number
+          sort_order?: number
+          updated_at?: string
+          zone_name: string
+        }
+        Update: {
+          county?: string | null
+          created_at?: string
+          delivery_fee?: number
+          estimated_delivery_days?: number
+          id?: string
+          is_active?: boolean
+          locations?: string[]
+          minimum_order_amount?: number
+          sort_order?: number
+          updated_at?: string
+          zone_name?: string
+        }
+        Relationships: []
       }
       documents: {
         Row: {
@@ -2717,6 +3500,9 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           category: string
+          contract_id: string | null
+          contract_site_id: string | null
+          contract_visit_id: string | null
           created_at: string
           created_by: string
           date: string
@@ -2738,6 +3524,9 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           category?: string
+          contract_id?: string | null
+          contract_site_id?: string | null
+          contract_visit_id?: string | null
           created_at?: string
           created_by: string
           date?: string
@@ -2759,6 +3548,9 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           category?: string
+          contract_id?: string | null
+          contract_site_id?: string | null
+          contract_visit_id?: string | null
           created_at?: string
           created_by?: string
           date?: string
@@ -2775,6 +3567,27 @@ export type Database = {
           supplier_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "expenses_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_contract_site_id_fkey"
+            columns: ["contract_site_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_contract_visit_id_fkey"
+            columns: ["contract_visit_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_visits"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "expenses_petty_cash_fund_id_fkey"
             columns: ["petty_cash_fund_id"]
@@ -3139,6 +3952,8 @@ export type Database = {
           client_id: string | null
           client_name: string
           client_phone: string | null
+          contract_id: string | null
+          contract_site_id: string | null
           created_at: string
           created_by: string
           date: string
@@ -3174,6 +3989,8 @@ export type Database = {
           client_id?: string | null
           client_name: string
           client_phone?: string | null
+          contract_id?: string | null
+          contract_site_id?: string | null
           created_at?: string
           created_by: string
           date?: string
@@ -3209,6 +4026,8 @@ export type Database = {
           client_id?: string | null
           client_name?: string
           client_phone?: string | null
+          contract_id?: string | null
+          contract_site_id?: string | null
           created_at?: string
           created_by?: string
           date?: string
@@ -3249,6 +4068,20 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_contract_site_id_fkey"
+            columns: ["contract_site_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_sites"
             referencedColumns: ["id"]
           },
         ]
@@ -4248,6 +5081,8 @@ export type Database = {
           client_phone: string | null
           client_signature: string | null
           client_signed_at: string | null
+          contract_id: string | null
+          contract_site_id: string | null
           created_at: string
           created_by: string
           created_by_name: string | null
@@ -4274,6 +5109,8 @@ export type Database = {
           client_phone?: string | null
           client_signature?: string | null
           client_signed_at?: string | null
+          contract_id?: string | null
+          contract_site_id?: string | null
           created_at?: string
           created_by: string
           created_by_name?: string | null
@@ -4300,6 +5137,8 @@ export type Database = {
           client_phone?: string | null
           client_signature?: string | null
           client_signed_at?: string | null
+          contract_id?: string | null
+          contract_site_id?: string | null
           created_at?: string
           created_by?: string
           created_by_name?: string | null
@@ -4318,7 +5157,22 @@ export type Database = {
           technician_name?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pest_jobs_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pest_jobs_contract_site_id_fkey"
+            columns: ["contract_site_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_sites"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pest_photos: {
         Row: {
@@ -4584,6 +5438,66 @@ export type Database = {
           },
         ]
       }
+      portfolio_posts: {
+        Row: {
+          after_image_url: string | null
+          before_image_url: string | null
+          category: string | null
+          content: string | null
+          cover_image_url: string | null
+          created_at: string
+          created_by: string | null
+          gallery_image_urls: string[]
+          id: string
+          is_published: boolean
+          location_label: string | null
+          published_at: string | null
+          slug: string
+          sort_order: number
+          summary: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          after_image_url?: string | null
+          before_image_url?: string | null
+          category?: string | null
+          content?: string | null
+          cover_image_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          gallery_image_urls?: string[]
+          id?: string
+          is_published?: boolean
+          location_label?: string | null
+          published_at?: string | null
+          slug: string
+          sort_order?: number
+          summary?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          after_image_url?: string | null
+          before_image_url?: string | null
+          category?: string | null
+          content?: string | null
+          cover_image_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          gallery_image_urls?: string[]
+          id?: string
+          is_published?: boolean
+          location_label?: string | null
+          published_at?: string | null
+          slug?: string
+          sort_order?: number
+          summary?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profile_edit_requests: {
         Row: {
           created_at: string
@@ -4667,6 +5581,7 @@ export type Database = {
           client_id: string | null
           client_name: string
           client_phone: string
+          contract_id: string | null
           created_at: string
           created_by: string
           created_by_name: string
@@ -4693,6 +5608,7 @@ export type Database = {
           client_id?: string | null
           client_name: string
           client_phone: string
+          contract_id?: string | null
           created_at?: string
           created_by: string
           created_by_name: string
@@ -4719,6 +5635,7 @@ export type Database = {
           client_id?: string | null
           client_name?: string
           client_phone?: string
+          contract_id?: string | null
           created_at?: string
           created_by?: string
           created_by_name?: string
@@ -4747,6 +5664,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotations_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
             referencedColumns: ["id"]
           },
           {
@@ -4914,6 +5838,347 @@ export type Database = {
         }
         Relationships: []
       }
+      service_contract_schedules: {
+        Row: {
+          contract_id: string
+          created_at: string
+          created_by: string
+          end_date: string | null
+          frequency: string
+          id: string
+          interval_count: number
+          notes: string | null
+          preferred_time: string | null
+          service_description: string
+          service_id: string | null
+          site_id: string | null
+          start_date: string
+          status: string
+          updated_at: string
+          visits_per_cycle: number
+          weekday: number | null
+        }
+        Insert: {
+          contract_id: string
+          created_at?: string
+          created_by: string
+          end_date?: string | null
+          frequency: string
+          id?: string
+          interval_count?: number
+          notes?: string | null
+          preferred_time?: string | null
+          service_description: string
+          service_id?: string | null
+          site_id?: string | null
+          start_date: string
+          status?: string
+          updated_at?: string
+          visits_per_cycle?: number
+          weekday?: number | null
+        }
+        Update: {
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          interval_count?: number
+          notes?: string | null
+          preferred_time?: string | null
+          service_description?: string
+          service_id?: string | null
+          site_id?: string | null
+          start_date?: string
+          status?: string
+          updated_at?: string
+          visits_per_cycle?: number
+          weekday?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_schedules_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_schedules_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_schedules_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contract_sites: {
+        Row: {
+          address: string
+          area_sqm: number | null
+          contact_name: string | null
+          contact_phone: string | null
+          contract_id: string
+          created_at: string
+          id: string
+          is_active: boolean
+          notes: string | null
+          site_name: string
+          updated_at: string
+        }
+        Insert: {
+          address: string
+          area_sqm?: number | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          contract_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          site_name: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          area_sqm?: number | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          contract_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          site_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_sites_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contract_visits: {
+        Row: {
+          booking_id: string | null
+          completed_at: string | null
+          contract_id: string
+          created_at: string
+          created_by: string
+          equipment_cost: number
+          fixed_staff_cost: number
+          id: string
+          notes: string | null
+          other_cost: number
+          pest_job_id: string | null
+          schedule_id: string | null
+          scheduled_date: string
+          site_id: string | null
+          status: string
+          supplies_cost: number
+          total_direct_cost: number | null
+          transport_cost: number
+          updated_at: string
+        }
+        Insert: {
+          booking_id?: string | null
+          completed_at?: string | null
+          contract_id: string
+          created_at?: string
+          created_by: string
+          equipment_cost?: number
+          fixed_staff_cost?: number
+          id?: string
+          notes?: string | null
+          other_cost?: number
+          pest_job_id?: string | null
+          schedule_id?: string | null
+          scheduled_date: string
+          site_id?: string | null
+          status?: string
+          supplies_cost?: number
+          total_direct_cost?: number | null
+          transport_cost?: number
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string | null
+          completed_at?: string | null
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          equipment_cost?: number
+          fixed_staff_cost?: number
+          id?: string
+          notes?: string | null
+          other_cost?: number
+          pest_job_id?: string | null
+          schedule_id?: string | null
+          scheduled_date?: string
+          site_id?: string | null
+          status?: string
+          supplies_cost?: number
+          total_direct_cost?: number | null
+          transport_cost?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_visits_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_visits_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_visits_pest_job_id_fkey"
+            columns: ["pest_job_id"]
+            isOneToOne: false
+            referencedRelation: "pest_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_visits_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_visits_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contracts: {
+        Row: {
+          approval_note: string | null
+          approval_status: string
+          approved_at: string | null
+          approved_by: string | null
+          billing_address: string | null
+          billing_contact_name: string | null
+          billing_email: string | null
+          billing_frequency: string
+          billing_phone: string | null
+          client_id: string
+          company_legal_name: string
+          company_registration_number: string | null
+          contract_number: string
+          created_at: string
+          created_by: string
+          end_date: string | null
+          fixed_monthly_fee: number
+          hybrid_fixed_fee: number
+          hybrid_per_sqm_rate: number
+          hybrid_visit_rate: number
+          id: string
+          payment_terms_days: number | null
+          per_sqm_rate: number
+          per_visit_rate: number
+          pricing_model: string
+          renewal_notice_days: number | null
+          scope_of_work: string
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          approval_note?: string | null
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          billing_address?: string | null
+          billing_contact_name?: string | null
+          billing_email?: string | null
+          billing_frequency: string
+          billing_phone?: string | null
+          client_id: string
+          company_legal_name: string
+          company_registration_number?: string | null
+          contract_number?: string
+          created_at?: string
+          created_by: string
+          end_date?: string | null
+          fixed_monthly_fee?: number
+          hybrid_fixed_fee?: number
+          hybrid_per_sqm_rate?: number
+          hybrid_visit_rate?: number
+          id?: string
+          payment_terms_days?: number | null
+          per_sqm_rate?: number
+          per_visit_rate?: number
+          pricing_model: string
+          renewal_notice_days?: number | null
+          scope_of_work: string
+          start_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          approval_note?: string | null
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          billing_address?: string | null
+          billing_contact_name?: string | null
+          billing_email?: string | null
+          billing_frequency?: string
+          billing_phone?: string | null
+          client_id?: string
+          company_legal_name?: string
+          company_registration_number?: string | null
+          contract_number?: string
+          created_at?: string
+          created_by?: string
+          end_date?: string | null
+          fixed_monthly_fee?: number
+          hybrid_fixed_fee?: number
+          hybrid_per_sqm_rate?: number
+          hybrid_visit_rate?: number
+          id?: string
+          payment_terms_days?: number | null
+          per_sqm_rate?: number
+          per_visit_rate?: number
+          pricing_model?: string
+          renewal_notice_days?: number | null
+          scope_of_work?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contracts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       services: {
         Row: {
           base_price: number
@@ -5000,6 +6265,207 @@ export type Database = {
           },
         ]
       }
+      shop_order_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_total: number
+          order_id: string
+          product_id: string | null
+          product_name: string
+          product_sku: string | null
+          quantity: number
+          unit_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          line_total: number
+          order_id: string
+          product_id?: string | null
+          product_name: string
+          product_sku?: string | null
+          quantity: number
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_total?: number
+          order_id?: string
+          product_id?: string | null
+          product_name?: string
+          product_sku?: string | null
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "shop_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_orders: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          customer_email: string | null
+          customer_name: string
+          customer_notes: string | null
+          customer_phone: string
+          delivery_address: string
+          delivery_fee: number
+          delivery_instructions: string | null
+          delivery_zone_id: string | null
+          discount_amount: number
+          guest_access_token_hash: string | null
+          id: string
+          order_number: string
+          order_status: string
+          payment_method: string | null
+          payment_reference: string | null
+          payment_status: string
+          staff_notes: string | null
+          subtotal: number
+          total_amount: number
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name: string
+          customer_notes?: string | null
+          customer_phone: string
+          delivery_address: string
+          delivery_fee?: number
+          delivery_instructions?: string | null
+          delivery_zone_id?: string | null
+          discount_amount?: number
+          guest_access_token_hash?: string | null
+          id?: string
+          order_number?: string
+          order_status?: string
+          payment_method?: string | null
+          payment_reference?: string | null
+          payment_status?: string
+          staff_notes?: string | null
+          subtotal: number
+          total_amount: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name?: string
+          customer_notes?: string | null
+          customer_phone?: string
+          delivery_address?: string
+          delivery_fee?: number
+          delivery_instructions?: string | null
+          delivery_zone_id?: string | null
+          discount_amount?: number
+          guest_access_token_hash?: string | null
+          id?: string
+          order_number?: string
+          order_status?: string
+          payment_method?: string | null
+          payment_reference?: string | null
+          payment_status?: string
+          staff_notes?: string | null
+          subtotal?: number
+          total_amount?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_orders_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_orders_delivery_zone_id_fkey"
+            columns: ["delivery_zone_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_zones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_products: {
+        Row: {
+          category: string | null
+          compare_at_price: number | null
+          created_at: string
+          description: string | null
+          id: string
+          image_url: string | null
+          image_urls: string[]
+          is_active: boolean
+          name: string
+          price: number
+          sku: string | null
+          slug: string
+          sort_order: number
+          stock_quantity: number
+          track_inventory: boolean
+          updated_at: string
+        }
+        Insert: {
+          category?: string | null
+          compare_at_price?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          image_urls?: string[]
+          is_active?: boolean
+          name: string
+          price: number
+          sku?: string | null
+          slug: string
+          sort_order?: number
+          stock_quantity?: number
+          track_inventory?: boolean
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          compare_at_price?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          image_urls?: string[]
+          is_active?: boolean
+          name?: string
+          price?: number
+          sku?: string | null
+          slug?: string
+          sort_order?: number
+          stock_quantity?: number
+          track_inventory?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       signature_tokens: {
         Row: {
           booking_id: string
@@ -5069,6 +6535,261 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           use_tls?: boolean
+        }
+        Relationships: []
+      }
+      sponsored_campaign_billing_records: {
+        Row: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          due_at: string | null
+          id: string
+          issued_at: string | null
+          notes: string | null
+          paid_at: string | null
+          payment_method: string | null
+          payment_reference: string | null
+          record_type: string
+          reference_number: string
+          status: string
+        }
+        Insert: {
+          amount: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          due_at?: string | null
+          id?: string
+          issued_at?: string | null
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_reference?: string | null
+          record_type: string
+          reference_number: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          due_at?: string | null
+          id?: string
+          issued_at?: string | null
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_reference?: string | null
+          record_type?: string
+          reference_number?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsored_campaign_billing_records_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "sponsored_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sponsored_campaign_events: {
+        Row: {
+          booking_id: string | null
+          campaign_id: string
+          event_type: string
+          id: number
+          occurred_at: string
+          placement_id: string | null
+          session_key: string | null
+          source_path: string | null
+        }
+        Insert: {
+          booking_id?: string | null
+          campaign_id: string
+          event_type: string
+          id?: never
+          occurred_at?: string
+          placement_id?: string | null
+          session_key?: string | null
+          source_path?: string | null
+        }
+        Update: {
+          booking_id?: string | null
+          campaign_id?: string
+          event_type?: string
+          id?: never
+          occurred_at?: string
+          placement_id?: string | null
+          session_key?: string | null
+          source_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsored_campaign_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "sponsored_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsored_campaign_events_placement_id_fkey"
+            columns: ["placement_id"]
+            isOneToOne: false
+            referencedRelation: "sponsored_campaign_placements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sponsored_campaign_placements: {
+        Row: {
+          active: boolean
+          campaign_id: string
+          category_id: string | null
+          created_at: string
+          display_label: string
+          display_order: number
+          id: string
+          placement_key: string
+          service_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          campaign_id: string
+          category_id?: string | null
+          created_at?: string
+          display_label?: string
+          display_order?: number
+          id?: string
+          placement_key: string
+          service_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          campaign_id?: string
+          category_id?: string | null
+          created_at?: string
+          display_label?: string
+          display_order?: number
+          id?: string
+          placement_key?: string
+          service_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsored_campaign_placements_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "sponsored_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsored_campaign_placements_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "service_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsored_campaign_placements_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sponsored_campaigns: {
+        Row: {
+          agreed_amount: number | null
+          approved_at: string | null
+          approved_by: string | null
+          billing_model: string
+          billing_status: string
+          budget_amount: number | null
+          campaign_code: string
+          created_at: string
+          created_by: string | null
+          creative_image_url: string | null
+          currency: string
+          description: string | null
+          destination_url: string | null
+          ends_at: string | null
+          id: string
+          internal_notes: string | null
+          owner_type: string
+          provider_email: string | null
+          provider_name: string | null
+          provider_phone: string | null
+          rejection_reason: string | null
+          starts_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          agreed_amount?: number | null
+          approved_at?: string | null
+          approved_by?: string | null
+          billing_model?: string
+          billing_status?: string
+          budget_amount?: number | null
+          campaign_code: string
+          created_at?: string
+          created_by?: string | null
+          creative_image_url?: string | null
+          currency?: string
+          description?: string | null
+          destination_url?: string | null
+          ends_at?: string | null
+          id?: string
+          internal_notes?: string | null
+          owner_type: string
+          provider_email?: string | null
+          provider_name?: string | null
+          provider_phone?: string | null
+          rejection_reason?: string | null
+          starts_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          agreed_amount?: number | null
+          approved_at?: string | null
+          approved_by?: string | null
+          billing_model?: string
+          billing_status?: string
+          budget_amount?: number | null
+          campaign_code?: string
+          created_at?: string
+          created_by?: string | null
+          creative_image_url?: string | null
+          currency?: string
+          description?: string | null
+          destination_url?: string | null
+          ends_at?: string | null
+          id?: string
+          internal_notes?: string | null
+          owner_type?: string
+          provider_email?: string | null
+          provider_name?: string | null
+          provider_phone?: string | null
+          rejection_reason?: string | null
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -5146,6 +6867,141 @@ export type Database = {
           type?: Database["public"]["Enums"]["ledger_type"]
         }
         Relationships: []
+      }
+      website_service_request_items: {
+        Row: {
+          base_price_snapshot: number
+          created_at: string
+          id: string
+          pricing_model_snapshot: string
+          quantity: number
+          request_id: string
+          service_id: string
+          service_name: string
+        }
+        Insert: {
+          base_price_snapshot?: number
+          created_at?: string
+          id?: string
+          pricing_model_snapshot: string
+          quantity: number
+          request_id: string
+          service_id: string
+          service_name: string
+        }
+        Update: {
+          base_price_snapshot?: number
+          created_at?: string
+          id?: string
+          pricing_model_snapshot?: string
+          quantity?: number
+          request_id?: string
+          service_id?: string
+          service_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_service_request_items_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "website_service_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_service_request_items_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_service_requests: {
+        Row: {
+          client_id: string | null
+          client_submission_id: string
+          created_at: string
+          customer_email: string | null
+          customer_name: string
+          customer_phone: string
+          customer_type: string
+          id: string
+          instructions: string | null
+          lead_id: string
+          payment_preference: string | null
+          preferred_date: string | null
+          preferred_time: string | null
+          property_name: string | null
+          property_type: string | null
+          request_reference: string
+          selected_assets: Json
+          service_location: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          client_id?: string | null
+          client_submission_id: string
+          created_at?: string
+          customer_email?: string | null
+          customer_name: string
+          customer_phone: string
+          customer_type: string
+          id?: string
+          instructions?: string | null
+          lead_id: string
+          payment_preference?: string | null
+          preferred_date?: string | null
+          preferred_time?: string | null
+          property_name?: string | null
+          property_type?: string | null
+          request_reference: string
+          selected_assets?: Json
+          service_location: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          client_submission_id?: string
+          created_at?: string
+          customer_email?: string | null
+          customer_name?: string
+          customer_phone?: string
+          customer_type?: string
+          id?: string
+          instructions?: string | null
+          lead_id?: string
+          payment_preference?: string | null
+          preferred_date?: string | null
+          preferred_time?: string | null
+          property_name?: string | null
+          property_type?: string | null
+          request_reference?: string
+          selected_assets?: Json
+          service_location?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_service_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_service_requests_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -5354,6 +7210,9 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           category: string
+          contract_id: string | null
+          contract_site_id: string | null
+          contract_visit_id: string | null
           created_at: string
           created_by: string
           date: string
@@ -5416,7 +7275,27 @@ export type Database = {
         Args: { p_client_name: string; p_signature: string; p_token: string }
         Returns: string
       }
+      approve_booking_engine_setup_step: {
+        Args: {
+          _service_config_id: string
+          _skip_optional?: boolean
+          _step_key: string
+        }
+        Returns: Json
+      }
       approve_profile_edit: { Args: { request_id: string }; Returns: undefined }
+      assign_booking_engine_request_admin: {
+        Args: { _assigned_user_id?: string; _request_id: string }
+        Returns: Json
+      }
+      booking_engine_expand_offer_line_items: {
+        Args: { _request_id: string }
+        Returns: Json
+      }
+      booking_engine_expand_offer_line_items_addons_base: {
+        Args: { _request_id: string }
+        Returns: Json
+      }
       booking_engine_is_valid_transition: {
         Args: {
           _from_status: Database["public"]["Enums"]["booking_engine_request_status"]
@@ -5424,14 +7303,34 @@ export type Database = {
         }
         Returns: boolean
       }
+      booking_engine_setup_step_fingerprint: {
+        Args: { _service_config_id: string; _step_key: string }
+        Returns: string
+      }
       build_service_code: { Args: { _name: string }; Returns: string }
       build_service_slug: { Args: { _name: string }; Returns: string }
+      bump_booking_engine_config_versions: {
+        Args: { _config_ids: string[] }
+        Returns: number
+      }
       calculate_booking_engine_item_price: {
+        Args: { p_request_item_id: string }
+        Returns: Json
+      }
+      calculate_booking_engine_item_price_addons_base: {
+        Args: { p_request_item_id: string }
+        Returns: Json
+      }
+      calculate_booking_engine_item_price_base: {
         Args: { p_request_item_id: string }
         Returns: Json
       }
       calculate_booking_engine_request_price: {
         Args: { _request_id: string }
+        Returns: Json
+      }
+      cancel_booking_engine_request: {
+        Args: { _reason?: string; _request_id: string }
         Returns: Json
       }
       claim_client_record: { Args: never; Returns: string }
@@ -5443,6 +7342,10 @@ export type Database = {
         }
         Returns: Json
       }
+      commercial_contract_decide: {
+        Args: { p_contract_id: string; p_decision: string; p_note?: string }
+        Returns: undefined
+      }
       consume_guest_service_request_rate_limit: {
         Args: {
           p_ip_hash: string
@@ -5452,6 +7355,10 @@ export type Database = {
         Returns: boolean
       }
       convert_booking_engine_request: {
+        Args: { _request_id: string }
+        Returns: Json
+      }
+      convert_booking_engine_request_base: {
         Args: { _request_id: string }
         Returns: Json
       }
@@ -5478,9 +7385,32 @@ export type Database = {
         Args: { _item_id: string }
         Returns: string
       }
+      get_booking_engine_setup_progress: {
+        Args: { _service_config_id: string }
+        Returns: Json
+      }
       get_profile_status: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["agent_status"]
+      }
+      get_public_sponsored_placements: {
+        Args: { p_category_name?: string; p_placement_key: string }
+        Returns: {
+          campaign_id: string
+          category_id: string
+          creative_image_url: string
+          currency: string
+          description: string
+          destination_url: string
+          display_label: string
+          display_order: number
+          ends_at: string
+          placement_id: string
+          placement_key: string
+          service_id: string
+          starts_at: string
+          title: string
+        }[]
       }
       has_role: {
         Args: {
@@ -5535,6 +7465,14 @@ export type Database = {
         Args: { _quoted_items?: Json; _request_id: string }
         Returns: Json
       }
+      prepare_booking_engine_quotation_addons_base: {
+        Args: { _quoted_items?: Json; _request_id: string }
+        Returns: Json
+      }
+      prepare_booking_engine_quotation_base: {
+        Args: { _quoted_items?: Json; _request_id: string }
+        Returns: Json
+      }
       record_invoice_payment: {
         Args: {
           p_amount: number
@@ -5543,6 +7481,14 @@ export type Database = {
           p_payment_method: string
           p_payment_reference: string
         }
+        Returns: Json
+      }
+      register_customer_referral: {
+        Args: { p_referral_code: string }
+        Returns: boolean
+      }
+      reject_booking_engine_quotation: {
+        Args: { _reason?: string; _request_id: string }
         Returns: Json
       }
       resolve_booking_client: {
@@ -5561,9 +7507,37 @@ export type Database = {
           was_created: boolean
         }[]
       }
+      respond_booking_engine_clarification: {
+        Args: { _request_id: string; _response: string }
+        Returns: Json
+      }
+      set_booking_engine_request_offer: {
+        Args: {
+          _offer_id?: string
+          _request_id: string
+          _request_item_id: string
+        }
+        Returns: Json
+      }
       submit_booking_engine_request: {
         Args: { _request_id: string }
         Returns: string
+      }
+      submit_website_service_request: {
+        Args: { p_payload: Json }
+        Returns: Json
+      }
+      submit_website_service_request_with_owner: {
+        Args: { p_payload: Json; p_user_id: string }
+        Returns: Json
+      }
+      transition_booking_engine_request_admin: {
+        Args: {
+          _message?: string
+          _request_id: string
+          _to_status: Database["public"]["Enums"]["booking_engine_request_status"]
+        }
+        Returns: Json
       }
       update_booking_engine_request: {
         Args: {
