@@ -7034,6 +7034,19 @@ export type Database = {
       }
     }
     Functions: {
+      approve_customer_account_link: {
+        Args: { p_client_id: string; p_request_id: string }
+        Returns: undefined
+      }
+      reject_customer_account_link: {
+        Args: { p_request_id: string; p_review_notes?: string | null }
+        Returns: undefined
+      }
+      submit_commercial_enquiry: {
+        Args: { p_payload: Json }
+        Returns: string
+      }
+
       accept_booking_engine_quotation: {
         Args: { _request_id: string }
         Returns: Json
