@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 const navLinks = [
   { to: "/", label: "Home" },
   { to: "/services", label: "Services" },
+  { to: "/commercial", label: "Commercial" },
   { to: "/pricing", label: "Pricing" },
   { to: "/about", label: "About" },
   { to: "/portfolio", label: "Gallery" },
@@ -74,7 +75,7 @@ const Navbar = () => {
               </Button>
             ) : (
               <Button asChild variant="outline" size="default" className="rounded-full">
-                <Link to="/auth?mode=signup">Join the Family</Link>
+                <Link to="/signup">Join the Family</Link>
               </Button>
             )}
             <Button asChild size="default">
