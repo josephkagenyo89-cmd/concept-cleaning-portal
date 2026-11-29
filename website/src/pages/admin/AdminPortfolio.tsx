@@ -1,199 +1,228 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Star, StarOff } from "lucide-react";
+import { Plus, Trash2, Pencil, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { compressImageUnderLimit, MAX_IMAGE_BYTES } from "../../../../src/lib/compress-image";
+
+interface PortfolioPost {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  content: string | null;
+  category: string | null;
+  location_label: string | null;
+  cover_image_url: string | null;
+  before_image_url: string | null;
+  after_image_url: string | null;
+  gallery_image_urls: string[];
+  is_published: boolean;
+  created_at: string;
+}
+
+type PortfolioDraft = Omit<PortfolioPost, "id" | "created_at">;
+const blank: PortfolioDraft = {
+  title: "", slug: "", summary: "", content: "", category: "",
+  location_label: "", cover_image_url: null, before_image_url: null,
+  after_image_url: null, gallery_image_urls: [], is_published: false,
+};
+const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const AdminPortfolio = () => {
   const [searchParams] = useSearchParams();
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<PortfolioPost[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [form, setForm] = useState({
-    title: "", description: "", category: "", location: "",
-    before_image_url: "", after_image_url: "",
-    booking_id: "", client_id: "", featured: false,
-  });
+  const [form, setForm] = useState<PortfolioDraft>(blank);
 
   const load = async () => {
-    const [posts, svcs] = await Promise.all([
-      supabase.from("portfolio_posts").select("*, clients(name)").order("created_at", { ascending: false }),
+    const [posts, services] = await Promise.all([
+      supabase.from("portfolio_posts").select("*").order("created_at", { ascending: false }),
       supabase.from("services").select("category").eq("is_active", true),
     ]);
-    setItems(posts.data ?? []);
-    setCategories([...new Set((svcs.data ?? []).map((s: any) => s.category))]);
+    if (posts.error) toast.error(`Could not load portfolio: ${posts.error.message}`);
+    setItems((posts.data as PortfolioPost[]) ?? []);
+    setCategories([...new Set((services.data ?? []).map((service: { category: string }) => service.category).filter(Boolean))]);
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, []);
 
   useEffect(() => {
-    const bookingId = searchParams.get("booking_id");
-    if (bookingId) {
-      setForm((f) => ({
-        ...f, booking_id: bookingId,
-        client_id: searchParams.get("client_id") ?? "",
-        category: searchParams.get("service") ?? "",
-        title: `${searchParams.get("service") ?? ""} - ${searchParams.get("client_name") ?? ""}`,
-      }));
+    const service = searchParams.get("service");
+    if (service) {
+      setForm((current) => ({ ...current, category: service, title: current.title || service }));
       setShowForm(true);
     }
   }, [searchParams]);
 
-  const uploadImage = async (file: File, prefix: string): Promise<string> => {
-    const ext = file.name.split(".").pop();
-    const path = `${prefix}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("portfolio").upload(path, file);
+  const uploadImage = async (file: File, prefix: string) => {
+    const compressed = await compressImageUnderLimit(file, MAX_IMAGE_BYTES);
+    if (compressed.size > MAX_IMAGE_BYTES) throw new Error("Image exceeds the 10 KB upload limit.");
+    const path = `${prefix}-${crypto.randomUUID()}.webp`;
+    const { error } = await supabase.storage.from("portfolio-images").upload(path, compressed, {
+      contentType: "image/webp", cacheControl: "3600", upsert: false,
+    });
     if (error) throw error;
-    const { data } = supabase.storage.from("portfolio").getPublicUrl(path);
-    return data.publicUrl;
+    return supabase.storage.from("portfolio-images").getPublicUrl(path).data.publicUrl;
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: "before_image_url" | "after_image_url") => {
-    const file = e.target.files?.[0];
+  const handleImageUpload = async (
+    event: ChangeEvent<HTMLInputElement>,
+    field: "cover_image_url" | "before_image_url" | "after_image_url",
+  ) => {
+    const file = event.target.files?.[0];
     if (!file) return;
     setUploading(true);
     try {
-      const url = await uploadImage(file, field === "before_image_url" ? "before" : "after");
-      setForm((f) => ({ ...f, [field]: url }));
-      toast.success("Image uploaded");
-    } catch { toast.error("Upload failed"); }
-    finally { setUploading(false); }
+      const url = await uploadImage(file, field.replace("_image_url", ""));
+      setForm((current) => ({ ...current, [field]: url }));
+      toast.success("Image compressed to 10 KB or less and uploaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Image upload failed");
+    } finally {
+      setUploading(false);
+      event.target.value = "";
+    }
   };
 
   const handleSave = async () => {
-    if (!form.title || !form.category) { toast.error("Fill required fields"); return; }
-    const payload = {
-      title: form.title, description: form.description || null,
-      category: form.category, location: form.location || null,
-      before_image_url: form.before_image_url || null,
-      after_image_url: form.after_image_url || null,
-      booking_id: form.booking_id || null,
-      client_id: form.client_id || null, featured: form.featured,
-    };
-    if (editingId) {
-      const { error } = await supabase.from("portfolio_posts").update(payload).eq("id", editingId);
-      if (error) { toast.error("Update failed"); return; }
-      toast.success("Post updated");
-    } else {
-      const { error } = await supabase.from("portfolio_posts").insert(payload);
-      if (error) { toast.error("Failed to save"); return; }
-      toast.success("Post published!");
+    if (!form.title.trim() || !form.category.trim()) {
+      toast.error("Title and category are required");
+      return;
     }
+    const payload = {
+      title: form.title.trim(),
+      slug: slugify(form.slug || form.title),
+      summary: form.summary?.trim() || null,
+      content: form.content?.trim() || null,
+      category: form.category,
+      location_label: form.location_label?.trim() || null,
+      cover_image_url: form.cover_image_url,
+      before_image_url: form.before_image_url,
+      after_image_url: form.after_image_url,
+      gallery_image_urls: form.gallery_image_urls,
+      is_published: form.is_published,
+      published_at: form.is_published ? new Date().toISOString() : null,
+    };
+    const result = editingId
+      ? await supabase.from("portfolio_posts").update(payload).eq("id", editingId)
+      : await supabase.from("portfolio_posts").insert(payload);
+    if (result.error) {
+      toast.error(`Could not save portfolio post: ${result.error.message}`);
+      return;
+    }
+    toast.success(form.is_published ? "Portfolio post published" : "Portfolio draft saved");
     resetForm();
-    load();
+    void load();
   };
 
   const resetForm = () => {
-    setForm({ title: "", description: "", category: "", location: "", before_image_url: "", after_image_url: "", booking_id: "", client_id: "", featured: false });
+    setForm(blank);
     setShowForm(false);
     setEditingId(null);
   };
 
-  const handleEdit = (item: any) => {
-    setForm({ title: item.title, description: item.description ?? "", category: item.category, location: item.location ?? "", before_image_url: item.before_image_url ?? "", after_image_url: item.after_image_url ?? "", booking_id: item.booking_id ?? "", client_id: item.client_id ?? "", featured: item.featured });
-    setEditingId(item.id);
+  const handleEdit = (item: PortfolioPost) => {
+    const { id, created_at, ...draft } = item;
+    setForm({ ...blank, ...draft, gallery_image_urls: draft.gallery_image_urls ?? [] });
+    setEditingId(id);
     setShowForm(true);
   };
 
   const handleDelete = async (id: string) => {
-    await supabase.from("portfolio_posts").delete().eq("id", id);
-    setItems(items.filter((i) => i.id !== id));
-    toast.success("Deleted");
+    if (!confirm("Delete this portfolio entry?")) return;
+    const { error } = await supabase.from("portfolio_posts").delete().eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Portfolio entry deleted");
+    void load();
   };
 
-  const toggleFeatured = async (id: string, current: boolean) => {
-    await supabase.from("portfolio_posts").update({ featured: !current }).eq("id", id);
-    setItems(items.map((i) => (i.id === id ? { ...i, featured: !current } : i)));
+  const togglePublished = async (item: PortfolioPost) => {
+    const next = !item.is_published;
+    const { error } = await supabase.from("portfolio_posts").update({
+      is_published: next,
+      published_at: next ? new Date().toISOString() : null,
+    }).eq("id", item.id);
+    if (error) { toast.error(error.message); return; }
+    setItems((current) => current.map((post) => post.id === item.id ? { ...post, is_published: next } : post));
   };
+
+  const categoriesToShow = categories.length ? categories : ["Residential Cleaning", "Upholstery Cleaning", "Carpet Cleaning", "Fumigation & Pest Control", "Commercial Cleaning"];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">Portfolio / Post Work</h2>
-        <Button size="sm" onClick={() => { resetForm(); setShowForm(!showForm); }}>
-          <Plus className="w-4 h-4 mr-1" /> Add Post
-        </Button>
+        <div>
+          <h2 className="text-lg font-bold">Portfolio / Post Work</h2>
+          <p className="text-xs text-muted-foreground">New entries are saved as drafts. Publish only verified work with approved photos.</p>
+        </div>
+        <Button size="sm" onClick={() => { resetForm(); setShowForm(true); }}><Plus className="w-4 h-4 mr-1" /> Add Post</Button>
       </div>
 
       {showForm && (
-        <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-4 rounded-xl border border-border bg-card p-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div><label className="mb-1.5 block text-sm font-medium">Title *</label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value, slug: form.slug || slugify(e.target.value) })} placeholder="Project title" /></div>
+            <div><label className="mb-1.5 block text-sm font-medium">Slug</label><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: slugify(e.target.value) })} placeholder="project-slug" /></div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Title *</label>
-              <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Project title" />
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Category *</label>
-              <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
-                <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                <SelectContent>
-                  {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
+              <label className="mb-1.5 block text-sm font-medium">Category *</label>
+              <Select value={form.category} onValueChange={(value) => setForm({ ...form, category: value })}>
+                <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                <SelectContent>{categoriesToShow.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+            <div><label className="mb-1.5 block text-sm font-medium">Location</label><Input value={form.location_label ?? ""} onChange={(e) => setForm({ ...form, location_label: e.target.value })} placeholder="e.g. Westlands" /></div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Location</label>
-              <Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="e.g. Westlands" />
-            </div>
-            <div className="flex items-center gap-2 pt-6">
-              <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} className="rounded" />
-              <label className="text-sm font-medium">Featured post</label>
-            </div>
+          <div><label className="mb-1.5 block text-sm font-medium">Summary</label><Textarea value={form.summary ?? ""} onChange={(e) => setForm({ ...form, summary: e.target.value })} rows={2} placeholder="Short portfolio summary" /></div>
+          <div><label className="mb-1.5 block text-sm font-medium">Project details</label><Textarea value={form.content ?? ""} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={4} placeholder="Describe the verified work performed" /></div>
+
+          <div className="space-y-3 rounded-lg border p-3">
+            <p className="text-sm font-medium">Images (each stored image must be 10 KB or smaller)</p>
+            {([
+              ["cover_image_url", "Cover image"],
+              ["before_image_url", "Before image"],
+              ["after_image_url", "After image"],
+            ] as const).map(([field, label]) => (
+              <div key={field} className="flex flex-wrap items-center gap-3">
+                <label className="min-w-28 text-sm">{label}<Input className="mt-1 max-w-xs" type="file" accept="image/*" onChange={(event) => void handleImageUpload(event, field)} disabled={uploading} /></label>
+                {form[field] && <div className="flex items-center gap-2"><img src={form[field] ?? ""} alt={label} className="h-16 w-16 rounded object-cover" /><Button size="icon" variant="ghost" onClick={() => setForm({ ...form, [field]: null })}><X className="h-4 w-4" /></Button></div>}
+              </div>
+            ))}
           </div>
-          <div>
-            <label className="text-sm font-medium mb-1.5 block">Description</label>
-            <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe the work..." rows={2} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Before Image</label>
-              <Input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, "before_image_url")} disabled={uploading} />
-              {form.before_image_url && <img src={form.before_image_url} alt="" className="mt-2 w-20 h-20 rounded-lg object-cover" />}
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">After Image</label>
-              <Input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, "after_image_url")} disabled={uploading} />
-              {form.after_image_url && <img src={form.after_image_url} alt="" className="mt-2 w-20 h-20 rounded-lg object-cover" />}
-            </div>
-          </div>
+
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /> Publish this entry (only after verifying the project and image consent)</label>
           <div className="flex gap-2">
-            <Button onClick={handleSave} disabled={uploading}>{editingId ? "Update" : "Publish Post"}</Button>
+            <Button onClick={() => void handleSave()} disabled={uploading}><Upload className="mr-1 h-4 w-4" />{form.is_published ? "Publish Post" : "Save Draft"}</Button>
             <Button variant="outline" onClick={resetForm}>Cancel</Button>
           </div>
         </div>
       )}
 
-      <div className="bg-card border border-border rounded-xl divide-y divide-border">
+      <div className="divide-y divide-border rounded-xl border border-border bg-card">
         {loading && <p className="p-4 text-sm text-muted-foreground">Loading...</p>}
-        {!loading && items.length === 0 && <p className="p-4 text-sm text-muted-foreground">No portfolio posts yet.</p>}
+        {!loading && items.length === 0 && <p className="p-4 text-sm text-muted-foreground">No portfolio entries yet.</p>}
         {items.map((item) => (
-          <div key={item.id} className="p-4 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              {item.after_image_url && <img src={item.after_image_url} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" />}
+          <div key={item.id} className="flex items-center justify-between gap-4 p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              {(item.cover_image_url || item.after_image_url) && <img src={item.cover_image_url || item.after_image_url || ""} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
               <div className="min-w-0">
-                <p className="font-medium text-sm truncate">{item.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.category} · {new Date(item.created_at).toLocaleDateString()}
-                  {(item.clients as any)?.name ? ` · ${(item.clients as any).name}` : ""}
-                </p>
+                <p className="truncate text-sm font-medium">{item.title}</p>
+                <p className="text-xs text-muted-foreground">{item.category} · {item.is_published ? "Published" : "Draft"}</p>
               </div>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <Button variant="ghost" size="sm" onClick={() => toggleFeatured(item.id, item.featured)}>
-                {item.featured ? <Star className="w-4 h-4 text-amber-500 fill-amber-500" /> : <StarOff className="w-4 h-4" />}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => handleEdit(item)} className="text-xs">Edit</Button>
-              <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)} className="text-destructive"><Trash2 className="w-4 h-4" /></Button>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button size="sm" variant="outline" onClick={() => void togglePublished(item)}>{item.is_published ? "Unpublish" : "Publish"}</Button>
+              <Button size="icon" variant="ghost" onClick={() => handleEdit(item)}><Pencil className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" onClick={() => void handleDelete(item.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </div>
           </div>
         ))}
