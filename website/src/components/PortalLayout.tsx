@@ -30,7 +30,7 @@ const PortalLayout = () => {
   const initials = (profile?.full_name ?? user.email ?? "?").slice(0, 2).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="ccs-public-theme min-h-screen bg-cream">
       <header className="bg-primary text-primary-foreground">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "../../../src/integrations/supabase/client";
 type Profile={id:string;user_id:string;full_name:string;email:string|null;phone:string;address:string;county:string;avatar_url:string|null;membership_tier:string;loyalty_points:number;lifetime_spend:number;total_bookings:number;referral_code:string|null};
 type AuthCtx={user:User|null;session:Session|null;profile:Profile|null;isAdmin:boolean;loading:boolean;signOut:()=>Promise<void>;refreshProfile:()=>Promise<void>};
 const Ctx=createContext<AuthCtx|undefined>(undefined);

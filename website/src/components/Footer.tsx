@@ -77,7 +77,6 @@ const Footer = () => (
       <div className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/40">
         <p>© {new Date().getFullYear()} Concept Cleaning Services. All rights reserved.</p>
         <div className="flex gap-6">
-          <Link to="/login" className="hover:text-gold transition-colors">Staff Login</Link>
           <a href="#" className="hover:text-gold transition-colors">Privacy Policy</a>
           <a href="#" className="hover:text-gold transition-colors">Terms & Conditions</a>
         </div>

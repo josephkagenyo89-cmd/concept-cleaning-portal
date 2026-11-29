@@ -24,7 +24,7 @@ const Shop = () => {
 
   useEffect(() => {
     supabase
-      .from("website_shop_products")
+      .from("shop_products")
       .select("*")
       .eq("is_active", true)
       .order("sort_order")
@@ -64,7 +64,7 @@ const Shop = () => {
               <CardContent className="p-5 space-y-4">
                 <ProductGallery
                   mainImage={selectedProduct.image_url}
-                  additionalImages={selectedProduct.additional_images || []}
+                  additionalImages={selectedProduct.image_urls || []}
                   name={selectedProduct.name}
                 />
                 <h2 className="text-xl font-bold text-foreground">{selectedProduct.name}</h2>

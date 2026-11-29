@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 export default {
   darkMode: ["class"],
-  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}", "./website/src/**/*.{ts,tsx}"],
+  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   prefix: "",
   theme: {
     container: {
@@ -13,18 +13,7 @@ export default {
       },
     },
     extend: {
-      fontFamily: { display: ["Playfair Display", "Georgia", "serif"], sans: ["Inter", "system-ui", "sans-serif"] },
       colors: {
-        navy: "hsl(var(--navy))",
-        "navy-light": "hsl(var(--navy-light))",
-        "navy-deep": "hsl(var(--navy-deep))",
-        emerald: "hsl(var(--emerald))",
-        "emerald-dark": "hsl(var(--emerald-dark))",
-        gold: "hsl(var(--gold))",
-        "gold-light": "hsl(var(--gold-light))",
-        "gold-dark": "hsl(var(--gold-dark))",
-        cream: "hsl(var(--cream))",
-        surface: "hsl(var(--surface))",
         brand: {
           forest: "#333333",
           panel: "#FFFFFF",
