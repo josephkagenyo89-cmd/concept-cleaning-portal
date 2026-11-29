@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageCircle, X, Minus, Plus, Truck } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { supabase } from "@/integrations/supabase/client";
-import { getDeliveryFee, getFreeDeliveryRemaining, generateOrderNumber, FREE_DELIVERY_THRESHOLD_VALUE, type DeliveryZone } from "@/lib/delivery";
+import { getDeliveryFee, getFreeDeliveryRemaining, type DeliveryZone } from "@/lib/delivery";
 import OrderConfirmation from "@/components/OrderConfirmation";
 import { toast } from "sonner";
 
@@ -20,7 +20,10 @@ const ShopCheckout = ({ onClose }: { onClose: () => void }) => {
   const idempotencyKey = useRef(crypto.randomUUID());
 
   useEffect(() => {
-    supabase.from("website_delivery_zones").select("*").then(({ data }) => setZones((data as DeliveryZone[]) ?? []));
+    supabase.from("delivery_zones").select("id,zone_name,locations,delivery_fee").eq("is_active", true).order("sort_order").then(({ data, error }) => {
+      if (error) { toast.error("Delivery options are temporarily unavailable."); return; }
+      setZones((data ?? []).map((zone: any) => ({ id: zone.id, zone_name: zone.zone_name, areas: zone.locations ?? [], fee: Number(zone.delivery_fee ?? 0) })));
+    });
   }, []);
 
   const delivery = getDeliveryFee(total, location, zones);
@@ -32,12 +35,12 @@ const ShopCheckout = ({ onClose }: { onClose: () => void }) => {
     setOrderSubmitting(true);
     try {
       const orderItems = items.map((i) => ({ name: i.name, qty: i.qty, price: i.price }));
-      const { data, error } = await supabase.rpc("submit_website_shop_order", {
-        p_payload: {
+      const { data, error } = await supabase.functions.invoke("shop-order-submit", {
+        body: {
           idempotency_key: idempotencyKey.current,
           customer_name: name.trim(),
           customer_phone: phone.trim(),
-          customer_location: location.trim(),
+          delivery_address: location.trim(),
           items: items.map((i) => ({ product_id: i.id, quantity: i.qty })),
         },
       });
