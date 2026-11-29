@@ -27,8 +27,8 @@ module.exports = async function handler(req, res) {
     try {
       if (err) throw err;
       const file = Array.isArray(files.file) ? files.file[0] : files.file;
-      if (!file || !file.mimetype || !file.mimetype.startsWith('image/')) {
-        return res.status(400).json({ error: 'An image file is required.' });
+      if (!file || file.mimetype !== 'image/webp') {
+        return res.status(415).json({ error: 'Upload a compressed WebP image (10 KB maximum).' });
       }
       const buffer = fs.readFileSync(file.filepath || file.path);
       if (buffer.length > MAX_IMAGE_BYTES) {

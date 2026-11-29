@@ -1,5 +1,6 @@
 // Sync engine: drains the IndexedDB sync queue to Supabase with safe retries.
 import { supabase } from '@/integrations/supabase/client';
+import { compressImageUnderLimit, MAX_IMAGE_BYTES } from './compress-image';
 import {
   queuePending,
   queueUpdate,
@@ -55,10 +56,26 @@ async function processItem(item: QueueItem): Promise<void> {
     if (!item.bucket || !item.path || !item.blobKey) throw new Error('Invalid storage_upload item');
     const rec = await getPhoto(item.blobKey);
     if (!rec) { await queueDelete(item.id); return; }
-    const { error } = await supabase.storage.from(item.bucket).upload(item.path, rec.blob, {
-      contentType: rec.contentType, upsert: true,
+    const sourceType = rec.contentType || rec.blob.type || '';
+    const isImage = sourceType.startsWith('image/');
+    let uploadBody: Blob = rec.blob;
+    let uploadPath = item.path;
+    let contentType = sourceType;
+    if (isImage) {
+      const sourceFile = new File([rec.blob], 'offline-photo', { type: sourceType });
+      const compressed = await compressImageUnderLimit(sourceFile, MAX_IMAGE_BYTES);
+      if (compressed.size > MAX_IMAGE_BYTES) throw new Error('Offline image exceeds the 10 KB upload limit.');
+      uploadBody = compressed;
+      contentType = 'image/webp';
+      uploadPath = /\.(?:jpe?g|png|gif|bmp|heic|heif|avif|webp)$/i.test(item.path)
+        ? item.path.replace(/\.(?:jpe?g|png|gif|bmp|heic|heif|avif|webp)$/i, '.webp')
+        : `${item.path}.webp`;
+    }
+    const { error } = await supabase.storage.from(item.bucket).upload(uploadPath, uploadBody, {
+      contentType, upsert: true,
     });
     if (error) throw error;
+    item.path = uploadPath;
     await deletePhoto(item.blobKey);
     item.synced = true;
     await queueUpdate(item);
