@@ -53,12 +53,12 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: [
       {
-        find: /^@\\//,
+        find: /^@\//,
         replacement: "",
         customResolver(source, importer) {
           const normalizedImporter = importer?.split(String.fromCharCode(92)).join("/") ?? "";
           const baseDir = normalizedImporter.includes("/website/src/") ? "website/src" : "src";
-          const relative = source.replace(/^\\/+/, "");
+          const relative = source.replace(/^\/+/, "");
           const base = path.resolve(__dirname, baseDir, relative);
           const candidates = [
             base,
