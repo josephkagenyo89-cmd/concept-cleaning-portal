@@ -158,6 +158,9 @@
   --accent: 38 51% 94%; --accent-foreground: 38 55% 32%; --border: 210 16% 90%; --input: 210 16% 90%; --ring: 38 51% 58%; --radius: 1.25rem;
   --navy: 214 74% 15%; --navy-light: 214 60% 25%; --navy-deep: 214 80% 10%; --emerald: 157 84% 34%; --emerald-dark: 157 84% 28%;
   --gold: 38 51% 58%; --gold-light: 38 55% 82%; --gold-dark: 38 51% 44%; --cream: 60 20% 98%; --surface: 210 20% 96%;
+  --shadow-soft: 0 20px 50px -20px hsl(214 60% 15% / .15);
+  --shadow-card: 0 8px 30px -12px hsl(214 40% 20% / .10);
+  --shadow-glow: 0 30px 80px -30px hsl(214 74% 15% / .35);
   color: hsl(var(--foreground)); background: hsl(var(--background)); font-family: Inter, system-ui, sans-serif;
 }
 #root .ccs-public-theme h1, #root .ccs-public-theme h2, #root .ccs-public-theme h3, #root .ccs-public-theme .font-display { font-family: "Playfair Display", Georgia, serif; letter-spacing: -.02em; }
