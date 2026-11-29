@@ -57,7 +57,8 @@ const PortalDashboard = () => {
   const { user, profile } = useAuth();
   const [bookings, setBookings] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);\n  const [linkRequest, setLinkRequest] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [linkRequest, setLinkRequest] = useState<any>(null);
 
   useEffect(() => {
     if (!user) return;
