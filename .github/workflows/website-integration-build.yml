@@ -24,3 +24,7 @@ jobs:
         run: npm run build
       - name: Run automated tests
         run: npm test -- --reporter=dot
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+      - name: Check Edge Functions
+        run: deno check supabase/functions/shop-order-submit/index.ts supabase/functions/commercial-enquiry-submit/index.ts
