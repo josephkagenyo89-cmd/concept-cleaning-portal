@@ -33,6 +33,7 @@ const AdminAgents = lazy(() => import("@/pages/admin/AdminAgents"));
 const AdminCommissions = lazy(() => import("@/pages/admin/AdminCommissions"));
 const AdminPayouts = lazy(() => import("@/pages/admin/AdminPayouts"));
 const AdminServices = lazy(() => import("@/pages/admin/AdminServices"));
+const WebsiteManagement = lazy(() => import("@/pages/admin/WebsiteManagement"));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
 const SystemMonitoring = lazy(() => import("@/pages/admin/SystemMonitoring"));
 const AdminNotices = lazy(() => import("@/pages/admin/AdminNotices"));
@@ -106,6 +107,7 @@ function AdminGate() {
         <Route path="commissions" element={<AdminCommissions />} />
         <Route path="payouts" element={<AdminPayouts />} />
         <Route path="services" element={<AdminServices />} />
+        <Route path="website/:section" element={<WebsiteManagement />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />

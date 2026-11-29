@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Award, Star, Bug, Inbox, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown,
+  Settings2, Award, Star, Bug, Inbox, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, ShoppingBag, Newspaper, Images, Gift, Package, Truck, Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -34,7 +34,6 @@ const navItems = [
   { to: '/admin/agents', icon: Users, label: 'Agents' },
   { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
   { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
-  { to: '/admin/services', icon: Settings, label: 'Services' },
   { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },
   { to: '/admin/notices', icon: Megaphone, label: 'Notices' },
   { to: '/admin/messages', icon: MessageSquare, label: 'Messages' },
@@ -61,6 +60,7 @@ export default function AdminLayout() {
   const { signOut, isAdmin, isSuperAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountingExpanded, setAccountingExpanded] = useState(true);
+  const [websiteExpanded, setWebsiteExpanded] = useState(true);
   const location = useLocation();
   useEffect(() => { if (location.pathname.startsWith('/admin/accounting')) setAccountingExpanded(true); }, [location.pathname]);
   const { blockingNotices, refresh } = useBlockingNotices();
@@ -158,6 +158,31 @@ export default function AdminLayout() {
               <Icon className="h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
             </NavLink>
           ))}
+          <div className="pt-3">
+            <button type="button" onClick={() => setWebsiteExpanded(value => !value)} aria-expanded={websiteExpanded}
+              className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors',
+                location.pathname.startsWith('/admin/website') ? 'text-primary' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent')}>
+              <ShoppingBag className="h-4 w-4 shrink-0" /><span className="flex-1 text-left">Website & E-commerce Management</span>
+              <ChevronDown className={cn('h-4 w-4 transition-transform', websiteExpanded ? 'rotate-180' : '')} />
+            </button>
+            {websiteExpanded && <div className="ml-3 mt-1 flex flex-col gap-0.5 border-l border-sidebar-border pl-3">
+              {[
+                ['/admin/website/services','Services Management',Wrench],
+                ['/admin/website/blog','Blog Management',Newspaper],
+                ['/admin/website/portfolio','Portfolio Management',Images],
+                ['/admin/website/products','Shop Product Management',Package],
+                ['/admin/website/orders','Online Orders Management',Truck],
+                ['/admin/website/settings','Website Settings',Settings],
+                ['/admin/website/rewards','Customer Rewards Management',Gift],
+              ].map(([to,label,Icon]: any) => (
+                <NavLink key={to} to={to} onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors',
+                    isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+                  <Icon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+            </div>}
+          </div>
           <div className="pt-3">
             <button type="button" onClick={() => setAccountingExpanded((value) => !value)} aria-expanded={accountingExpanded}
               className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors',
