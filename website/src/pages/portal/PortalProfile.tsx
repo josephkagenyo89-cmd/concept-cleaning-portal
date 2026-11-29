@@ -25,9 +25,15 @@ const PortalProfile = () => {
     e.preventDefault();
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase.from("clients").update({ full_name: form.full_name, phone: form.phone, location: form.address, county: form.county, whatsapp_number: form.phone, notes: form.notes || null }).eq("user_id", user.id);
+    const combinedLocation = [form.address.trim(), form.county.trim()].filter(Boolean).join(", ");
+    const { data, error } = await supabase.from("clients")
+      .update({ full_name: form.full_name, phone: form.phone, location: combinedLocation, whatsapp_number: form.phone, notes: form.notes || null })
+      .eq("user_id", user.id)
+      .select("id")
+      .maybeSingle();
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    if (!data) { toast.error("Your customer account is awaiting staff verification. Profile changes are unavailable until it is linked."); return; }
     await refreshProfile();
     toast.success("Profile updated");
   };

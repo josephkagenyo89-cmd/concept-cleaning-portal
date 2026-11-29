@@ -29,8 +29,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) console.error("Unable to load customer loyalty profile:", error);
     setProfile({
       id: client.id, user_id: erp.user.id, full_name: client.full_name ?? "",
-      email: erp.user.email ?? null, phone: client.phone ?? "", address: client.location ?? "",
-      county: "", avatar_url: null, membership_tier: loyalty?.membership_tier ?? "Silver",
+      email: erp.user.email ?? null, phone: client.phone ?? "",
+      address: (client.location ?? "").split(",").slice(0, -1).join(",").trim() || client.location || "",
+      county: (client.location ?? "").includes(",") ? (client.location ?? "").split(",").at(-1)?.trim() ?? "" : "", avatar_url: null, membership_tier: loyalty?.membership_tier ?? "Silver",
       loyalty_points: Number(loyalty?.points_balance ?? 0),
       lifetime_spend: Number(loyalty?.lifetime_spend ?? client.total_spend ?? 0),
       total_bookings: Number(client.booking_count ?? 0), referral_code: loyalty?.referral_code ?? null,
