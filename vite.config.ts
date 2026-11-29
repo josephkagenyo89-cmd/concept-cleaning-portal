@@ -16,23 +16,6 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
-    {
-      name: "website-src-alias",
-      enforce: "pre",
-      resolveId(source, importer) {
-        const normalizedImporter = importer?.split(String.fromCharCode(92)).join("/") ?? "";
-        if (source.startsWith("@/") && normalizedImporter.includes("/website/src/")) {
-          const base = path.resolve(__dirname, "website/src", source.slice(2));
-          const candidates = [
-            base,
-            ...[".ts", ".tsx", ".js", ".jsx", ".json", ".css"].map((extension) => base + extension),
-            ...["index.ts", "index.tsx", "index.js", "index.jsx"].map((file) => path.join(base, file)),
-          ];
-          return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
-        }
-        return null;
-      },
-    },
     react(),
     mcpPlugin(),
     mode === "development" && componentTagger(),
@@ -68,8 +51,23 @@ export default defineConfig(({ mode }) => ({
     }),
   ].filter(Boolean),
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      {
+        find: /^@\\//,
+        replacement: "",
+        customResolver(source, importer) {
+          const normalizedImporter = importer?.split(String.fromCharCode(92)).join("/") ?? "";
+          const baseDir = normalizedImporter.includes("/website/src/") ? "website/src" : "src";
+          const relative = source.replace(/^\\/+/, "");
+          const base = path.resolve(__dirname, baseDir, relative);
+          const candidates = [
+            base,
+            ...[".ts", ".tsx", ".js", ".jsx", ".json", ".css"].map((extension) => base + extension),
+            ...["index.ts", "index.tsx", "index.js", "index.jsx"].map((file) => path.join(base, file)),
+          ];
+          return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+        },
+      },
+    ],
   },
 }));
