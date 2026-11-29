@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
       name: "website-src-alias",
       enforce: "pre",
       resolveId(source, importer) {
-        const normalizedImporter = importer?.replace(/\\\\/g, "/") ?? "";
+        const normalizedImporter = importer?.replaceAll("\\\\", "/") ?? "";
         if (source.startsWith("@/") && normalizedImporter.includes("/website/src/")) {
           return path.resolve(__dirname, "website/src", source.slice(2));
         }
