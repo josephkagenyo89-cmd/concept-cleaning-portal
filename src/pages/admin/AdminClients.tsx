@@ -13,7 +13,9 @@ import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/use-toast';
 import CreateClientDialog from '@/components/booking/CreateClientDialog';
 
-type LinkRequest = { id: string; user_id: string; full_name: string; phone: string; email: string | null; created_at: string; status: string; };\n\ntype Client = {
+type LinkRequest = { id: string; user_id: string; full_name: string; phone: string; email: string | null; created_at: string; status: string; };
+
+type Client = {
   id: string;
   client_code: string | null;
   full_name: string;
@@ -51,7 +53,11 @@ export default function AdminClients() {
   const [editTarget, setEditTarget] = useState<Client | null>(null);
   const [editForm, setEditForm] = useState({ full_name: '', client_type: 'individual' as 'individual' | 'company', company_name: '', contact_person: '', kra_pin: '', email: '', phone: '', location: '' });
   const [editSaving, setEditSaving] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);\n  const [linkRequests, setLinkRequests] = useState<LinkRequest[]>([]);\n  const [linkCandidates, setLinkCandidates] = useState<Client[]>([]);\n  const [selectedLinks, setSelectedLinks] = useState<Record<string, string>>({});\n  const [reviewingLink, setReviewingLink] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [linkRequests, setLinkRequests] = useState<LinkRequest[]>([]);
+  const [linkCandidates, setLinkCandidates] = useState<Client[]>([]);
+  const [selectedLinks, setSelectedLinks] = useState<Record<string, string>>({});
+  const [reviewingLink, setReviewingLink] = useState<string | null>(null);
 
   useEffect(() => {
     loadClients();
@@ -63,7 +69,8 @@ export default function AdminClients() {
     if (user) {
       const { data } = await supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle();
       if (data && (data.role === 'admin' || data.role === 'super_admin')) {
-        setIsAdmin(true);\n        loadAccountLinkRequests();
+        setIsAdmin(true);
+        loadAccountLinkRequests();
       }
     }
   };
@@ -85,7 +92,8 @@ export default function AdminClients() {
     setLoading(false);
   };
 
-\n  const loadAccountLinkRequests = async () => {
+
+  const loadAccountLinkRequests = async () => {
     const { data, error } = await supabase.from('customer_account_link_requests')
       .select('id,user_id,full_name,phone,email,created_at,status')
       .eq('status', 'pending').order('created_at', { ascending: true });
@@ -120,7 +128,8 @@ export default function AdminClients() {
     toast({ title: decision === 'approve' ? 'Customer account linked' : 'Account-link request rejected' });
     await Promise.all([loadAccountLinkRequests(), loadClients()]);
   };
-\n  const deleteClient = async (clientId: string, clientName: string) => {
+
+  const deleteClient = async (clientId: string, clientName: string) => {
     if (!confirm(`Are you sure you want to permanently delete "${clientName}" and ALL associated records?`)) return;
     try {
       // Delete related records
@@ -223,7 +232,8 @@ export default function AdminClients() {
         </div>
       </div>
 
-\n      {isAdmin && (
+
+      {isAdmin && (
         <Card>
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -270,7 +280,8 @@ export default function AdminClients() {
           </CardContent>
         </Card>
       )}
-\n      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Total', value: stats.total, color: 'text-foreground' },
           { label: 'VIP', value: stats.vip, color: 'text-amber-600' },
