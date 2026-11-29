@@ -35,7 +35,14 @@ begin
 
   if p_user_id is not null then select id into v_client from public.clients where user_id=p_user_id limit 1; end if;
   insert into public.shop_orders(submission_key_hash,user_id,client_id,delivery_zone_id,customer_name,customer_email,customer_phone,delivery_address,delivery_instructions,subtotal,delivery_fee,total_amount,order_status,payment_status)
-  values(v_hash,p_user_id,v_client,v_zone_id,v_name,v_email,v_phone,v_address,v_notes,v_subtotal,v_fee,v_subtotal+v_fee,'pending','pending') returning * into v_order;
+  values(v_hash,p_user_id,v_client,v_zone_id,v_name,v_email,v_phone,v_address,v_notes,v_subtotal,v_fee,v_subtotal+v_fee,'pending','pending')
+  on conflict (submission_key_hash) where submission_key_hash is not null do nothing
+  returning * into v_order;
+  if not found then
+    select * into v_existing from public.shop_orders where submission_key_hash=v_hash;
+    return jsonb_build_object('order_number',v_existing.order_number,'product_total',v_existing.subtotal,
+      'delivery_fee',v_existing.delivery_fee,'grand_total',v_existing.total_amount,'duplicate',true);
+  end if;
 
   for v_item in select value from jsonb_array_elements(p_payload->'items') loop
     v_product_id:=(v_item->>'product_id')::uuid; v_qty:=(v_item->>'quantity')::integer;

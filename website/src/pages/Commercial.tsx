@@ -116,7 +116,7 @@ const Commercial = () => {
         title="Commercial Cleaning & Concierge Management | Concept Cleaning"
         description="Commercial cleaning, recurring cleaning contracts and concierge management for offices, commercial buildings and property teams across Nairobi and surrounding areas."
         keywords="commercial cleaning Nairobi, office cleaning contracts, building cleaning, commercial concierge management"
-        canonical="https://concept-cleaning-kenya.lovable.app/commercial"
+        canonical="https://www.conceptcleaningservices.co.ke/commercial"
       />
 
       <section className="relative overflow-hidden bg-navy-deep text-white pt-32 pb-20 sm:pt-40 sm:pb-28">
