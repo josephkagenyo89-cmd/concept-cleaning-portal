@@ -213,7 +213,7 @@ const Booking = () => {
   };
 
   const canProceed = () => {
-    if (step === 1) return user ? !!propertyId || addingProperty && newProperty.name : !!guestInfo.name && !!guestInfo.phone && !!guestInfo.address;
+    if (step === 1) return user && profile?.id ? !!propertyId || addingProperty && newProperty.name : !!guestInfo.name && !!guestInfo.phone && !!guestInfo.address;
     if (step === 2) return selectedServices.length > 0;
     if (step === 5) return !!date && !!timeSlot;
     return true;
@@ -222,7 +222,7 @@ const Booking = () => {
   const next = async () => {
     if (!canProceed()) { toast.error("Please complete this step"); return; }
     // If adding a new property inline, save it now
-    if (step === 1 && user && addingProperty && newProperty.name) {
+    if (step === 1 && user && profile?.id && addingProperty && newProperty.name) {
       if (!profile?.id) { toast.error("Your customer profile is still being linked. Please refresh and try again."); return; }
       const { data, error } = await supabase.from("customer_properties")
         .insert({ ...newProperty, user_id: user.id, client_id: profile.id }).select("*").single();
@@ -241,7 +241,7 @@ const Booking = () => {
     try {
       const clientPhone = user ? (profile?.phone || guestInfo.phone) : guestInfo.phone;
       const clientName = user ? (profile?.full_name || guestInfo.name) : guestInfo.name;
-      const clientAddr = currentProperty?.address || guestInfo.address;
+      const clientAddr = currentProperty?.address || [guestInfo.address, guestInfo.estate, guestInfo.county].filter(Boolean).join(", ");
       if (!clientName?.trim() || !clientPhone?.trim() || !clientAddr?.trim()) {
         throw new Error("Please provide your name, phone number and service location.");
       }
@@ -447,7 +447,7 @@ Concept Cleaning Services`;
                       <p className="text-sm text-muted-foreground">Pick a saved location or add a new one.</p>
                     </div>
 
-                    {!user && (
+                    {(!user || !profile?.id) && (
                       <div className="space-y-3">
                         <div className="grid grid-cols-2 gap-3">
                           <Input placeholder="Full name *" value={guestInfo.name} onChange={e => setGuestInfo({ ...guestInfo, name: e.target.value })} />
@@ -464,7 +464,7 @@ Concept Cleaning Services`;
                       </div>
                     )}
 
-                    {user && (
+                    {user && profile?.id && (
                       <>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {properties.map(p => {
