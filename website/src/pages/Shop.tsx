@@ -8,7 +8,6 @@ import { motion } from "framer-motion";
 import PageHead from "@/components/PageHead";
 import ShopCheckout from "@/components/ShopCheckout";
 import ProductGallery from "@/components/ProductGallery";
-import { getFreeDeliveryRemaining, FREE_DELIVERY_THRESHOLD_VALUE } from "@/lib/delivery";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -35,7 +34,6 @@ const Shop = () => {
   }, []);
 
   const getCartQty = (id: string) => items.find((i) => i.id === id)?.qty ?? 0;
-  const remaining = getFreeDeliveryRemaining(total);
 
   return (
     <div className="py-12 sm:py-16">
@@ -51,9 +49,6 @@ const Shop = () => {
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto">
             Professional-grade cleaning products delivered to your door. The same products we use in our services!
-          </p>
-          <p className="text-sm text-primary font-semibold mt-2">
-            🎁 FREE delivery on orders above KES {FREE_DELIVERY_THRESHOLD_VALUE.toLocaleString()}!
           </p>
         </div>
 
