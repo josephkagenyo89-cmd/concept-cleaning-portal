@@ -1,7 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 const allowedOrigins=(Deno.env.get("WEBSITE_ALLOWED_ORIGINS")??"https://concept-cleaning-kenya.lovable.app,https://conceptcleaningservices.co.ke,https://www.conceptcleaningservices.co.ke,http://localhost:8080,http://127.0.0.1:8080").split(",").map(v=>v.trim()).filter(Boolean);
 const cors=(origin:string|null)=>({"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Origin":origin&&allowedOrigins.includes(origin)?origin:"","Vary":"Origin"});
-const respond=(body:unknown,status:number,origin:string|null)=>new Response(JSON.stringify(body),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});\nasync function hashIp(ip:string,secret:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const digest=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(ip));return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");}
+const respond=(body:unknown,status:number,origin:string|null)=>new Response(JSON.stringify(body),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
+async function hashIp(ip:string,secret:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const digest=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(ip));return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");}
 
 Deno.serve(async(req)=>{
  const origin=req.headers.get("Origin"); if(origin&&!allowedOrigins.includes(origin))return respond({error:"Origin not allowed"},403,origin);
