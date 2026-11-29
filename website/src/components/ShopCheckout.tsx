@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageCircle, X, Minus, Plus, Truck } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { supabase } from "@/integrations/supabase/client";
-import { getDeliveryFee, getFreeDeliveryRemaining, type DeliveryZone } from "@/lib/delivery";
+import { getDeliveryFee, type DeliveryZone } from "@/lib/delivery";
 import OrderConfirmation from "@/components/OrderConfirmation";
 import { toast } from "sonner";
 
@@ -20,17 +20,15 @@ const ShopCheckout = ({ onClose }: { onClose: () => void }) => {
   const idempotencyKey = useRef(crypto.randomUUID());
 
   useEffect(() => {
-    supabase.from("delivery_zones").select("id,zone_name,locations,delivery_fee").eq("is_active", true).order("sort_order").then(({ data, error }) => {
+    supabase.from("delivery_zones").select("id,zone_name,locations,delivery_fee,minimum_order_amount").eq("is_active", true).order("sort_order").then(({ data, error }) => {
       if (error) { toast.error("Delivery options are temporarily unavailable."); return; }
-      setZones((data ?? []).map((zone: any) => ({ id: zone.id, zone_name: zone.zone_name, areas: zone.locations ?? [], fee: Number(zone.delivery_fee ?? 0) })));
+      setZones((data ?? []).map((zone: any) => ({ id: zone.id, zone_name: zone.zone_name, areas: zone.locations ?? [], fee: Number(zone.delivery_fee ?? 0), minimum_order_amount: Number(zone.minimum_order_amount ?? 0) })));
     });
   }, []);
 
   const delivery = getDeliveryFee(total, location, zones);
   const grandTotal = total + delivery.fee;
-  const remaining = getFreeDeliveryRemaining(total);
-
-  const handleOrder = async () => {
+const handleOrder = async () => {
     if (!name.trim() || !phone.trim() || !location.trim() || orderSubmitting) return;
     setOrderSubmitting(true);
     try {
@@ -110,16 +108,12 @@ const ShopCheckout = ({ onClose }: { onClose: () => void }) => {
                   <Truck className="w-4 h-4" />
                   <span>Delivery</span>
                 </div>
-                {remaining > 0 ? (
-                  <p className="text-xs text-primary font-semibold">
-                    Add KES {remaining.toLocaleString()} more to get FREE delivery 🎁
-                  </p>
-                ) : (
-                  <p className="text-xs font-semibold text-primary">You qualify for FREE delivery 🎉</p>
-                )}
+                {!delivery.eligible && delivery.zone && delivery.minimumOrder > 0 ? (
+                  <p className="text-xs text-amber-700">Minimum order for this delivery zone: KES {delivery.minimumOrder.toLocaleString()}.</p>
+                ) : null}
                 {location.trim() && (
                   <p className="text-xs text-muted-foreground">
-                    {delivery.freeDelivery ? "Free Delivery" : `${delivery.zone}: KES ${delivery.fee.toLocaleString()}`}
+                    {delivery.zone ? `${delivery.zone}: KES ${delivery.fee.toLocaleString()}` : "Delivery availability and fee must be confirmed with our team."}
                   </p>
                 )}
               </div>
@@ -131,7 +125,7 @@ const ShopCheckout = ({ onClose }: { onClose: () => void }) => {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span>Delivery</span>
-                  <span>{delivery.freeDelivery ? "FREE 🎉" : `KES ${delivery.fee.toLocaleString()}`}</span>
+                  <span>{delivery.zone ? `KES ${delivery.fee.toLocaleString()}` : "To be confirmed"}</span>
                 </div>
                 <div className="flex justify-between text-lg font-bold pt-1">
                   <span>Total</span>
@@ -149,7 +143,7 @@ const ShopCheckout = ({ onClose }: { onClose: () => void }) => {
                 className="w-full"
                 size="lg"
                 onClick={handleOrder}
-                disabled={!name.trim() || !phone.trim() || !location.trim() || orderSubmitting}
+                disabled={!name.trim() || !phone.trim() || !location.trim() || !delivery.eligible || !delivery.zone || orderSubmitting}
               >
                 <MessageCircle className="w-4 h-4 mr-2" /> {orderSubmitting ? "Submitting…" : `Place Order — KES ${grandTotal.toLocaleString()}`}
               </Button>

@@ -3,42 +3,15 @@ export interface DeliveryZone {
   zone_name: string;
   areas: string[];
   fee: number;
+  minimum_order_amount: number;
 }
-
-const FREE_DELIVERY_THRESHOLD = 2000;
-
-export const getDeliveryFee = (
-  productTotal: number,
-  location: string,
-  zones: DeliveryZone[]
-): { fee: number; zone: string | null; freeDelivery: boolean } => {
-  if (productTotal >= FREE_DELIVERY_THRESHOLD) {
-    return { fee: 0, zone: null, freeDelivery: true };
-  }
-
-  const locationLower = location.toLowerCase().trim();
-  for (const z of zones) {
-    if (z.areas.some((a) => locationLower.includes(a.toLowerCase()))) {
-      return { fee: z.fee, zone: z.zone_name, freeDelivery: false };
-    }
-  }
-
-  // Default fee for unknown zones
-  return { fee: 400, zone: "Other", freeDelivery: false };
+export const getDeliveryFee = (productTotal: number, location: string, zones: DeliveryZone[]) => {
+  const needle = location.toLowerCase().trim();
+  const match = zones.filter(z => z.areas.some(a => a.trim() && needle.includes(a.toLowerCase().trim())))
+    .sort((a,b) => Math.max(...b.areas.map(x=>x.trim().length)) - Math.max(...a.areas.map(x=>x.trim().length)))[0];
+  if (!match) return { fee: 0, zone: null as string | null, freeDelivery: false, minimumOrder: 0, eligible: false };
+  return { fee: match.fee, zone: match.zone_name, freeDelivery: false, minimumOrder: match.minimum_order_amount, eligible: productTotal >= match.minimum_order_amount };
 };
-
-export const getFreeDeliveryRemaining = (productTotal: number) =>
-  Math.max(0, FREE_DELIVERY_THRESHOLD - productTotal);
-
-export const FREE_DELIVERY_THRESHOLD_VALUE = FREE_DELIVERY_THRESHOLD;
-
-export const generateOrderNumber = () => {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `ORD-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${rand}`;
-};
-
 export const deliveryStatusMessages: Record<string, string> = {
   Pending: "Hello, your order has been received and is being processed.",
   Confirmed: "Your order has been confirmed and will be prepared for delivery.",

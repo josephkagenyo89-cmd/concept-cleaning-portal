@@ -7,7 +7,7 @@ returns jsonb language plpgsql security definer set search_path=public,pg_temp a
 declare
   v_key text:=p_payload->>'idempotency_key'; v_hash text; v_existing public.shop_orders%rowtype; v_order public.shop_orders%rowtype;
   v_product public.shop_products%rowtype; v_zone public.delivery_zones%rowtype; v_item jsonb; v_product_id uuid; v_qty integer;
-  v_subtotal numeric(12,2):=0; v_fee numeric(12,2):=400; v_zone_id uuid; v_name text:=trim(coalesce(p_payload->>'customer_name',''));
+  v_subtotal numeric(12,2):=0; v_fee numeric(12,2):=0; v_zone_id uuid; v_name text:=trim(coalesce(p_payload->>'customer_name',''));
   v_phone text:=trim(coalesce(p_payload->>'customer_phone','')); v_address text:=trim(coalesce(p_payload->>'delivery_address',''));
   v_email text:=nullif(trim(coalesce(p_payload->>'customer_email','')),''); v_notes text:=nullif(trim(coalesce(p_payload->>'delivery_instructions','')),''); v_client uuid;
 begin
@@ -30,8 +30,12 @@ begin
   select z.* into v_zone from public.delivery_zones z where z.is_active and exists(
     select 1 from unnest(z.locations) area where length(trim(area))>0 and position(lower(trim(area)) in lower(v_address))>0
   ) order by (select max(length(trim(area))) from unnest(z.locations) area where length(trim(area))>0 and position(lower(trim(area)) in lower(v_address))>0) desc nulls last,z.sort_order limit 1;
-  if found then v_zone_id:=v_zone.id; v_fee:=case when v_subtotal>=2000 then 0 else v_zone.delivery_fee end;
-  elsif v_subtotal>=2000 then v_fee:=0; end if;
+  if not found then raise exception 'Delivery is not yet configured for this area. Please contact our team to confirm delivery.'; end if;
+  v_zone_id:=v_zone.id;
+  if v_subtotal<v_zone.minimum_order_amount then
+    raise exception 'The minimum order for this delivery area is KES %',v_zone.minimum_order_amount;
+  end if;
+  v_fee:=v_zone.delivery_fee;
 
   if p_user_id is not null then select id into v_client from public.clients where user_id=p_user_id limit 1; end if;
   insert into public.shop_orders(submission_key_hash,user_id,client_id,delivery_zone_id,customer_name,customer_email,customer_phone,delivery_address,delivery_instructions,subtotal,delivery_fee,total_amount,order_status,payment_status)
