@@ -20,15 +20,15 @@ Deno.serve(async(req)=>{
  if(required.some(k=>typeof payload[k]!=="string"||!payload[k].trim()))return respond({error:"Name, business, phone and location are required"},400,origin);
  for(const [k,max] of Object.entries({contact_name:120,company_name:160,phone:40,location:500,email:254,additional_notes:4000,challenges:1000}))if(typeof payload[k]==="string"&&payload[k].length>max)return respond({error:"A field exceeds the allowed length"},400,origin);
  if(typeof payload.email==="string"&&payload.email.trim()&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(payload.email))return respond({error:"Enter a valid email address"},400,origin);
- if(!["one_time","recurring_contract","concierge_management"].includes(payload.engagementType))return respond({error:"Select a valid engagement option"},400,origin);
+ if(!["one_time","recurring_contract","concierge_management"].includes(payload.engagement_type))return respond({error:"Select a valid engagement option"},400,origin);
  if(!Array.isArray(payload.services)||payload.services.length<1||payload.services.length>12||payload.services.some((v:any)=>typeof v!=="string"||!v.trim()||v.length>120))return respond({error:"Select at least one valid service requirement"},400,origin);
  const {data,error}=await admin.rpc("submit_commercial_enquiry",{p_payload:{
   contact_name:payload.contact_name,company_name:payload.company_name,email:payload.email??null,phone:payload.phone,location:payload.location,
-  engagement_type:payload.engagementType,property_type:payload.propertyType??null,building_size:payload.buildingSize??null,
-  floors:payload.floors??null,services:payload.services,preferred_date:payload.preferredDate??null,schedule:payload.schedule??null,
-  frequency:payload.frequency??null,contract_duration:payload.contractDuration??null,current_team:payload.currentTeam??null,
-  staff_provision:payload.staffProvision??null,supervisor:payload.supervisor??null,locations_count:payload.locationsCount??null,
-  challenges:payload.challenges??null,additional_notes:payload.additionalNotes??null
+  engagement_type:payload.engagement_type,property_type:payload.property_type??null,building_size:payload.building_size??null,
+  floors:payload.floors??null,services:payload.services,preferred_date:payload.preferred_date??null,schedule:payload.schedule??null,
+  frequency:payload.frequency??null,contract_duration:payload.contract_duration??null,current_team:payload.current_team??null,
+  staff_provision:payload.staff_provision??null,supervisor:payload.supervisor??null,locations_count:payload.locations_count??null,
+  challenges:payload.challenges??null,additional_notes:payload.additional_notes??null
  }});
  if(error)return respond({error:/required|valid|Select|shorten|too long/i.test(error.message)?error.message:"Unable to submit enquiry. Please try again."},400,origin);
  return respond({success:true,enquiry_id:data},201,origin);
