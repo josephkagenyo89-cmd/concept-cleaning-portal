@@ -69,7 +69,6 @@ const HrPayroll = lazy(() => import("@/pages/admin/hr/HrPayroll"));
 const HrPayrollRun = lazy(() => import("@/pages/admin/hr/HrPayrollRun"));
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
-const WebsiteApp = lazy(() => import("../website/src/App"));
 
 const queryClient = new QueryClient();
 
@@ -234,7 +233,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={suspenseFallback}>
       <Routes>
-        
+        <Route path="/" element={<Navigate to={user ? (isAdmin ? '/admin' : isAgent ? '/agent' : '/login') : '/login'} replace />} />
 
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
@@ -246,7 +245,6 @@ function AppRoutes() {
         {/* Admin & agent — each gated independently, only these wait on auth */}
         <Route path="/admin/*" element={<AdminGate />} />
         <Route path="/agent/*" element={<AgentGate />} />
-        <Route path="/*" element={<WebsiteApp />} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>
