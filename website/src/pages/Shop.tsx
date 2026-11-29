@@ -143,9 +143,6 @@ const Shop = () => {
             <ShoppingCart className="w-5 h-5" />
             <div className="text-center">
               <span className="font-semibold">{count} item{count > 1 ? "s" : ""} — KES {total.toLocaleString()}</span>
-              {remaining > 0 && (
-                <p className="text-xs opacity-80">Add KES {remaining.toLocaleString()} more for FREE delivery 🎁</p>
-              )}
             </div>
             <Button size="sm" variant="secondary" onClick={() => setShowCheckout(true)}>
               Checkout
