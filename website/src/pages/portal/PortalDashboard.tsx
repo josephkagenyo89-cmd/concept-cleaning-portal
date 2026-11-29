@@ -57,7 +57,7 @@ const PortalDashboard = () => {
   const { user, profile } = useAuth();
   const [bookings, setBookings] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);\n  const [linkRequest, setLinkRequest] = useState<any>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -77,6 +77,17 @@ const PortalDashboard = () => {
       setLoading(false);
     };
     load();
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.from("customer_account_link_requests")
+      .select("status,created_at,review_notes")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setLinkRequest(data ?? null));
   }, [user]);
 
   const g = greeting();
@@ -123,6 +134,18 @@ const PortalDashboard = () => {
 
   return (
     <div className="space-y-8">
+      {linkRequest?.status === "pending" && (
+        <section className="rounded-2xl border border-gold/40 bg-gold/5 p-4">
+          <p className="font-semibold text-primary">Your customer account is awaiting verification</p>
+          <p className="text-sm text-muted-foreground mt-1">Our team will verify your details and connect your existing service history. You can still submit new service requests while verification is pending.</p>
+        </section>
+      )}
+      {linkRequest?.status === "rejected" && (
+        <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+          <p className="font-semibold text-destructive">We need to verify your customer details</p>
+          <p className="text-sm text-muted-foreground mt-1">Please contact our team so we can confirm your existing CRM record and help complete your account setup.</p>
+        </section>
+      )}
       {/* ================= Welcome ================= */}
       <motion.section
         initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
