@@ -51,5 +51,5 @@ begin
     v_frequency,v_contract,v_notes) returning id into v_enquiry_id;
   return v_enquiry_id;
 end; $$;
-revoke all on function public.submit_commercial_enquiry(jsonb) from public;
-grant execute on function public.submit_commercial_enquiry(jsonb) to anon,authenticated;
+revoke all on function public.submit_commercial_enquiry(jsonb) from public,anon,authenticated;
+grant execute on function public.submit_commercial_enquiry(jsonb) to service_role;

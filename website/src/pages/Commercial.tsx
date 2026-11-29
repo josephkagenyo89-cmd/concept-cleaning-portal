@@ -100,7 +100,7 @@ const Commercial = () => {
       additional_notes: form.additionalNotes.trim(),
       company_website: form.companyWebsite,
     };
-    const { error } = await supabase.rpc("submit_commercial_enquiry", { p_payload: payload });
+    const { error } = await supabase.functions.invoke("commercial-enquiry-submit", { body: payload });
     setSubmitting(false);
     if (error) {
       toast.error("We couldn't submit your enquiry. Please try again or contact us on WhatsApp.", { description: error.message });

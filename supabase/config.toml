@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.shop-order-submit]
 verify_jwt = false
+
+[functions.commercial-enquiry-submit]
+verify_jwt = false
