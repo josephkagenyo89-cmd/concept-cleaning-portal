@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import fs from "node:fs";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
@@ -21,7 +22,13 @@ export default defineConfig(({ mode }) => ({
       resolveId(source, importer) {
         const normalizedImporter = importer?.split(String.fromCharCode(92)).join("/") ?? "";
         if (source.startsWith("@/") && normalizedImporter.includes("/website/src/")) {
-          return path.resolve(__dirname, "website/src", source.slice(2));
+          const base = path.resolve(__dirname, "website/src", source.slice(2));
+          const candidates = [
+            base,
+            ...[".ts", ".tsx", ".js", ".jsx", ".json", ".css"].map((extension) => base + extension),
+            ...["index.ts", "index.tsx", "index.js", "index.jsx"].map((file) => path.join(base, file)),
+          ];
+          return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
         }
         return null;
       },
