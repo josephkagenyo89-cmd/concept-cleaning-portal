@@ -66,10 +66,12 @@ const Auth = () => {
     setLoading(true);
     const returnPath = safeReturnPath(params.get("next")) ?? "/portal";
     sessionStorage.setItem(AUTH_RETURN_KEY, returnPath);
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth` } });
-    const res = { error };
-    if (res.error) {
-      toast.error("Google sign-in failed");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin + "/auth" },
+    });
+    if (error) {
+      toast.error(error.message || "Google sign-in failed");
       sessionStorage.removeItem(AUTH_RETURN_KEY);
       setLoading(false);
     }
