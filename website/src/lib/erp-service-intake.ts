@@ -97,3 +97,31 @@ export async function submitERPServiceRequest(payload: Record<string, unknown>):
   }
   return body;
 }
+
+
+export interface ERPBundleItem {
+  id: string; service_id: string; item_label: string; size_label: string | null;
+  quantity: number; individual_price: number | null; complimentary: boolean;
+  display_order: number; service_name: string; service_description: string;
+}
+export interface ERPBundle {
+  id: string; offer_key: string; title: string; description: string; terms: string;
+  price_mode: string; price_value: number; currency: string; featured: boolean;
+  is_active: boolean; display_order: number; items: ERPBundleItem[];
+}
+
+/** Public visitors receive active offers only; administrators can preview drafts via a JWT-protected endpoint. */
+export async function fetchERPBundleOffers(adminAccessToken?: string): Promise<ERPBundle[]> {
+  const url = adminAccessToken ? ERP_INTAKE_URL.replace("/website-service-intake", "/admin-bundle-preview") : ERP_INTAKE_URL;
+  try {
+    const headers = getERPHeaders();
+    if (adminAccessToken) headers.Authorization = `Bearer ${adminAccessToken}`;
+    const response = await fetch(url, { method: "GET", headers });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || "Unable to load bundle offers");
+    return Array.isArray(body.bundles) ? body.bundles.map((offer: ERPBundle) => ({ ...offer, is_active: offer.is_active !== false })) : [];
+  } catch (error) {
+    console.error("Bundle catalogue unavailable; continuing with individual services:", error);
+    return [];
+  }
+}

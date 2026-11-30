@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { whatsappLink } from "@/lib/whatsapp";
-import { clearERPSubmissionId, fetchERPServices, getERPSubmissionId, submitERPServiceRequest } from "@/lib/erp-service-intake";
+import { clearERPSubmissionId, fetchERPBundleOffers, fetchERPServices, getERPSubmissionId, submitERPServiceRequest, type ERPBundle } from "@/lib/erp-service-intake";
 import { calculatePricing, tierDiscountPct, formatKES, type ServiceLine } from "@/lib/pricing";
 
 const GoogleMark = () => (
@@ -60,10 +60,12 @@ const iconMap: Record<string, any> = { Home, Sparkles, Sofa, Car, MapPin };
 const Booking = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const { user, profile, isAdmin, session } = useAuth();
 
   const [step, setStep] = useState(1);
   const [services, setServices] = useState<any[]>([]);
+  const [bundles, setBundles] = useState<ERPBundle[]>([]);
+  const [selectedBundleId, setSelectedBundleId] = useState<string | null>(null);
   const [properties, setProperties] = useState<any[]>([]);
   const [assets, setAssets] = useState<any[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -83,24 +85,40 @@ const Booking = () => {
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<{ number: string } | null>(null);
-  // Load catalog & user data
+  const applyBundleSelection = (bundle: ERPBundle) => {
+    const quantities: Record<string, number> = {};
+    bundle.items.forEach(item => { quantities[item.service_id] = (quantities[item.service_id] ?? 0) + Math.max(1, Number(item.quantity) || 1); });
+    setSelectedBundleId(bundle.id);
+    setSelectedServices(Object.keys(quantities));
+    setServiceQty(quantities);
+    setAppliedRecs(current => current.filter(id => id !== "bundle-10"));
+  };
+
+  // Load catalogue, including admin-only draft offers where authorized.
   useEffect(() => {
     (async () => {
       setLoadingCatalog(true);
       try {
-        const [svc, prop, ast] = await Promise.all([
+        const [svc, offerRows, prop, ast] = await Promise.all([
           fetchERPServices(),
+          fetchERPBundleOffers(isAdmin ? session?.access_token : undefined),
           user ? supabase.from("customer_properties").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] as any[] }),
           user ? supabase.from("customer_property_assets").select("*, customer_properties(name)").order("created_at", { ascending: false }) : Promise.resolve({ data: [] as any[] }),
         ]);
         setServices(svc ?? []);
+        setBundles(offerRows ?? []);
         setProperties(prop.data ?? []);
         setAssets(ast.data ?? []);
 
-        const preselect = searchParams.get("service");
-        if (preselect) {
-          const found = (svc ?? []).find((s: any) => s.name === preselect);
-          if (found) setSelectedServices([found.id]);
+        const bundleId = searchParams.get("bundle");
+        const bundle = (offerRows ?? []).find((offer: ERPBundle) => offer.id === bundleId);
+        if (bundle) applyBundleSelection(bundle);
+        else {
+          const preselect = searchParams.get("service");
+          if (preselect) {
+            const found = (svc ?? []).find((s: any) => s.name === preselect);
+            if (found) setSelectedServices([found.id]);
+          }
         }
       } catch (error: any) {
         console.error(error);
@@ -110,7 +128,7 @@ const Booking = () => {
         setLoadingCatalog(false);
       }
     })();
-  }, [user, searchParams]);
+  }, [user, searchParams, isAdmin, session?.access_token]);
 
   // Preload from profile for guest fields
   useEffect(() => {
@@ -132,6 +150,13 @@ const Booking = () => {
   const currentProperty = properties.find(p => p.id === propertyId);
   const propertyAssets = assets.filter(a => a.property_id === propertyId);
 
+  const selectedBundle = bundles.find(bundle => bundle.id === selectedBundleId) ?? null;
+  const includedBundleQuantities = useMemo(() => {
+    const quantities: Record<string, number> = {};
+    selectedBundle?.items.forEach(item => { quantities[item.service_id] = (quantities[item.service_id] ?? 0) + Math.max(1, Number(item.quantity) || 1); });
+    return quantities;
+  }, [selectedBundle]);
+
   // Pricing
   const serviceLines: ServiceLine[] = useMemo(() => {
     return selectedServices.map(id => {
@@ -145,14 +170,16 @@ const Booking = () => {
     }).filter(l => l.name);
   }, [selectedServices, serviceQty, services]);
 
+  const pricedServiceLines = useMemo(() => serviceLines.map(line => {
+    const source = services.find(service => service.name === line.name);
+    const included = selectedBundle && source ? (includedBundleQuantities[source.id] ?? 0) : 0;
+    return { ...line, quantity: Math.max(0, line.quantity - included) };
+  }).filter(line => line.quantity > 0), [serviceLines, services, selectedBundle, includedBundleQuantities]);
   const membershipPct = tierDiscountPct(profile?.membership_tier as string);
-  const bundlePct = appliedRecs.includes("bundle-10") ? 10 : 0;
-  const pricing = useMemo(() => calculatePricing({
-    services: serviceLines,
-    transport: 500,
-    membershipDiscountPct: membershipPct,
-    bundleDiscountPct: bundlePct,
-  }), [serviceLines, membershipPct, bundlePct]);
+  const bundlePct = selectedBundle ? 0 : appliedRecs.includes("bundle-10") ? 10 : 0;
+  const pricing = useMemo(() => calculatePricing({ services: pricedServiceLines, transport: 500, membershipDiscountPct: membershipPct, bundleDiscountPct: bundlePct }), [pricedServiceLines, membershipPct, bundlePct]);
+  const estimatedTotal = pricing.total + (selectedBundle ? Number(selectedBundle.price_value) : 0);
+  const estimatedSubtotal = pricing.subtotal + (selectedBundle ? Number(selectedBundle.price_value) : 0);
 
   // Recommendations
   const recommendations = useMemo(() => {
@@ -195,6 +222,7 @@ const Booking = () => {
   }, [propertyAssets, selectedServices, services, currentProperty]);
 
   const toggleService = (id: string) => {
+    if (selectedBundle && (includedBundleQuantities[id] ?? 0) > 0) return;
     setSelectedServices(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
     setServiceQty(q => ({ ...q, [id]: q[id] ?? 1 }));
   };
@@ -263,6 +291,7 @@ const Booking = () => {
         payment_preference: PAYMENT_METHODS.find(method => method.id === paymentMethod)?.label ?? paymentMethod,
         instructions: notes,
         selected_assets: selectedAssets,
+        bundle_offer_id: selectedBundle?.id ?? null,
         items: selectedServices.map(id => ({
           service_id: id,
           quantity: serviceQty[id] ?? 1,
@@ -290,7 +319,7 @@ const Booking = () => {
   const saveDraft = useCallback(async () => {
     if (!user) return;
     const payload = {
-      propertyId, selectedServices, serviceQty, selectedAssetIds, appliedRecs,
+      propertyId, selectedServices, serviceQty, selectedAssetIds, appliedRecs, selectedBundleId,
       date: date ? format(date, "yyyy-MM-dd") : null, timeSlot, paymentMethod, notes,
     };
     if (!profile?.id) return;
@@ -315,6 +344,7 @@ const Booking = () => {
         const p: any = data.draft_payload;
         if (p.propertyId) setPropertyId(p.propertyId);
         if (p.selectedServices) setSelectedServices(p.selectedServices);
+        if (p.selectedBundleId) setSelectedBundleId(p.selectedBundleId);
         if (p.serviceQty) setServiceQty(p.serviceQty);
         if (p.selectedAssetIds) setSelectedAssetIds(p.selectedAssetIds);
         if (p.appliedRecs) setAppliedRecs(p.appliedRecs);
@@ -338,7 +368,7 @@ Phone: ${user ? (profile?.phone || guestInfo.phone) : guestInfo.phone}
 Service: ${serviceSummary}
 Preferred Date: ${date ? format(date, "PPP") : "To be confirmed"} · ${timeSlot}
 Service Location: ${currentProperty?.address || guestInfo.address}
-Amount: Estimated KES ${pricing.total.toLocaleString()} (subject to the official quotation)
+Amount: Estimated KES ${estimatedTotal.toLocaleString()} (subject to the official quotation)
 Notes: ${notes || "None"}
 Request Reference: ${confirmed.number}
 
@@ -366,7 +396,7 @@ Concept Cleaning Services`;
               <div className="flex justify-between gap-4"><span className="text-muted-foreground">Services</span><span className="font-medium text-right">{serviceSummary}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Preferred date</span><span className="font-medium">{date && format(date, "PPP")} · {timeSlot}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Payment preference</span><span className="font-medium">{PAYMENT_METHODS.find(m => m.id === paymentMethod)?.label}</span></div>
-              <div className="flex justify-between border-t border-border pt-2 mt-2 text-base"><span className="font-semibold">Estimated amount</span><span className="font-bold text-primary">{formatKES(pricing.total)}</span></div>
+              <div className="flex justify-between border-t border-border pt-2 mt-2 text-base"><span className="font-semibold">Estimated amount</span><span className="font-bold text-primary">{formatKES(estimatedTotal)}</span></div>
               <p className="text-xs text-muted-foreground">This is an estimate only, not an approved quotation or confirmed booking.</p>
             </div>
 
@@ -535,6 +565,20 @@ Concept Cleaning Services`;
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {bundles.length > 0 && (
+                          <div className="sm:col-span-2 space-y-3 mb-2">
+                            <div><h3 className="font-semibold text-sm">Curated Home Packages</h3><p className="text-xs text-muted-foreground">Choose a package to include its listed services at one starting price.</p></div>
+                            <div className="grid grid-cols-1 gap-3">
+                              {bundles.map(bundle => (
+                                <button key={bundle.id} type="button" onClick={() => selectedBundleId === bundle.id ? setSelectedBundleId(null) : applyBundleSelection(bundle)} className={cn("rounded-2xl border-2 p-4 text-left transition", selectedBundleId === bundle.id ? "border-primary bg-primary/5 shadow-md" : "border-border hover:border-primary/40")}>
+                                  <div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-2 flex-wrap"><p className="font-semibold">{bundle.title}</p>{!bundle.is_active && isAdmin && <span className="text-[10px] uppercase tracking-wider rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Draft preview</span>}</div><p className="text-xs text-muted-foreground mt-1">{bundle.description}</p></div><div className="text-right shrink-0"><p className="font-bold text-primary">From {formatKES(bundle.price_value)}</p>{selectedBundleId === bundle.id && <Check className="w-4 h-4 ml-auto mt-1 text-emerald-600" />}</div></div>
+                                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">{bundle.items.map(item => <span key={item.id} className="text-[11px] text-muted-foreground">{item.service_name} × {item.quantity}{item.complimentary ? " · complimentary" : ""}</span>)}</div>
+                                  {bundle.terms && <p className="text-[11px] text-muted-foreground mt-2">{bundle.terms}</p>}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         {services.map(s => {
                           const active = selectedServices.includes(s.id);
                           return (
@@ -555,10 +599,10 @@ Concept Cleaning Services`;
                               </div>
                               {active && (
                                 <div className="mt-3 flex items-center gap-2" onClick={e => e.stopPropagation()}>
-                                  <span className="text-xs text-muted-foreground">Qty</span>
+                                  <span className="text-xs text-muted-foreground">{selectedBundle && (includedBundleQuantities[s.id] ?? 0) > 0 ? `Included ${includedBundleQuantities[s.id]} · Qty` : "Qty"}</span>
                                   <div className="flex items-center gap-1.5 bg-background rounded-full border border-border">
                                     <button className="w-6 h-6 rounded-full hover:bg-muted flex items-center justify-center text-sm"
-                                      onClick={() => setServiceQty(q => ({ ...q, [s.id]: Math.max(1, (q[s.id] ?? 1) - 1) }))}>−</button>
+                                      onClick={() => setServiceQty(q => ({ ...q, [s.id]: Math.max(selectedBundle ? (includedBundleQuantities[s.id] ?? 1) : 1, (q[s.id] ?? 1) - 1) }))}>−</button>
                                     <span className="text-xs font-semibold w-4 text-center">{serviceQty[s.id] ?? 1}</span>
                                     <button className="w-6 h-6 rounded-full hover:bg-muted flex items-center justify-center text-sm"
                                       onClick={() => setServiceQty(q => ({ ...q, [s.id]: (q[s.id] ?? 1) + 1 }))}>+</button>
@@ -772,9 +816,8 @@ Concept Cleaning Services`;
                       </div>
                       <div className="rounded-xl border border-border p-4">
                         <p className="text-xs uppercase text-muted-foreground mb-1">Services</p>
-                        {serviceLines.map(s => (
-                          <div key={s.name} className="flex justify-between"><span>{s.name} × {s.quantity}</span><span>{formatKES(s.unitPrice * s.quantity)}</span></div>
-                        ))}
+                        {selectedBundle && <div className="flex justify-between font-semibold"><span>{selectedBundle.title} (package starting price)</span><span>{formatKES(selectedBundle.price_value)}</span></div>}
+                        {serviceLines.map(s => { const source = services.find(service => service.name === s.name); const included = selectedBundle && source ? (includedBundleQuantities[source.id] ?? 0) : 0; const extra = Math.max(0, s.quantity - included); return <div key={s.name} className="flex justify-between"><span>{s.name} × {s.quantity}{included ? ` (includes ${included})` : ""}</span><span>{extra ? formatKES(s.unitPrice * extra) : "Included"}</span></div>; })}
                       </div>
                       {selectedAssetIds.length > 0 && (
                         <div className="rounded-xl border border-border p-4">
@@ -832,15 +875,16 @@ Concept Cleaning Services`;
               ) : (
                 <>
                   <div className="space-y-2 mb-4">
-                    {serviceLines.map(l => (
+                    {selectedBundle && <div className="flex justify-between text-sm font-semibold"><span>{selectedBundle.title}</span><span>{formatKES(selectedBundle.price_value)}</span></div>}
+                    {pricedServiceLines.map(l => (
                       <div key={l.name} className="flex justify-between text-sm">
-                        <span className="text-primary-foreground/80">{l.name} × {l.quantity}</span>
+                        <span className="text-primary-foreground/80">{l.name} × {l.quantity} extra</span>
                         <span>{formatKES(l.unitPrice * l.quantity)}</span>
                       </div>
                     ))}
                   </div>
                   <div className="border-t border-white/10 pt-3 space-y-1.5 text-xs">
-                    <div className="flex justify-between text-primary-foreground/70"><span>Subtotal</span><span>{formatKES(pricing.subtotal)}</span></div>
+                    <div className="flex justify-between text-primary-foreground/70"><span>Subtotal</span><span>{formatKES(estimatedSubtotal)}</span></div>
                     {membershipPct > 0 && (
                       <div className="flex justify-between text-emerald-300"><span>{profile?.membership_tier} member −{membershipPct}%</span><span>−{formatKES(pricing.membershipDiscount)}</span></div>
                     )}
@@ -852,7 +896,7 @@ Concept Cleaning Services`;
                   <div className="border-t border-white/10 pt-3 mt-3">
                     <div className="flex justify-between items-baseline">
                       <span className="text-xs uppercase tracking-widest text-gold/80">Total</span>
-                      <span className="font-display text-3xl font-bold text-gold">{formatKES(pricing.total)}</span>
+                      <span className="font-display text-3xl font-bold text-gold">{formatKES(estimatedTotal)}</span>
                     </div>
                     {pricing.estimatedDurationMinutes > 0 && (
                       <p className="text-[11px] text-primary-foreground/60 mt-1">≈ {Math.round(pricing.estimatedDurationMinutes / 60 * 10) / 10} hours</p>

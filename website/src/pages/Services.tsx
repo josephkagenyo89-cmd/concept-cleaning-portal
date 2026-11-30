@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import PageHead from "@/components/PageHead";
 import PackageCard from "@/components/PackageCard";
 import { useDiscount } from "@/hooks/useDiscount";
+import { useAuth } from "@/hooks/useAuth";
+import { fetchERPBundleOffers, type ERPBundle } from "@/lib/erp-service-intake";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -24,14 +26,26 @@ const formatPrice = (s: any) => {
 const Services = () => {
   const [services, setServices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [bundleOffers, setBundleOffers] = useState<ERPBundle[]>([]);
   const { discount, applyDiscount } = useDiscount();
+  const { isAdmin, session } = useAuth();
 
   useEffect(() => {
-    supabase.from("services").select("*, service_categories(name)").eq("is_active", true).order("name").then(({ data }) => {
+    let cancelled = false;
+    Promise.all([
+      supabase.from("services").select("*, service_categories(name)").eq("is_active", true).order("name"),
+      fetchERPBundleOffers(isAdmin ? session?.access_token : undefined),
+    ]).then(([{ data }, offers]) => {
+      if (cancelled) return;
       setServices((data ?? []).map((s: any) => ({ ...s, category: s.service_categories?.name?.trim() ?? "Other", price_value: Number(s.base_price ?? 0), price_type: s.pricing_model === "variation" ? "range" : s.pricing_model === "per_unit" && s.pricing_unit === "sqm" ? "per_sqm" : s.pricing_model })));
+      setBundleOffers(offers ?? []);
       setLoading(false);
+    }).catch((error) => {
+      console.error("Unable to load service packages:", error);
+      if (!cancelled) setLoading(false);
     });
-  }, []);
+    return () => { cancelled = true; };
+  }, [isAdmin, session?.access_token]);
 
   const packages = services.filter((s) => s.category === "Package");
   const individual = services.filter((s) => s.category !== "Package");
@@ -53,6 +67,27 @@ const Services = () => {
           </motion.div>
         </div>
       </section>
+
+      {/* Database-backed bundles: public visitors see active offers; admins can preview drafts. */}
+      {bundleOffers.length > 0 && (
+        <section className="section-padding bg-accent/30">
+          <div className="max-w-7xl mx-auto">
+            <div className="text-center mb-8"><h2 className="text-2xl sm:text-3xl font-bold mb-2">Curated Home Packages</h2><p className="text-muted-foreground">Thoughtfully combined services with one clear starting price.</p></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {bundleOffers.map(bundle => (
+                <motion.div key={bundle.id} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp} className="rounded-2xl bg-card border border-border p-6 flex flex-col shadow-sm">
+                  <div className="flex items-start justify-between gap-2"><h3 className="font-bold text-lg">{bundle.title}</h3>{!bundle.is_active && isAdmin && <span className="text-[10px] uppercase tracking-wider rounded-full bg-amber-100 text-amber-800 px-2 py-1 shrink-0">Draft preview</span>}</div>
+                  <p className="text-sm text-muted-foreground mt-2">{bundle.description}</p>
+                  <p className="text-xl font-bold text-primary mt-4">From KES {Number(bundle.price_value).toLocaleString()}</p>
+                  <div className="mt-4 space-y-2 flex-1">{bundle.items.map(item => <div key={item.id} className="flex justify-between gap-3 text-sm"><span>{item.item_label || item.service_name} × {item.quantity}</span><span className={item.complimentary ? "text-emerald-700 font-medium" : "text-muted-foreground"}>{item.complimentary ? "Complimentary" : "Included"}</span></div>)}</div>
+                  {bundle.terms && <p className="text-xs text-muted-foreground mt-4">{bundle.terms}</p>}
+                  <Button asChild className="mt-5 w-full"><Link to={`/booking?bundle=${bundle.id}`}>Choose Package</Link></Button>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Packages Section */}
       {packages.length > 0 && (
