@@ -408,18 +408,43 @@ export default function AdminLeadProfile() {
     );
   }
 
-  const quoteLineItems = websiteRequestItems.map((item: any) => {
-    const quantity = Number(item.quantity) || 1;
+  const bundleSnapshot = websiteRequest?.bundle_snapshot && typeof websiteRequest.bundle_snapshot === 'object'
+    ? websiteRequest.bundle_snapshot
+    : null;
+  const bundleItems = Array.isArray(bundleSnapshot?.items) ? bundleSnapshot.items : [];
+  const includedQuantities = bundleItems.reduce((result: Record<string, number>, item: any) => {
+    if (item.service_id) result[item.service_id] = (result[item.service_id] || 0) + (Number(item.quantity) || 0);
+    return result;
+  }, {});
+  const quoteExtras = websiteRequestItems.map((item: any) => {
+    const requestedQuantity = Math.max(0, Number(item.quantity) || 0);
+    const includedQuantity = bundleSnapshot ? (includedQuantities[item.service_id] || 0) : 0;
+    const extraQuantity = Math.max(0, requestedQuantity - includedQuantity);
     const unitPrice = Number(quoteUnitPrices[item.id] ?? item.base_price_snapshot ?? 0);
-    return { name: item.service_name, quantity, unitPrice, total: quantity * unitPrice };
-  });
+    return { id: item.id, name: item.service_name, quantity: extraQuantity, unitPrice, total: extraQuantity * unitPrice };
+  }).filter((item: any) => item.quantity > 0);
+  const bundlePrice = bundleSnapshot ? Number(bundleSnapshot.starting_price || 0) : 0;
+  const bundleLine = bundleSnapshot ? [{
+    id: 'bundle-base',
+    name: bundleSnapshot.title || 'Selected service bundle',
+    quantity: 1,
+    unitPrice: bundlePrice,
+    total: bundlePrice,
+  }] : [];
+  const quoteLineItems = bundleSnapshot
+    ? [...bundleLine, ...quoteExtras]
+    : websiteRequestItems.map((item: any) => {
+        const quantity = Number(item.quantity) || 1;
+        const unitPrice = Number(quoteUnitPrices[item.id] ?? item.base_price_snapshot ?? 0);
+        return { id: item.id, name: item.service_name, quantity, unitPrice, total: quantity * unitPrice };
+      });
   const quoteTotal = quoteLineItems.reduce((sum: number, item: any) => sum + item.total, 0);
   const quoteServiceSummary = quoteLineItems.map((item: any) => `${item.name} × ${item.quantity}`).join(', ');
   const quoteServiceDate = websiteRequest?.preferred_date
     ? new Date(`${websiteRequest.preferred_date}T00:00:00`)
     : undefined;
   const quoteRole = roles.includes('super_admin') ? 'super_admin' : 'admin';
-  const quoteReady = quoteLineItems.length > 0 && quoteTotal > 0 && quoteLineItems.every((item: any) => Number.isFinite(item.unitPrice) && item.unitPrice > 0);
+  const quoteReady = quoteLineItems.length > 0 && quoteTotal > 0 && quoteLineItems.every((item: any) => Number.isFinite(item.unitPrice) && item.unitPrice >= 0) && (!bundleSnapshot || bundlePrice > 0);
 
   const waNumber = ((lead.whatsapp_number || lead.phone || '') as string).replace(/\D/g, '');
   const waFormatted = waNumber.startsWith('0')
@@ -592,11 +617,26 @@ export default function AdminLeadProfile() {
                   <p className="text-xs text-muted-foreground mt-1">Linked client ID: {lead.converted_client_id}</p>
                 </div>
                 <div className="space-y-3">
-                  {websiteRequestItems.map((item: any) => (
+                  {bundleSnapshot && (
+                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+                      <p className="font-semibold">{bundleSnapshot.title}</p>
+                      <p className="text-xs text-muted-foreground mt-1">Package starting price: KES {bundlePrice.toLocaleString()}. Included complimentary items are not charged separately.</p>
+                      <div className="mt-2 space-y-1">
+                        {bundleItems.map((item: any, index: number) => (
+                          <p key={item.id || index} className="text-xs text-muted-foreground">
+                            {item.label || item.catalogue_name} × {item.quantity} {item.complimentary ? '· Complimentary' : '· Included in package'}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {quoteExtras.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Additional services outside the bundle</p>}
+                  {bundleSnapshot && quoteExtras.length === 0 && <p className="text-sm text-muted-foreground">No additional services to price separately.</p>}
+                  {(bundleSnapshot ? quoteExtras : websiteRequestItems).map((item: any) => (
                     <div key={item.id} className="grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-2 items-center rounded-lg border p-3">
                       <div>
-                        <p className="text-sm font-medium">{item.service_name} × {item.quantity}</p>
-                        <p className="text-xs text-muted-foreground">ERP catalogue starting price: KES {Number(item.base_price_snapshot || 0).toLocaleString()}</p>
+                        <p className="text-sm font-medium">{item.name || item.service_name} × {item.quantity}</p>
+                        <p className="text-xs text-muted-foreground">Additional quantity outside the bundle</p>
                       </div>
                       <div>
                         <label className="text-xs text-muted-foreground">Unit price (KES)</label>
