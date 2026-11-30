@@ -19,6 +19,7 @@ const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
   { to: '/admin/approval-centre', icon: ClipboardCheck, label: 'Approval Centre' },
   { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
+  { to: '/admin/website-requests', icon: ClipboardList, label: 'Website Requests' },
   { to: '/admin/guest-requests', icon: Inbox, label: 'Guest Requests' },
   { to: '/admin/clients', icon: UserCheck, label: 'Clients (CRM)' },
   { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
