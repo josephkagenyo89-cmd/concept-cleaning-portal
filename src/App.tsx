@@ -53,6 +53,7 @@ const AdminWebsiteRequests = lazy(() => import("@/pages/admin/AdminWebsiteReques
 const AdminLeadProfile = lazy(() => import("@/pages/admin/AdminLeadProfile"));
 const AdminClientProfile = lazy(() => import("@/pages/admin/AdminClientProfile"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
+const AdminWebsiteBlog = lazy(() => import("@/pages/admin/AdminWebsiteBlog"));
 const AdminCertificates = lazy(() => import("@/pages/admin/AdminCertificates"));
 const AdminFeedback = lazy(() => import("@/pages/admin/AdminFeedback"));
 const AdminPestJobs = lazy(() => import("@/pages/admin/AdminPestJobs"));
@@ -118,6 +119,7 @@ function AdminGate() {
         <Route path="notices" element={<AdminNotices />} />
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
+        <Route path="website/blog" element={<AdminWebsiteBlog />} />
         <Route path="feedback" element={<AdminFeedback />} />
         <Route path="pest" element={<AdminPestJobs />} />
         <Route path="pest/chemicals" element={<AdminPestChemicals />} />
