@@ -48,7 +48,7 @@ const emptyDraft: PortfolioDraft = {
 };
 
 const slugify = (value: string) => value.toLowerCase().trim()
-  .replace(/[^a-z0-9\\s-]/g, "").replace(/\\s+/g, "-").replace(/-+/g, "-")
+  .replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-")
   .replace(/^-|-$/g, "");
 
 const db = supabase as any;
@@ -109,8 +109,8 @@ export default function AdminWebsitePortfolio() {
       toast({ title: "Enter a valid URL slug", variant: "destructive" });
       return;
     }
-    const gallery = draft.gallery_image_urls.split(/[\\n,]+/).map((url) => url.trim()).filter(Boolean);
-    if (gallery.some((url) => !/^https?:\\/\\//i.test(url))) {
+    const gallery = draft.gallery_image_urls.split(/[\n,]+/).map((url) => url.trim()).filter(Boolean);
+    if (gallery.some((url) => !/^https?:\/\//i.test(url))) {
       toast({ title: "Gallery images must use valid http or https URLs", variant: "destructive" });
       return;
     }
