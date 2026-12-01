@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate, Link } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import { useEffect } from "react";
 import { Home, Calendar, FileText, Gift, User, LogOut, Sparkles, Users, Building2, Sofa } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,14 +16,28 @@ const navItems = [
 ];
 
 const PortalLayout = () => {
-  const { user, loading, signOut, profile } = useAuth();
+  const { user, loading, signOut, profile, isStaff, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!loading && !user) navigate("/auth", { replace: true });
-  }, [loading, user, navigate]);
+    if (loading) return;
+    if (!user) {
+      navigate(`/auth?next=${encodeURIComponent(location.pathname)}`, { replace: true });
+      return;
+    }
+    if (isStaff) {
+      navigate(isAdmin ? "/admin" : "/admin/login", { replace: true });
+      return;
+    }
+    // Google sign-in may not provide a phone number. Require CRM profile
+    // completion before the customer can start bookings or manage properties.
+    if (profile && !profile.id && location.pathname !== "/portal/profile") {
+      navigate("/portal/profile", { replace: true });
+    }
+  }, [loading, user, isStaff, isAdmin, profile, location.pathname, navigate]);
 
-  if (loading || !user) {
+  if (loading || !user || isStaff || !profile) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading your portal…</div>;
   }
 
