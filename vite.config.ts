@@ -51,6 +51,10 @@ export default defineConfig(({ mode }) => ({
     }),
   ].filter(Boolean),
   resolve: {
+    // The ERP and embedded website have separate package manifests. Force all
+    // imports from both source trees to share the root React runtime so Hooks
+    // never execute against a second React dispatcher.
+    dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
     alias: [
       {
         find: /^@\//,
