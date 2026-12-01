@@ -42,7 +42,7 @@ class ErrorBoundary extends Component<Props, State> {
             <p className="text-sm text-muted-foreground">
               An unexpected error occurred. Please try refreshing the page.
             </p>
-            {import.meta.env.DEV && this.state.error && (
+            {this.state.error && (
               <pre className="max-h-40 overflow-auto rounded bg-muted p-3 text-left text-xs text-foreground">
                 {this.state.error.name}: {this.state.error.message}
               </pre>
