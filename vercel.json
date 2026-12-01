@@ -25,5 +25,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/signup",
+      "destination": "/auth?mode=signup",
+      "permanent": true
+    }
   ]
 }
