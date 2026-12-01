@@ -17,46 +17,54 @@ const safeReturnPath = (path: string | null) =>
 const Auth = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">(params.get("mode") === "signup" ? "signup" : "login");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ email: "", password: "", full_name: "", phone: "" });
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || authLoading) return;
     const returnPath = safeReturnPath(sessionStorage.getItem(AUTH_RETURN_KEY))
       ?? safeReturnPath(params.get("next"))
       ?? "/portal";
     sessionStorage.removeItem(AUTH_RETURN_KEY);
     navigate(returnPath, { replace: true });
-  }, [user, navigate, params]);
+  }, [user, authLoading, navigate, params]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setLoading(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email: form.email,
+        const { data, error } = await supabase.auth.signUp({
+          email: form.email.trim(),
           password: form.password,
           options: {
             emailRedirectTo: `${window.location.origin}/portal`,
-            data: { full_name: form.full_name, phone: form.phone },
+            data: {
+              full_name: form.full_name.trim(),
+              phone: form.phone.trim(),
+              whatsapp_number: form.phone.trim(),
+            },
           },
         });
         if (error) throw error;
+
+        if (!data.session) {
+          toast.success("Account created. Please check your email to confirm your address, then sign in.");
+          return;
+        }
         toast.success("Welcome to the Concept Cleaning family!");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email: form.email,
+          email: form.email.trim(),
           password: form.password,
         });
         if (error) throw error;
         toast.success("Welcome back");
       }
-      navigate("/portal", { replace: true });
-    } catch (err: any) {
-      toast.error(err.message ?? "Authentication failed");
+    } catch (error: any) {
+      toast.error(error.message ?? "Authentication failed");
     } finally {
       setLoading(false);
     }
@@ -120,7 +128,7 @@ const Auth = () => {
                   </div>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input className="pl-10 rounded-full h-11" placeholder="Phone (+254...)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                    <Input className="pl-10 rounded-full h-11" placeholder="Phone (+254...)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
                   </div>
                 </>
               )}

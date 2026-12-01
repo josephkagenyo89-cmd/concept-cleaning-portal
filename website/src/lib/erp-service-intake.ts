@@ -1,5 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
-
+import { supabase, supabasePublishableKey, supabaseUrl } from "@/integrations/supabase/client";
 
 const ERP_SUBMISSION_STORAGE_KEY = "concept-cleaning:website-request-id";
 
@@ -37,8 +36,7 @@ export function clearERPSubmissionId(): void {
   }
 }
 
-const ERP_INTAKE_URL = "https://bauvxqckhcymtdbttafv.supabase.co/functions/v1/website-service-intake";
-const ERP_PUBLIC_KEY = import.meta.env.VITE_ERP_SUPABASE_ANON_KEY as string | undefined;
+const ERP_INTAKE_URL = `${supabaseUrl}/functions/v1/website-service-intake`;
 
 export interface ERPService {
   id: string;
@@ -53,12 +51,12 @@ export interface ERPService {
 }
 
 function getERPHeaders(): Record<string, string> {
-  if (!ERP_PUBLIC_KEY?.trim()) {
+  if (!supabasePublishableKey) {
     throw new Error("The service catalogue connection is not configured. Please contact Concept Cleaning Services.");
   }
   return {
-    apikey: ERP_PUBLIC_KEY,
-    Authorization: `Bearer ${ERP_PUBLIC_KEY}`,
+    apikey: supabasePublishableKey,
+    Authorization: `Bearer ${supabasePublishableKey}`,
     Accept: "application/json",
   };
 }
