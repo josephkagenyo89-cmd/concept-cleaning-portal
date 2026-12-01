@@ -10,6 +10,7 @@ import RewardsSection from "@/components/RewardsSection";
 import AreasWeServe from "@/components/AreasWeServe";
 import PageHead from "@/components/PageHead";
 import BlogCard from "@/components/BlogCard";
+import PackagesPreview from "@/components/PackagesPreview";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 32 },
@@ -217,6 +218,8 @@ const Index = () => {
           </div>
         </div>
       </section>
+
+      <PackagesPreview />
 
       {/* WHY CHOOSE US */}
       <section className="section-padding bg-background">

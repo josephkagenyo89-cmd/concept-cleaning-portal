@@ -13,6 +13,7 @@ import About from "./pages/About";
 import Services from "./pages/Services";
 import ServiceDetail from "./pages/ServiceDetail";
 import Pricing from "./pages/Pricing";
+import Packages from "./pages/Packages";
 import Portfolio from "./pages/Portfolio";
 import Commercial from "./pages/Commercial";
 import Booking from "./pages/Booking";
@@ -48,6 +49,7 @@ const WebsiteApp = () => (
                 <Route path="/services" element={<Services />} />
                 <Route path="/services/:slug" element={<ServiceDetail />} />
                 <Route path="/pricing" element={<Pricing />} />
+                <Route path="/packages" element={<Packages />} />
                 <Route path="/portfolio" element={<Portfolio />} />
                 <Route path="/commercial" element={<Commercial />} />
                 <Route path="/booking" element={<Booking />} />
