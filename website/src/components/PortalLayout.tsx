@@ -16,7 +16,7 @@ const navItems = [
 ];
 
 const PortalLayout = () => {
-  const { user, loading, signOut, profile, isStaff, isAdmin } = useAuth();
+  const { user, loading, signOut, profile } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -26,22 +26,18 @@ const PortalLayout = () => {
       navigate(`/auth?next=${encodeURIComponent(location.pathname)}`, { replace: true });
       return;
     }
-    if (isStaff) {
-      navigate(isAdmin ? "/admin" : "/admin/login", { replace: true });
-      return;
-    }
-    // Google sign-in may not provide a phone number. Require CRM profile
-    // completion before the customer can start bookings or manage properties.
+    // A customer can authenticate independently of CRM. If no CRM client is
+    // linked yet, direct them to complete their website profile first.
     if (profile && !profile.id && location.pathname !== "/portal/profile") {
       navigate("/portal/profile", { replace: true });
     }
-  }, [loading, user, isStaff, isAdmin, profile, location.pathname, navigate]);
+  }, [loading, user, profile, location.pathname, navigate]);
 
-  if (loading || !user || isStaff || !profile) {
+  if (loading || !user || !profile) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading your portal…</div>;
   }
 
-  const initials = (profile?.full_name ?? user.email ?? "?").slice(0, 2).toUpperCase();
+  const initials = (profile.full_name || user.email || "?").slice(0, 2).toUpperCase();
 
   return (
     <div className="min-h-screen bg-cream">
@@ -58,8 +54,8 @@ const PortalLayout = () => {
           </Link>
           <div className="flex items-center gap-3">
             <div className="hidden sm:block text-right">
-              <p className="text-xs text-primary-foreground/70">{profile?.membership_tier ?? "Silver"} Member</p>
-              <p className="text-sm font-medium">{profile?.full_name ?? user.email}</p>
+              <p className="text-xs text-primary-foreground/70">{profile.membership_tier} Member</p>
+              <p className="text-sm font-medium">{profile.full_name || user.email}</p>
             </div>
             <div className="w-9 h-9 rounded-full bg-gold text-primary flex items-center justify-center text-xs font-bold">
               {initials}
