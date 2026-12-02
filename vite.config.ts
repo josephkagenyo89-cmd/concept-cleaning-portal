@@ -51,6 +51,9 @@ export default defineConfig(({ mode }) => ({
     }),
   ].filter(Boolean),
   resolve: {
+    // The ERP and embedded website are built from separate package manifests.
+    // Force every route and UI package to share the root React runtime.
+    dedupe: ["react", "react-dom"],
     alias: [
       {
         find: /^@\//,
