@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 const Login = lazy(() => import("@/pages/Login"));
-const Signup = lazy(() => import("@/pages/Signup"));
+const CustomerAuth = lazy(() => import("@/pages/CustomerAuth"));
+const CustomerPortal = lazy(() => import("@/pages/CustomerPortal"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const PendingApproval = lazy(() => import("@/pages/PendingApproval"));
@@ -235,10 +236,11 @@ function AppRoutes() {
   return (
     <Suspense fallback={suspenseFallback}>
       <Routes>
-        <Route path="/" element={<Navigate to={user ? (isAdmin ? '/admin' : isAgent ? '/agent' : '/login') : '/login'} replace />} />
+        <Route path="/" element={<Navigate to={user ? (isAdmin ? '/admin' : isAgent ? '/agent' : '/portal') : '/login'} replace />} />
 
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/auth" element={<CustomerAuth />} />
+        <Route path="/portal/*" element={<CustomerPortal />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/sign" element={<ClientSignature />} />
