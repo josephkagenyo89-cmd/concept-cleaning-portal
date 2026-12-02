@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Award, Star, Bug, Inbox, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Package, ShoppingBag, Images, Newspaper, MapPin,
+  Settings2, Award, Star, Bug, Inbox, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Package, ShoppingBag, Images, Newspaper, MapPin, BookOpen,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -40,6 +40,7 @@ const navItems = [
   { to: '/admin/website/portfolio', icon: Images, label: 'Website Portfolio' },
   { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
   { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
+  { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Services & Packages' },
   { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },
   { to: '/admin/notices', icon: Megaphone, label: 'Notices' },
   { to: '/admin/messages', icon: MessageSquare, label: 'Messages' },
