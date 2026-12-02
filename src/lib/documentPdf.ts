@@ -120,20 +120,21 @@ export interface DocumentData {
 }
 
 // Brand palette
-const NAVY: [number, number, number] = [11, 61, 145];      // #0B3D91
-const EMERALD: [number, number, number] = [0, 166, 81];    // #00A651
-const GOLD: [number, number, number] = [201, 162, 39];     // #C9A227
-const INK: [number, number, number] = [51, 51, 51];        // #333333
-const MUTED: [number, number, number] = [110, 118, 129];
-const SOFT_BG: [number, number, number] = [245, 247, 251];
-const ZEBRA: [number, number, number] = [249, 250, 252];
+const NAVY: [number, number, number] = [43, 43, 40];       // Charcoal
+const EMERALD: [number, number, number] = [157, 126, 78];  // Champagne accent
+const GOLD: [number, number, number] = [190, 158, 105];   // Warm champagne
+const INK: [number, number, number] = [48, 47, 43];        // Soft charcoal
+const MUTED: [number, number, number] = [119, 114, 103];
+const SOFT_BG: [number, number, number] = [248, 246, 240];
+const ZEBRA: [number, number, number] = [250, 249, 246];
 const WHITE: [number, number, number] = [255, 255, 255];
-const BORDER: [number, number, number] = [220, 225, 232];
+const BORDER: [number, number, number] = [229, 224, 213];
 
 const MARGIN_X = 16;
 
 function primary(): [number, number, number] {
   const c = pdfSettings.document.primary_color;
+  // Retain a deliberately premium default when the old teal default is stored.
   if (c && c.toLowerCase() !== '#2a9d8f') return hexToRgb(c);
   return NAVY;
 }
@@ -183,9 +184,11 @@ function drawHeader(doc: jsPDF, w: number, data: DocumentData): number {
   const brand = primary();
   const g = pdfSettings.general;
 
-  // Soft brand corner wash (very subtle) — echoes reference top-left tint
-  doc.setFillColor(235, 244, 241);
-  doc.triangle(0, 0, 90, 0, 0, 36, 'F');
+  // Restrained ivory corner wash and a fine champagne top rule.
+  doc.setFillColor(...SOFT_BG);
+  doc.triangle(0, 0, 92, 0, 0, 38, 'F');
+  doc.setFillColor(...GOLD);
+  doc.rect(0, 0, w, 2, 'F');
 
   // Logo top-left
   const logo = g.logo_url;
@@ -246,8 +249,8 @@ function drawHeader(doc: jsPDF, w: number, data: DocumentData): number {
   const isStaff = data.documentType.includes('voucher');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  doc.setTextColor(...EMERALD);
-  doc.text(isStaff ? 'PAY TO' : 'BILL TO', MARGIN_X, y);
+  doc.setTextColor(...GOLD);
+  doc.text(isStaff ? 'PREPARED FOR' : 'PREPARED FOR', MARGIN_X, y);
 
   const billLines: string[] = [];
   if (isStaff) {
@@ -309,8 +312,8 @@ function drawMetaStrip(doc: jsPDF, w: number, y: number, data: DocumentData): nu
     const cx = MARGIN_X + colW * i + 4;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
-    doc.setTextColor(...EMERALD);
-    doc.text(label, cx, y + 5);
+    doc.setTextColor(...GOLD);
+    doc.text(label.toUpperCase(), cx, y + 5);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(...INK);
@@ -330,12 +333,14 @@ function drawClientCard(doc: jsPDF, w: number, y: number, data: DocumentData): n
   const brand = primary();
 
   // Title bar
-  doc.setFillColor(...brand);
-  doc.rect(MARGIN_X, y, w - MARGIN_X * 2, 6, 'F');
-  doc.setTextColor(...WHITE);
+  doc.setFillColor(...SOFT_BG);
+  doc.rect(MARGIN_X, y, w - MARGIN_X * 2, 7, 'F');
+  doc.setFillColor(...GOLD);
+  doc.rect(MARGIN_X, y, 1.4, 7, 'F');
+  doc.setTextColor(...INK);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.text(isStaff ? 'RECIPIENT DETAILS' : 'CLIENT DETAILS', MARGIN_X + 3, y + 4.2);
+  doc.setFontSize(7.5);
+  doc.text(isStaff ? 'RECIPIENT DETAILS' : 'CLIENT DETAILS', MARGIN_X + 4, y + 4.7);
 
   y += 6;
 
@@ -422,8 +427,10 @@ function drawTable(doc: jsPDF, data: DocumentData, y: number, w: number): number
   });
 
   const headerH = 8;
-  doc.setFillColor(...brand);
+  doc.setFillColor(...NAVY);
   doc.rect(MARGIN_X, y, tableW, headerH, 'F');
+  doc.setFillColor(...GOLD);
+  doc.rect(MARGIN_X, y, tableW, 0.8, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
   doc.setTextColor(...WHITE);
@@ -546,8 +553,10 @@ function drawSummary(doc: jsPDF, w: number, y: number, data: DocumentData): numb
   let ry = y + 2;
   rows.forEach(r => {
     if (r.isTotal) {
-      doc.setFillColor(...EMERALD);
+      doc.setFillColor(...NAVY);
       doc.rect(boxX, ry, boxW, rowH, 'F');
+      doc.setFillColor(...GOLD);
+      doc.rect(boxX, ry, 1.2, rowH, 'F');
       doc.setTextColor(...WHITE);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
@@ -569,12 +578,12 @@ function drawSummary(doc: jsPDF, w: number, y: number, data: DocumentData): numb
   // Amount in words on the left
   doc.setDrawColor(...GOLD);
   doc.setLineWidth(0.4);
-  doc.setFillColor(255, 251, 235);
+  doc.setFillColor(250, 247, 239);
   const wordsBoxW = tableW - boxW - 4;
   doc.rect(MARGIN_X, y, wordsBoxW, boxH, 'FD');
   doc.setFontSize(7);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...GOLD);
+  doc.setTextColor(...EMERALD);
   doc.text('AMOUNT IN WORDS', MARGIN_X + 3, y + 5);
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(8.5);
@@ -745,11 +754,11 @@ function drawFooter(doc: jsPDF, w: number, h: number, data: DocumentData) {
   doc.setTextColor(...MUTED);
   doc.text('Scan to verify', qrX + qrSize / 2, qrY + qrSize + 3, { align: 'center' });
 
-  // Navy footer band
-  doc.setFillColor(...brand);
+  // Minimal charcoal footer with a fine champagne rule.
+  doc.setFillColor(...NAVY);
   doc.rect(0, h - 10, w, 10, 'F');
   doc.setFillColor(...GOLD);
-  doc.rect(0, h - 11.5, w, 1.5, 'F');
+  doc.rect(0, h - 11.2, w, 1.2, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(7);
