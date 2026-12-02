@@ -30,6 +30,8 @@ type CrmClient = {
   location: string | null;
 };
 
+type LinkedClient = { id: string; user_id: string; full_name: string };
+
 const normalise = (value: string | null | undefined) => (value || "").replace(/\\D/g, "").replace(/^0/, "254");
 
 function likelyMatch(request: AccountRequest, client: CrmClient) {
@@ -44,6 +46,7 @@ function likelyMatch(request: AccountRequest, client: CrmClient) {
 export default function AdminCustomerAccountVerification() {
   const [requests, setRequests] = useState<AccountRequest[]>([]);
   const [clients, setClients] = useState<CrmClient[]>([]);
+  const [linkedClients, setLinkedClients] = useState<LinkedClient[]>([]);
   const [selectedClients, setSelectedClients] = useState<Record<string, string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
@@ -58,19 +61,21 @@ export default function AdminCustomerAccountVerification() {
     if (refresh) setRefreshing(true);
     else setLoading(true);
     setError("");
-    const [{ data: requestRows, error: requestError }, { data: clientRows, error: clientError }] = await Promise.all([
+    const [{ data: requestRows, error: requestError }, { data: clientRows, error: clientError }, { data: linkedRows, error: linkedError }] = await Promise.all([
       supabase.from("customer_account_link_requests")
         .select("id,user_id,full_name,phone,email,client_id,status,reviewed_by,reviewed_at,review_notes,created_at")
         .order("created_at", { ascending: false }).limit(500),
       supabase.from("clients")
         .select("id,full_name,phone,email,client_code,location")
         .is("user_id", null).order("full_name", { ascending: true }).limit(1000),
+      supabase.from("clients").select("id,user_id,full_name").not("user_id", "is", null).limit(1000),
     ]);
-    if (requestError || clientError) {
-      setError(requestError?.message || clientError?.message || "Unable to load account verification records.");
+    if (requestError || clientError || linkedError) {
+      setError(requestError?.message || clientError?.message || linkedError?.message || "Unable to load account verification records.");
     } else {
       setRequests((requestRows || []) as AccountRequest[]);
       setClients((clientRows || []) as CrmClient[]);
+      setLinkedClients((linkedRows || []) as LinkedClient[]);
     }
     setLoading(false);
     setRefreshing(false);
@@ -181,6 +186,7 @@ export default function AdminCustomerAccountVerification() {
         <div className="space-y-4">
           {filtered.map((request) => {
             const matches = clients.filter((client) => likelyMatch(request, client));
+            const existingLink = linkedClients.find((client) => client.user_id === request.user_id);
             const statusTone = request.status === "approved" ? "default" : request.status === "rejected" ? "destructive" : "secondary";
             return (
               <Card key={request.id}>
@@ -198,7 +204,11 @@ export default function AdminCustomerAccountVerification() {
                     {request.reviewed_at && <p className="text-xs text-muted-foreground">Reviewed {new Date(request.reviewed_at).toLocaleString()}</p>}
                   </div>
 
-                  {request.status === "pending" ? (
+                  {request.status === "pending" && existingLink ? (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                      This login is already linked to CRM client <strong>{existingLink.full_name}</strong> ({existingLink.id}). This request is stale and cannot be approved again. Verify the existing link before taking any further action.
+                    </div>
+                  ) : request.status === "pending" ? (
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.8fr)]">
                       <div className="space-y-2">
                         <label className="text-sm font-medium" htmlFor={`client-${request.id}`}>Select the matching CRM client</label>
