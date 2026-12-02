@@ -29,6 +29,7 @@ import PortalProfile from "./pages/portal/PortalProfile";
 import PortalProperties from "./pages/portal/PortalProperties";
 import PortalAssets from "./pages/portal/PortalAssets";
 import NotFound from "./pages/NotFound";
+import Auth from "./pages/Auth";
 
 const queryClient = new QueryClient();
 
@@ -56,7 +57,8 @@ const WebsiteApp = () => (
                 <Route path="/blog" element={<Blog />} />
                 <Route path="/blog/:slug" element={<BlogPost />} />
               </Route>
-              <Route path="/auth" element={<Navigate to="/signup" replace />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/signup" element={<Auth />} />
               <Route path="/portal" element={<PortalLayout />}>
                 <Route index element={<PortalDashboard />} />
                 <Route path="bookings" element={<PortalBookings />} />
