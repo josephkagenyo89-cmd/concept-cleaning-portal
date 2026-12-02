@@ -39,6 +39,7 @@ const WebsitePortfolio = lazy(() => import("../website/src/pages/admin/AdminPort
 const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
 const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
 const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
+const WebsiteContentAdmin = lazy(() => import("@/pages/admin/WebsiteContentAdmin"));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
 const SystemMonitoring = lazy(() => import("@/pages/admin/SystemMonitoring"));
 const AdminNotices = lazy(() => import("@/pages/admin/AdminNotices"));
@@ -119,6 +120,7 @@ function AdminGate() {
         <Route path="website/blog" element={<WebsiteBlogAdmin />} />
         <Route path="website/delivery-zones" element={<WebsiteDeliveryZones />} />
         <Route path="website/catalogue" element={<WebsiteCatalogueAdmin />} />
+        <Route path="website/content" element={<WebsiteContentAdmin />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />
