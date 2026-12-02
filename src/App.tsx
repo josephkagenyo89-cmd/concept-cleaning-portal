@@ -34,9 +34,6 @@ const AdminCommissions = lazy(() => import("@/pages/admin/AdminCommissions"));
 const AdminPayouts = lazy(() => import("@/pages/admin/AdminPayouts"));
 const AdminServices = lazy(() => import("@/pages/admin/AdminServices"));
 const AdminPackages = lazy(() => import("@/pages/admin/AdminPackages"));
-const WebsiteProducts = lazy(() => import("../website/src/pages/admin/AdminProducts"));
-const WebsiteOrders = lazy(() => import("../website/src/pages/admin/AdminOrders"));
-const WebsitePortfolio = lazy(() => import("../website/src/pages/admin/AdminPortfolio"));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
 const SystemMonitoring = lazy(() => import("@/pages/admin/SystemMonitoring"));
 const AdminNotices = lazy(() => import("@/pages/admin/AdminNotices"));
@@ -73,7 +70,6 @@ const HrPayroll = lazy(() => import("@/pages/admin/hr/HrPayroll"));
 const HrPayrollRun = lazy(() => import("@/pages/admin/hr/HrPayrollRun"));
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
-const WebsiteApp = lazy(() => import("../website/src/App"));
 
 const queryClient = new QueryClient();
 
@@ -112,9 +108,6 @@ function AdminGate() {
         <Route path="payouts" element={<AdminPayouts />} />
         <Route path="services" element={<AdminServices />} />
         <Route path="packages" element={<AdminPackages />} />
-        <Route path="website/products" element={<WebsiteProducts />} />
-        <Route path="website/orders" element={<WebsiteOrders />} />
-        <Route path="website/portfolio" element={<WebsitePortfolio />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />
@@ -254,7 +247,7 @@ function AppRoutes() {
         {/* Admin & agent — each gated independently, only these wait on auth */}
         <Route path="/admin/*" element={<AdminGate />} />
         <Route path="/agent/*" element={<AgentGate />} />
-        <Route path="/*" element={<WebsiteApp />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>
