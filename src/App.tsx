@@ -96,7 +96,7 @@ function AdminGate() {
       <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
     </div>}>
     <Routes>
-      <Route path="/" element={<AdminLayout />}>
+      <Route path="*" element={<AdminLayout />}>
         <Route index element={<AdminOverview />} />
         <Route path="approval-centre" element={<AdminApprovalCentre />} />
         <Route path="bookings" element={<AdminBookings />} />
@@ -203,7 +203,7 @@ function AgentGate() {
       <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
     </div>}>
     <Routes>
-      <Route path="/" element={<AgentLayout />}>
+      <Route path="*" element={<AgentLayout />}>
         <Route index element={<AgentDashboard />} />
         <Route path="book" element={<AgentBooking />} />
         <Route path="wallet" element={<AgentWallet />} />
