@@ -30,7 +30,8 @@ const money = (value: number) => new Intl.NumberFormat('en-KE', { style: 'curren
 
 export default function AdminPackages() {
   const [offers, setOffers] = useState<Offer[]>([]);
-  const [services, setServices] = useState<Service[]>([]);\n  const [packageCosts, setPackageCosts] = useState<Record<string, number>>({});
+  const [services, setServices] = useState<Service[]>([]);
+  const [packageCosts, setPackageCosts] = useState<Record<string, number>>({});
   const [items, setItems] = useState<PackageItem[]>([]);
   const [form, setForm] = useState(emptyOffer());
   const [editing, setEditing] = useState<Offer | null>(null);
@@ -43,14 +44,17 @@ export default function AdminPackages() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [offerResult, serviceResult] = await Promise.all([
+    const [offerResult, serviceResult, itemResult] = await Promise.all([
       supabase.from('booking_engine_value_offers').select('*').eq('offer_type', 'package').order('display_order').order('title'),
       supabase.from('services').select('id,name,base_price,is_active,category').order('name'),
+      supabase.from('booking_engine_package_items').select('offer_id,quantity,unit_cost').eq('active', true),
     ]);
     if (offerResult.error) toast({ title: 'Could not load packages', description: offerResult.error.message, variant: 'destructive' });
     else setOffers((offerResult.data || []) as Offer[]);
     if (serviceResult.error) toast({ title: 'Could not load services', description: serviceResult.error.message, variant: 'destructive' });
     else setServices((serviceResult.data || []) as Service[]);
+    if (itemResult.error) toast({ title: 'Could not load package cost estimates', description: itemResult.error.message, variant: 'destructive' });
+    else setPackageCosts((itemResult.data || []).reduce((totals: Record<string, number>, row: any) => { totals[row.offer_id] = (totals[row.offer_id] || 0) + Number(row.quantity || 0) * Number(row.unit_cost || 0); return totals; }, {}));
     setLoading(false);
   }, []);
 
