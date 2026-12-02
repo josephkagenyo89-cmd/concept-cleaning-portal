@@ -30,7 +30,7 @@ const money = (value: number) => new Intl.NumberFormat('en-KE', { style: 'curren
 
 export default function AdminPackages() {
   const [offers, setOffers] = useState<Offer[]>([]);
-  const [services, setServices] = useState<Service[]>([]);
+  const [services, setServices] = useState<Service[]>([]);\n  const [packageCosts, setPackageCosts] = useState<Record<string, number>>({});
   const [items, setItems] = useState<PackageItem[]>([]);
   const [form, setForm] = useState(emptyOffer());
   const [editing, setEditing] = useState<Offer | null>(null);
@@ -66,7 +66,7 @@ export default function AdminPackages() {
   const stats = useMemo(() => ({
     total: offers.length, active: offers.filter((offer) => offer.active).length,
     featured: offers.filter((offer) => offer.featured).length,
-    complimentary: offers.filter((offer) => offer.active).length,
+    categories: new Set(offers.map((offer) => offer.solution_category).filter(Boolean)).size,
   }), [offers]);
 
   const openCreate = () => {
@@ -196,7 +196,7 @@ export default function AdminPackages() {
       <div className="flex gap-2"><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4 mr-2" />Refresh</Button><Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Create Package</Button></div>
     </div>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {[['Total packages', stats.total], ['Published', stats.active], ['Featured', stats.featured], ['Active catalogue', stats.complimentary]].map(([label, value]) => <Card key={String(label)}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold mt-1">{value}</p></CardContent></Card>)}
+      {[['Total packages', stats.total], ['Published', stats.active], ['Featured', stats.featured], ['Solution categories', stats.categories]].map(([label, value]) => <Card key={String(label)}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold mt-1">{value}</p></CardContent></Card>)}
     </div>
     <Card><CardContent className="p-4 space-y-3">
       <div className="flex flex-col md:flex-row gap-3"><div className="relative flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search packages, category or key..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
@@ -207,7 +207,7 @@ export default function AdminPackages() {
         <TableBody>{filtered.map((offer) => <TableRow key={offer.id}><TableCell><div className="font-medium">{offer.title}</div><div className="text-xs text-muted-foreground">{offer.offer_key}</div></TableCell>
           <TableCell><div>{offer.solution_category || <span className="text-muted-foreground">Unassigned</span>}</div><Badge variant="outline" className="capitalize mt-1">{offer.tier || 'Unassigned'}</Badge></TableCell>
           <TableCell>{offer.price_mode === 'quotation' ? 'Quote required' : money(Number(offer.price_value || 0))}</TableCell>
-          <TableCell className="text-muted-foreground">Open to view</TableCell><TableCell className="text-muted-foreground">Open to view</TableCell>
+          <TableCell>{money(packageCosts[offer.id] || 0)}</TableCell><TableCell>{Number(offer.price_value || 0) > 0 ? `${(((Number(offer.price_value || 0) - (packageCosts[offer.id] || 0)) / Number(offer.price_value || 0)) * 100).toFixed(1)}%` : `—`}</TableCell>
           <TableCell><Badge variant={offer.active ? 'default' : 'secondary'}>{offer.active ? 'Published' : 'Draft'}</Badge>{offer.featured && <Badge variant="outline" className="ml-1">Featured</Badge>}</TableCell>
           <TableCell><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" title="Edit package" onClick={() => void openEdit(offer)}><Edit2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" title="Duplicate package" onClick={() => void duplicate(offer)}><Copy className="h-4 w-4" /></Button><Button variant="ghost" size="icon" title={offer.active ? 'Unpublish' : 'Publish'} onClick={() => void toggleStatus(offer, 'active')}>{offer.active ? '●' : '○'}</Button><Button variant="ghost" size="icon" title="Delete package" onClick={() => void remove(offer)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div></TableCell>
         </TableRow>)}
