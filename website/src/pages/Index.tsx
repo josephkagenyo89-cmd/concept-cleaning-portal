@@ -229,7 +229,7 @@ const Index = () => {
             <p className="text-muted-foreground text-lg">{pageContent.why_description || "From sofa, carpet and deep cleaning to car detailing, our trained team serves homes and businesses across Nairobi, Kiambu, Kajiado and Machakos."}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {whyChoose.map((item, i) => (
+            {(pageContent.why_choose?.length ? pageContent.why_choose.map((item: any, i: number) => ({ ...whyChoose[i % whyChoose.length], ...item })) : whyChoose).map((item: any, i: number) => (
               <motion.div
                 key={item.title}
                 custom={i}
