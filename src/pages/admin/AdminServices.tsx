@@ -582,6 +582,23 @@ export default function AdminServices() {
                   />
                 </div>
 
+                <div>
+                  <Label>Website Pricing Model</Label>
+                  <Select value={form.pricing_model} onValueChange={(value) => setForm((current) => ({ ...current, pricing_model: value }))}>
+                    <SelectTrigger><SelectValue placeholder="Choose pricing model" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="fixed">Fixed price</SelectItem>
+                      <SelectItem value="variation">Price range / variation</SelectItem>
+                      <SelectItem value="per_unit">Per unit</SelectItem>
+                      <SelectItem value="custom">Custom quotation</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Pricing Unit</Label>
+                  <Input value={form.pricing_unit} onChange={(event) => setForm((current) => ({ ...current, pricing_unit: event.target.value }))} placeholder="e.g. seat, sqm, room, fixed" />
+                </div>
+
                 <div className="flex items-center justify-between">
                   <Label>Commission Eligible</Label>
                   <Switch
