@@ -10,7 +10,7 @@ type CustomerProfile = {
 };
 type WebsiteAuth = {
   user: User | null; session: Session | null; profile: CustomerProfile | null;
-  isAdmin: boolean; loading: boolean; signOut: () => Promise<void>; refreshProfile: () => Promise<void>;
+  isAdmin: boolean; loading: boolean; customerAccountRequest: { status: string; review_notes: string | null; reviewed_at: string | null } | null; signOut: () => Promise<void>; refreshProfile: () => Promise<void>;
 };
 const WebsiteAuthContext = createContext<WebsiteAuth | undefined>(undefined);
 
@@ -40,11 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   useEffect(() => { void loadCustomerProfile(); }, [erp.user?.id, erp.customerClient?.id, erp.isCustomer]);
   const value = useMemo<WebsiteAuth>(() => ({
-    user: erp.user, session: erp.session, profile,
+    user: erp.user, session: erp.session, profile, customerAccountRequest: erp.customerAccountRequest,
     isAdmin: erp.isAdmin || erp.isSuperAdmin, loading: erp.loading || profileLoading,
     signOut: erp.signOut,
     refreshProfile: async () => { await erp.refreshProfile(); await loadCustomerProfile(); },
-  }), [erp.user, erp.session, erp.isAdmin, erp.isSuperAdmin, erp.loading, erp.signOut, erp.refreshProfile, erp.customerClient, profile, profileLoading]);
+  }), [erp.user, erp.session, erp.isAdmin, erp.isSuperAdmin, erp.loading, erp.signOut, erp.refreshProfile, erp.customerClient, erp.customerAccountRequest, profile, profileLoading]);
   return <WebsiteAuthContext.Provider value={value}>{children}</WebsiteAuthContext.Provider>;
 }
 export const useAuth = () => {
