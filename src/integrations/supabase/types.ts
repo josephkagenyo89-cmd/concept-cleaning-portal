@@ -1049,6 +1049,7 @@ export type Database = {
           id: string
           individual_price: number | null
           item_label: string | null
+          unit_cost: number
           offer_id: string
           quantity: number
           service_id: string
@@ -1063,6 +1064,7 @@ export type Database = {
           id?: string
           individual_price?: number | null
           item_label?: string | null
+          unit_cost?: number
           offer_id: string
           quantity?: number
           service_id: string
@@ -1077,6 +1079,7 @@ export type Database = {
           id?: string
           individual_price?: number | null
           item_label?: string | null
+          unit_cost?: number
           offer_id?: string
           quantity?: number
           service_id?: string
@@ -1990,6 +1993,8 @@ export type Database = {
           price_mode: string
           price_value: number | null
           starts_at: string | null
+          solution_category: string | null
+          tier: string | null
           terms: string | null
           title: string
           updated_at: string
@@ -2010,6 +2015,8 @@ export type Database = {
           price_mode?: string
           price_value?: number | null
           starts_at?: string | null
+          solution_category?: string | null
+          tier?: string | null
           terms?: string | null
           title: string
           updated_at?: string
@@ -2030,6 +2037,8 @@ export type Database = {
           price_mode?: string
           price_value?: number | null
           starts_at?: string | null
+          solution_category?: string | null
+          tier?: string | null
           terms?: string | null
           title?: string
           updated_at?: string
