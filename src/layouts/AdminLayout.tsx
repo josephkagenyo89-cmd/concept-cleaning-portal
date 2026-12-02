@@ -35,6 +35,7 @@ const navItems = [
   { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
   { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
   { to: '/admin/services', icon: Settings, label: 'Services' },
+  { to: '/admin/packages', icon: Package, label: 'Package Management' },
   { to: '/admin/website/products', icon: Package, label: 'Website Products' },
   { to: '/admin/website/orders', icon: ShoppingBag, label: 'Shop Orders' },
   { to: '/admin/website/portfolio', icon: Images, label: 'Website Portfolio' },
