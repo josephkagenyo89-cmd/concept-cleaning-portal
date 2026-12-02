@@ -80,13 +80,16 @@ const Index = () => {
   const [recentWork, setRecentWork] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [latestPosts, setLatestPosts] = useState<any[]>([]);
+  const [pageContent, setPageContent] = useState<any>({});
 
   useEffect(() => {
     Promise.all([
+      supabase.from("website_content").select("content").eq("content_key", "homepage").eq("is_published", true).maybeSingle(),
       supabase.from("portfolio_posts").select("*").eq("is_published", true).order("created_at", { ascending: false }).limit(6),
       supabase.from("services").select("*, service_categories(name)").eq("is_active", true).order("name").limit(6),
       supabase.from("blog_posts").select("*").eq("is_published", true).order("published_at", { ascending: false }).limit(3),
-    ]).then(([work, svc, blog]) => {
+    ]).then(([content, work, svc, blog]) => {
+      setPageContent(content.data?.content ?? {});
       setRecentWork(work.data ?? []);
       setServices((svc.data ?? []).map((s: any) => ({ ...s, category: s.service_categories?.name?.trim() ?? "Other", price_value: Number(s.base_price ?? 0), price_type: s.pricing_model === "variation" ? "range" : s.pricing_model === "per_unit" && s.pricing_unit === "sqm" ? "per_sqm" : s.pricing_model })));
       setLatestPosts(blog.data ?? []);
@@ -126,17 +129,16 @@ const Index = () => {
             className="max-w-3xl"
           >
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/8 border border-gold/30 text-gold text-[11px] font-medium tracking-[0.18em] uppercase mb-8 backdrop-blur">
-              <span className="w-1.5 h-1.5 rounded-full bg-gold" /> Nairobi's Premium Cleaning Company
+              <span className="w-1.5 h-1.5 rounded-full bg-gold" /> {pageContent.hero_eyebrow || "Nairobi's Premium Cleaning Company"}
             </div>
 
             <h1 className="font-display text-white text-[42px] sm:text-6xl lg:text-7xl font-bold leading-[1.05] tracking-tight mb-6">
-              Premium Cleaning for<br />
-              <span className="text-gold italic font-medium">Homes, Offices</span> &<br />
-              Vehicles.
+              {pageContent.hero_title || "Premium Cleaning for"}<br />
+              <span className="text-gold italic font-medium">{pageContent.hero_highlight || "Homes, Offices"}</span> {pageContent.hero_suffix || "& Vehicles."}
             </h1>
 
             <p className="text-white/75 text-lg sm:text-xl leading-relaxed mb-10 max-w-2xl font-light">
-              Professional sofa, mattress, carpet, office and residential cleaning, pest management and interior car detailing — across Nairobi, Kiambu, Machakos and Kajiado.
+              {pageContent.hero_description || "Professional sofa, mattress, carpet, office and residential cleaning, pest management and interior car detailing — across Nairobi, Kiambu, Machakos and Kajiado."}
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3 mb-12">
@@ -157,7 +159,7 @@ const Index = () => {
               <div className="flex text-gold">
                 {[...Array(5)].map((_, i) => <Star key={i} className="w-4 h-4 fill-gold" />)}
               </div>
-              <span className="text-white/70 text-sm">Rated 5.0 by happy clients</span>
+              <span className="text-white/70 text-sm">{pageContent.rating_caption || "Rated 5.0 by happy clients"}</span>
             </div>
 
             <div className="flex flex-wrap gap-x-6 gap-y-3">
@@ -179,8 +181,8 @@ const Index = () => {
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14">
             <div className="max-w-xl">
-              <p className="text-gold text-xs font-semibold tracking-[0.24em] uppercase mb-4">Our Services</p>
-              <h2 className="font-display text-4xl sm:text-5xl font-bold text-foreground">A complete cleaning suite.</h2>
+              <p className="text-gold text-xs font-semibold tracking-[0.24em] uppercase mb-4">{pageContent.services_eyebrow || "Our Services"}</p>
+              <h2 className="font-display text-4xl sm:text-5xl font-bold text-foreground">{pageContent.services_title || "A complete cleaning suite."}</h2>
             </div>
             <Link to="/services" className="hidden sm:inline-flex items-center gap-2 text-primary font-medium text-sm hover:text-gold transition-colors">
               View all services <ArrowRight className="w-4 h-4" />
@@ -223,8 +225,8 @@ const Index = () => {
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <p className="text-gold text-xs font-semibold tracking-[0.24em] uppercase mb-4">Why Choose Concept</p>
-            <h2 className="font-display text-4xl sm:text-5xl font-bold text-foreground mb-5">Why Nairobi chooses Concept Cleaning Services.</h2>
-            <p className="text-muted-foreground text-lg">From sofa, carpet and deep cleaning to car detailing, our trained team serves homes and businesses across Nairobi, Kiambu, Kajiado and Machakos.</p>
+            <h2 className="font-display text-4xl sm:text-5xl font-bold text-foreground mb-5">{pageContent.why_title || "Why Nairobi chooses Concept Cleaning Services."}</h2>
+            <p className="text-muted-foreground text-lg">{pageContent.why_description || "From sofa, carpet and deep cleaning to car detailing, our trained team serves homes and businesses across Nairobi, Kiambu, Kajiado and Machakos."}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {whyChoose.map((item, i) => (
@@ -254,10 +256,10 @@ const Index = () => {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <p className="text-gold text-xs font-semibold tracking-[0.24em] uppercase mb-4">By The Numbers</p>
-            <h2 className="font-display text-4xl sm:text-5xl font-bold text-white">Trusted across Nairobi.</h2>
+            <h2 className="font-display text-4xl sm:text-5xl font-bold text-white">{pageContent.stats_title || "Trusted across Nairobi."}</h2>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-            {stats.map((s) => (
+            {(pageContent.stats?.length ? pageContent.stats : stats).map((s: any) => (
               <div key={s.label} className="text-center">
                 <div className="font-display text-5xl sm:text-6xl font-bold text-gold mb-2 tabular-nums">
                   <AnimatedCounter value={s.value} suffix={s.suffix} />
@@ -325,11 +327,11 @@ const Index = () => {
       <section className="section-padding bg-surface">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-14">
-            <p className="text-gold text-xs font-semibold tracking-[0.24em] uppercase mb-4">Client Testimonials</p>
-            <h2 className="font-display text-4xl sm:text-5xl font-bold text-foreground">Words from our clients.</h2>
+            <p className="text-gold text-xs font-semibold tracking-[0.24em] uppercase mb-4">{pageContent.testimonials_eyebrow || "Client Testimonials"}</p>
+            <h2 className="font-display text-4xl sm:text-5xl font-bold text-foreground">{pageContent.testimonials_title || "Words from our clients."}</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t, i) => (
+            {(pageContent.testimonials?.length ? pageContent.testimonials : testimonials).map((t: any, i: number) => (
               <motion.figure
                 key={t.name}
                 custom={i}
@@ -394,11 +396,11 @@ const Index = () => {
             <ThumbsUp className="w-3.5 h-3.5" /> Same-Day Booking Available
           </div>
           <h2 className="font-display text-4xl sm:text-6xl font-bold mb-6 leading-tight">
-            Ready for a spotless<br />
-            <span className="text-gold italic font-medium">home or office?</span>
+            {pageContent.final_cta_title || "Ready for a spotless"}<br />
+            <span className="text-gold italic font-medium">{pageContent.final_cta_highlight || "home or office?"}</span>
           </h2>
           <p className="text-white/70 mb-10 text-lg max-w-xl mx-auto">
-            Book in under a minute. Our team will confirm your appointment on WhatsApp within the hour.
+            {pageContent.final_cta_description || "Book in under a minute. Our team will confirm your appointment on WhatsApp within the hour."}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button asChild size="xl" variant="gold">
