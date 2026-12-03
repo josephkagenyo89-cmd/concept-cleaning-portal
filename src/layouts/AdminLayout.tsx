@@ -104,7 +104,9 @@ export default function AdminLayout() {
   const location = useLocation();
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    const activeGroup = moduleGroups.find((group) => location.pathname.startsWith(group.prefix));
+    const activeGroup = moduleGroups.find((group) =>
+      group.items.some((item) => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
+    );
     if (activeGroup) setExpandedGroups((current) => ({ ...current, [activeGroup.key]: true }));
   }, [location.pathname]);
   const { blockingNotices, refresh } = useBlockingNotices();
