@@ -808,8 +808,10 @@ export function generateDocumentPdf(data: DocumentData): jsPDF {
   y = drawTerms(doc, w, y, data);
   y = drawAcceptance(doc, w, y, data);
 
-  // Gold premium seal — quotations, invoices, receipts, certificates
-  if (['quotation', 'invoice', 'receipt', 'service_certificate', 'pest_certificate'].includes(data.documentType)) {
+  // Bottom gold approval seal on quotations; retain certified wording elsewhere.
+  if (data.documentType === 'quotation') {
+    drawGoldCertifiedSeal(doc, w - 30, h - 70, 15, 'APPROVED');
+  } else if (['invoice', 'receipt', 'service_certificate', 'pest_certificate'].includes(data.documentType)) {
     drawGoldCertifiedSeal(doc, w - 30, h - 70, 15);
   }
 
