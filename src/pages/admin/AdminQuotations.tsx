@@ -90,6 +90,30 @@ export default function AdminQuotations() {
                     <Badge variant="outline" className="text-xs">{q.quotation_number}</Badge>
                     <p className="font-bold">Ksh {Number(q.price).toLocaleString()}</p>
                     <Badge variant="secondary" className="text-xs">{q.created_by_role}</Badge>
+                    <Badge
+                      variant="outline"
+                      className={`text-xs capitalize ${
+                        q.customer_response_status === 'accepted'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : q.customer_response_status === 'declined'
+                            ? 'border-red-200 bg-red-50 text-red-700'
+                            : q.customer_response_status === 'awaiting_response'
+                              ? 'border-blue-200 bg-blue-50 text-blue-700'
+                              : 'border-border text-muted-foreground'
+                      }`}
+                    >
+                      {(q.customer_response_status || 'draft').replaceAll('_', ' ')}
+                    </Badge>
+                    {q.customer_responded_at && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Customer responded {format(new Date(q.customer_responded_at), 'PPp')}
+                      </p>
+                    )}
+                    {q.customer_response_note && (
+                      <p className="max-w-xs text-xs text-muted-foreground">
+                        “{q.customer_response_note}”
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex gap-2 mt-2">

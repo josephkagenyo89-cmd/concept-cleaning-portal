@@ -40,7 +40,7 @@ export default function QuotationActions({
 }: QuotationActionsProps) {
   const [generating, setGenerating] = useState(false);
 
-  const getQuotationData = async () => {
+  const getQuotationData = async (shareWithCustomer = false) => {
     const { data: numData, error: numError } = await supabase.rpc('next_quotation_number');
     if (numError || !numData) {
       toast({ title: 'Failed to generate quotation number', variant: 'destructive' });
@@ -70,6 +70,8 @@ export default function QuotationActions({
       salesperson_id: salespersonId || userId,
       salesperson_name: salespersonName || userName,
       salesperson_role: salespersonRole || userRole,
+      customer_response_status: shareWithCustomer && Boolean(clientId) ? 'awaiting_response' : 'draft',
+      customer_sent_at: shareWithCustomer && Boolean(clientId) ? new Date().toISOString() : null,
     } as any).select('id').single();
 
     if (saveError) {
@@ -146,7 +148,7 @@ export default function QuotationActions({
 
   const handleShare = async () => {
     setGenerating(true);
-    const data = await getQuotationData();
+    const data = await getQuotationData(true);
     if (data) {
       shareQuotationWhatsApp(data);
       toast({ title: 'Quotation generated & WhatsApp opened', description: data.quotationNumber });
