@@ -41,4 +41,4 @@ grant insert on public.website_analytics_events to anon, authenticated;
 grant select on public.website_analytics_events to authenticated;
 
 comment on table public.website_analytics_events is
-  'Consent-based first-party page-view analytics. Does not store IP addresses or direct identifiers.';
+  'Consent-based first-party page-view analytics. Signed-in account IDs are stored only after consent; IP addresses, names and email addresses are not stored in the event table.';
