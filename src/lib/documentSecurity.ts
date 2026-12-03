@@ -133,7 +133,13 @@ export function drawCompanySeal(
  * Premium gold "CERTIFIED & VERIFIED" seal used on receipts and certificates.
  * Drawn opaque so it reads as an official emblem (not a watermark).
  */
-export function drawGoldCertifiedSeal(doc: jsPDF, cx: number, cy: number, radius = 18) {
+export function drawGoldCertifiedSeal(
+  doc: jsPDF,
+  cx: number,
+  cy: number,
+  radius = 18,
+  label?: 'APPROVED',
+) {
   const gold: [number, number, number] = [184, 134, 11];
   const goldLight: [number, number, number] = [212, 175, 55];
   const ink: [number, number, number] = [120, 80, 0];
@@ -165,15 +171,21 @@ export function drawGoldCertifiedSeal(doc: jsPDF, cx: number, cy: number, radius
     doc.line(x1, y1, x2, y2);
   }
 
-  // Text
+  // Text — quotations use an explicit approval seal; other documents
+  // retain the existing certified/verified wording.
   doc.setTextColor(...ink);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
-  doc.text('CERTIFIED', cx, cy - 2, { align: 'center' });
-  doc.setFontSize(5.5);
-  doc.text('&', cx, cy + 1.5, { align: 'center' });
-  doc.setFontSize(7);
-  doc.text('VERIFIED', cx, cy + 5, { align: 'center' });
+  if (label === 'APPROVED') {
+    doc.setFontSize(7.2);
+    doc.text('APPROVED', cx, cy + 2, { align: 'center' });
+  } else {
+    doc.setFontSize(7);
+    doc.text('CERTIFIED', cx, cy - 2, { align: 'center' });
+    doc.setFontSize(5.5);
+    doc.text('&', cx, cy + 1.5, { align: 'center' });
+    doc.setFontSize(7);
+    doc.text('VERIFIED', cx, cy + 5, { align: 'center' });
+  }
 }
 
 /**
