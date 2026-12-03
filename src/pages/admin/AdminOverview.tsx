@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import PendingProfileEdits from '@/components/admin/PendingProfileEdits';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  Activity, ArrowRight, ArrowUpRight, Bell, BookOpen, CalendarDays,
-  CheckCircle2, ChevronRight, ClipboardList, Clock3, CreditCard,
+  ArrowRight, ArrowUpRight, Bell, CalendarDays,
+  ChevronRight, ClipboardList, CreditCard,
   ExternalLink, Eye, FileText, Globe, MessageSquare, Monitor,
   MonitorSmartphone, Plus, RefreshCw, ShieldCheck, Smartphone,
   TrendingUp, UserCheck, UserPlus, Users, WalletCards, BriefcaseBusiness,
@@ -101,7 +101,6 @@ export default function AdminOverview() {
   const [range, setRange] = useState<DateRange>('7d');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [analyticsAvailable, setAnalyticsAvailable] = useState<boolean | null>(null);
-  const [events, setEvents] = useState<WebsiteEvent[]>([]);
   const [visitors, setVisitors] = useState<VisitorSummary[]>([]);
   const [websiteBookings, setWebsiteBookings] = useState<WebsiteRequest[]>([]);
   const [websiteStats, setWebsiteStats] = useState({ pageViews: 0, uniqueVisitors: 0, bookings: 0, enquiries: 0 });
@@ -163,7 +162,6 @@ export default function AdminOverview() {
       const rawEvents = (analyticsResult as unknown as { data: WebsiteEvent[] | null; error: { message: string } | null }).data || [];
       const analyticsError = (analyticsResult as unknown as { error: { message: string } | null }).error;
       setAnalyticsAvailable(!analyticsError);
-      setEvents(rawEvents);
 
       const uniqueVisitors = new Set(rawEvents.map((event) => event.visitor_id)).size;
       setWebsiteStats({
