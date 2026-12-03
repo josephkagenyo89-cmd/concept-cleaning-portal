@@ -120,15 +120,15 @@ export interface DocumentData {
 }
 
 // Brand palette
-const NAVY: [number, number, number] = [11, 61, 145];      // #0B3D91
-const EMERALD: [number, number, number] = [0, 166, 81];    // #00A651
-const GOLD: [number, number, number] = [201, 162, 39];     // #C9A227
-const INK: [number, number, number] = [51, 51, 51];        // #333333
-const MUTED: [number, number, number] = [110, 118, 129];
-const SOFT_BG: [number, number, number] = [245, 247, 251];
-const ZEBRA: [number, number, number] = [249, 250, 252];
+const NAVY: [number, number, number] = [43, 43, 40];       // Charcoal
+const EMERALD: [number, number, number] = [157, 126, 78];  // Champagne accent
+const GOLD: [number, number, number] = [190, 158, 105];   // Warm champagne
+const INK: [number, number, number] = [48, 47, 43];        // Soft charcoal
+const MUTED: [number, number, number] = [119, 114, 103];
+const SOFT_BG: [number, number, number] = [248, 246, 240];
+const ZEBRA: [number, number, number] = [250, 249, 246];
 const WHITE: [number, number, number] = [255, 255, 255];
-const BORDER: [number, number, number] = [220, 225, 232];
+const BORDER: [number, number, number] = [229, 224, 213];
 
 const MARGIN_X = 16;
 
@@ -799,8 +799,10 @@ export function generateDocumentPdf(data: DocumentData): jsPDF {
   y = drawTerms(doc, w, y, data);
   y = drawAcceptance(doc, w, y, data);
 
-  // Gold premium seal — quotations, invoices, receipts, certificates
-  if (['quotation', 'invoice', 'receipt', 'service_certificate', 'pest_certificate'].includes(data.documentType)) {
+  // Gold premium seal — quotations receive an explicit approval mark.
+  if (data.documentType === 'quotation') {
+    drawGoldCertifiedSeal(doc, w - 30, h - 70, 15, 'APPROVED');
+  } else if (['invoice', 'receipt', 'service_certificate', 'pest_certificate'].includes(data.documentType)) {
     drawGoldCertifiedSeal(doc, w - 30, h - 70, 15);
   }
 
