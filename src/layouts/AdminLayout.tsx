@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Award, Star, Bug, Inbox, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown,
+  Settings2, Award, Star, Bug, Inbox, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -18,52 +18,97 @@ import { requestBrowserNotificationPermission } from '@/lib/customerNotification
 const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
   { to: '/admin/approval-centre', icon: ClipboardCheck, label: 'Approval Centre' },
-  { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
-  { to: '/admin/website-requests', icon: ClipboardList, label: 'Website Requests' },
-  { to: '/admin/guest-requests', icon: Inbox, label: 'Guest Requests' },
-  { to: '/admin/clients', icon: UserCheck, label: 'Clients (CRM)' },
   { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
-  { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
-  { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
-  { to: '/admin/discount-approvals', icon: Wallet, label: 'Discount Approvals' },
-  { to: '/admin/discount-reports', icon: PieChart, label: 'Discount Report' },
-  { to: '/admin/quotations', icon: ClipboardList, label: 'Quotations' },
-  { to: '/admin/documents', icon: FolderOpen, label: 'Documents' },
-  { to: '/admin/certificates', icon: Award, label: 'Certificates' },
+  { to: '/admin/services', icon: Settings, label: 'Services' },
   { to: '/admin/pest', icon: Bug, label: 'Pest Control' },
   { to: '/admin/feedback', icon: Star, label: 'Feedback' },
-  { to: '/admin/agents', icon: Users, label: 'Agents' },
-  { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
-  { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
-  { to: '/admin/services', icon: Settings, label: 'Services' },
   { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },
   { to: '/admin/notices', icon: Megaphone, label: 'Notices' },
   { to: '/admin/messages', icon: MessageSquare, label: 'Messages' },
   { to: '/admin/settings', icon: Settings2, label: 'Settings' },
 ];
-const hrNavItems = [
-  { to: '/admin/hr', icon: Briefcase, label: 'HR Dashboard', end: true },
-  { to: '/admin/hr/employees', icon: Users, label: 'Employees' },
-  { to: '/admin/hr/departments', icon: Building2, label: 'Departments' },
-  { to: '/admin/hr/positions', icon: IdCard, label: 'Positions' },
-  { to: '/admin/hr/payroll', icon: Wallet, label: 'Payroll' },
-];
-const accountingNavItems = [
-  ['overview', 'Financial Overview'], ['general-ledger', 'General Ledger'],
-  ['sales-revenue', 'Sales & Revenue'], ['expenses-purchases', 'Expenses & Purchases'],
-  ['banking-cash', 'Banking & Cash'], ['accounts-receivable', 'Accounts Receivable'],
-  ['accounts-payable', 'Accounts Payable'], ['assets-depreciation', 'Assets & Depreciation'],
-  ['budgets-planning', 'Budgets & Planning'], ['financial-reports', 'Financial Reports'],
-  ['tax-compliance', 'Tax & Compliance'], ['accounting-periods', 'Accounting Periods'],
-  ['accounting-settings', 'Accounting Settings'], ['approvals', 'Accounting Approvals'],
-] as const;
 
+const moduleGroups = [
+  {
+    key: 'sales',
+    label: 'Sales',
+    icon: DollarSign,
+    prefix: '/admin',
+    items: [
+      { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
+      { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
+      { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
+      { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
+      { to: '/admin/quotations', icon: ClipboardList, label: 'Quotations' },
+      { to: '/admin/discount-approvals', icon: Wallet, label: 'Discount Approvals' },
+      { to: '/admin/discount-reports', icon: PieChart, label: 'Discount Report' },
+      { to: '/admin/agents', icon: Users, label: 'Agents' },
+      { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
+      { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
+    ],
+  },
+  {
+    key: 'hr',
+    label: 'HR',
+    icon: Briefcase,
+    prefix: '/admin/hr',
+    items: [
+      { to: '/admin/hr', icon: Briefcase, label: 'HR Dashboard', end: true },
+      { to: '/admin/hr/employees', icon: Users, label: 'Employees' },
+      { to: '/admin/hr/departments', icon: Building2, label: 'Departments' },
+      { to: '/admin/hr/positions', icon: IdCard, label: 'Positions' },
+      { to: '/admin/hr/payroll', icon: Wallet, label: 'Payroll' },
+    ],
+  },
+  {
+    key: 'accounting',
+    label: 'Accounting',
+    icon: Calculator,
+    prefix: '/admin/accounting',
+    items: [
+      { to: '/admin/accounting/overview', label: 'Financial Overview' },
+      { to: '/admin/accounting/general-ledger', label: 'General Ledger' },
+      { to: '/admin/accounting/sales-revenue', label: 'Sales & Revenue' },
+      { to: '/admin/accounting/expenses-purchases', label: 'Expenses & Purchases' },
+      { to: '/admin/accounting/banking-cash', label: 'Banking & Cash' },
+      { to: '/admin/accounting/accounts-receivable', label: 'Accounts Receivable' },
+      { to: '/admin/accounting/accounts-payable', label: 'Accounts Payable' },
+      { to: '/admin/accounting/assets-depreciation', label: 'Assets & Depreciation' },
+      { to: '/admin/accounting/budgets-planning', label: 'Budgets & Planning' },
+      { to: '/admin/accounting/financial-reports', label: 'Financial Reports' },
+      { to: '/admin/accounting/tax-compliance', label: 'Tax & Compliance' },
+      { to: '/admin/accounting/accounting-periods', label: 'Accounting Periods' },
+      { to: '/admin/accounting/accounting-settings', label: 'Accounting Settings' },
+      { to: '/admin/accounting/approvals', label: 'Accounting Approvals' },
+    ],
+  },
+  {
+    key: 'website',
+    label: 'Website Management',
+    icon: Globe,
+    prefix: '/admin/website',
+    items: [
+      { to: '/admin/website-requests', icon: ClipboardList, label: 'Website Requests' },
+      { to: '/admin/guest-requests', icon: Inbox, label: 'Guest Requests' },
+      { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
+      { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
+      { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
+      { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Services & Packages' },
+      { to: '/admin/website/content', icon: Globe, label: 'Website Content' },
+    ],
+  },
+];
 export default function AdminLayout() {
   const { signOut, isAdmin, isSuperAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [accountingExpanded, setAccountingExpanded] = useState(true);
   const location = useLocation();
-  useEffect(() => { if (location.pathname.startsWith('/admin/accounting')) setAccountingExpanded(true); }, [location.pathname]);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const activeGroup = moduleGroups.find((group) =>
+      group.items.some((item) => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
+    );
+    if (activeGroup) setExpandedGroups((current) => ({ ...current, [activeGroup.key]: true }));
+  }, [location.pathname]);
   const { blockingNotices, refresh } = useBlockingNotices();
 
   // Preload system settings into PDF generator + cache on admin entry
@@ -118,64 +163,52 @@ export default function AdminLayout() {
         <nav className="flex-1 flex flex-col gap-0.5 px-3 py-3 mt-14 md:mt-0 overflow-y-auto">
           <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Main</p>
           {navItems.map(({ to, icon: Icon, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  isActive
-                    ? 'bg-primary text-primary-foreground font-medium shadow-sm'
-                    : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{label}</span>
-            </NavLink>
-          ))}
-
-          {isSuperAdmin && (
-            <NavLink
-              to="/admin/system-monitoring"
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  isActive
-                    ? 'bg-primary text-primary-foreground font-medium shadow-sm'
-                    : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')
-              }
-            >
-              <Activity className="h-4 w-4 shrink-0" />
-              <span className="truncate">System Monitoring</span>
-            </NavLink>
-          )}
-
-          <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Human Resources</p>
-          {hrNavItems.map(({ to, icon: Icon, label, end }) => (
             <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                 isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
               <Icon className="h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
             </NavLink>
           ))}
-          <div className="pt-3">
-            <button type="button" onClick={() => setAccountingExpanded((value) => !value)} aria-expanded={accountingExpanded}
-              className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors',
-                location.pathname.startsWith('/admin/accounting') ? 'text-primary' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent')}>
-              <Calculator className="h-4 w-4 shrink-0" /><span className="flex-1 text-left">Accounting & Finance</span>
-              <ChevronDown className={cn('h-4 w-4 transition-transform', accountingExpanded ? 'rotate-180' : '')} />
-            </button>
-            {accountingExpanded && <div className="ml-3 mt-1 flex flex-col gap-0.5 border-l border-sidebar-border pl-3">
-              {accountingNavItems.map(([section, label]) => (
-                <NavLink key={section} to={`/admin/accounting/${section}`} onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) => cn('rounded-md px-3 py-2 text-xs transition-colors',
-                    isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-                  <span className="block truncate">{label}</span>
-                </NavLink>
-              ))}
-            </div>}
-          </div>
+
+          {isSuperAdmin && (
+            <NavLink to="/admin/system-monitoring" onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+              <Activity className="h-4 w-4 shrink-0" /><span className="truncate">System Monitoring</span>
+            </NavLink>
+          )}
+
+          <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Modules</p>
+          {moduleGroups.map(({ key, label, icon: Icon, prefix, items }) => {
+            const expanded = Boolean(expandedGroups[key]);
+            const active = items.some((item) =>
+              location.pathname === item.to || location.pathname.startsWith(item.to + '/')
+            );
+            return (
+              <div key={key} className="pt-1">
+                <button type="button" onClick={() => setExpandedGroups((current) => ({ ...current, [key]: !current[key] }))}
+                  aria-expanded={expanded}
+                  className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors',
+                    active ? 'text-primary' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 text-left">{label}</span>
+                  <ChevronDown className={cn('h-4 w-4 transition-transform', expanded ? 'rotate-180' : '')} />
+                </button>
+                {expanded && (
+                  <div className="ml-3 mt-1 flex flex-col gap-0.5 border-l border-sidebar-border pl-3">
+                    {items.map(({ to, icon: ItemIcon, label: itemLabel, end }) => (
+                      <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors',
+                          isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+                        {ItemIcon && <ItemIcon className="h-3.5 w-3.5 shrink-0" />}
+                        <span className="block truncate">{itemLabel}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         {/* Support card */}

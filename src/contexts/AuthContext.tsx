@@ -17,6 +17,14 @@ interface Profile {
   status: AgentStatus;
 }
 
+export interface CustomerAccountRequest {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  review_notes: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
 export interface CustomerClient {
   id: string;
   full_name: string;
@@ -34,6 +42,7 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   customerClient: CustomerClient | null;
+  customerAccountRequest: CustomerAccountRequest | null;
   isCustomer: boolean;
   roles: AppRole[];
   loading: boolean;
@@ -54,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [customerClient, setCustomerClient] = useState<CustomerClient | null>(null);
+  const [customerAccountRequest, setCustomerAccountRequest] = useState<CustomerAccountRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const lastFetchedUserId = useRef<string | null>(null);
   const loadUserDataPromise = useRef<Promise<void> | null>(null);
@@ -97,9 +107,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCustomerClient((data as CustomerClient | null) ?? null);
   };
 
+  const fetchCustomerAccountRequest = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('customer_account_link_requests')
+      .select('id,status,review_notes,reviewed_at,created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      console.error('Error fetching customer account verification:', error);
+      setCustomerAccountRequest(null);
+      return;
+    }
+    setCustomerAccountRequest((data as CustomerAccountRequest | null) ?? null);
+  };
+
   const refreshProfile = async () => {
     if (user) {
-      await Promise.all([fetchProfile(user.id), fetchRoles(user.id), fetchCustomerClient(user.id)]);
+      await Promise.all([fetchProfile(user.id), fetchRoles(user.id), fetchCustomerClient(user.id), fetchCustomerAccountRequest(user.id)]);
     }
   };
 
@@ -118,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fetchProfile(userId),
       fetchRoles(userId),
       fetchCustomerClient(userId),
+      fetchCustomerAccountRequest(userId),
     ]).then(() => {});
     return loadUserDataPromise.current;
   };
@@ -160,110 +187,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Marketplace customers have no staff roles at all.
   const isCustomer = !!user && roles.length === 0;
 
-  // Self-heal: make sure every customer account is linked to a CRM client record.
+  // Existing CRM records are linked only after staff verification.
+  // Never attach a record by phone-number matching alone.
   useEffect(() => {
     if (loading || !user || roles.length > 0 || customerClient) return;
-
     let cancelled = false;
-
     (async () => {
       const meta = (user.user_metadata || {}) as Record<string, string>;
-
-      const phone = (meta.phone || '').trim();
-
-      if (!phone) {
-        console.warn('Customer has no phone number. Skipping CRM client creation.');
+      const phone = (meta.phone || meta.whatsapp_number || '').trim();
+      if (!phone) return;
+      const { data: existing, error: lookupError } = await supabase
+        .from('customer_account_link_requests').select('id,status')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (lookupError) {
+        console.error('Unable to check account-link request:', lookupError);
         return;
       }
-
-      const { data: existingByUser, error: userLookupError } = await supabase
-        .from('clients')
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (userLookupError) {
-        console.error('Error checking client by user:', userLookupError);
-        return;
-      }
-
-      if (existingByUser) {
-        if (!cancelled) {
-          setCustomerClient(existingByUser as CustomerClient);
-        }
-        return;
-      }
-
-      const { data: existingByPhone, error: phoneLookupError } = await supabase
-        .from('clients')
-        .select('*')
-        .eq('phone', phone)
-        .maybeSingle();
-
-      if (phoneLookupError) {
-        console.error('Error checking client by phone:', phoneLookupError);
-        return;
-      }
-
-      if (existingByPhone) {
-        const { data: linkedClient, error: linkError } = await supabase
-          .from('clients')
-          .update({
-            user_id: user.id,
-          })
-          .eq('id', existingByPhone.id)
-          .select('*')
-          .maybeSingle();
-
-        if (linkError) {
-          console.error('Error linking existing CRM client:', linkError);
-
-          if (!cancelled) {
-            setCustomerClient(existingByPhone as CustomerClient);
-          }
-
-          return;
-        }
-
-        if (!cancelled) {
-          setCustomerClient(
-            (linkedClient as CustomerClient) ||
-            (existingByPhone as CustomerClient)
-          );
-        }
-
-        return;
-      }
-
-      const { data: newClient, error: insertError } = await supabase
-        .from('clients')
-        .insert({
-          full_name: meta.full_name || user.email || 'Customer',
-          phone,
-          whatsapp_number: meta.whatsapp_number || phone,
-          location: meta.location || '',
-          notes: meta.notes || null,
-          status: 'new',
-          created_by: user.id,
-          created_by_role: 'customer',
-          user_id: user.id,
-        })
-        .select('*')
-        .maybeSingle();
-
-      if (insertError) {
-        console.error('Error creating customer client:', insertError);
-        return;
-      }
-
-      if (!cancelled && newClient) {
-        setCustomerClient(newClient as CustomerClient);
-      }
+      if (existing || cancelled) return;
+      const { error } = await supabase.from('customer_account_link_requests').insert({
+        user_id: user.id, full_name: meta.full_name || user.email || 'Customer',
+        phone, email: user.email ?? null,
+      });
+      if (error && error.code !== '23505') console.error('Unable to submit account-link request:', error);
+      if (!error && !cancelled) await fetchCustomerAccountRequest(user.id);
     })();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [loading, user, roles.length, customerClient]);
 
   const signOut = async () => {
@@ -273,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setRoles([]);
     setCustomerClient(null);
+    setCustomerAccountRequest(null);
     lastFetchedUserId.current = null;
     loadUserDataPromise.current = null;
   };
@@ -280,7 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{
       user, session, profile, roles, loading,
-      customerClient, isCustomer,
+      customerClient, customerAccountRequest, isCustomer,
       isAgent, isAdmin, isSuperAdmin,
       signOut, refreshProfile,
     }}>

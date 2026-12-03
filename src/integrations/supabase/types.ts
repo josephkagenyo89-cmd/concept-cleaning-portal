@@ -5586,7 +5586,12 @@ export type Database = {
         }
         Returns: string
       }
-    }
+    
+approve_customer_account_link: {
+        Args: { p_client_id: string; p_request_id: string }
+        Returns: undefined
+      }
+}
     Enums: {
       agent_status: "pending" | "approved" | "suspended"
       app_role: "agent" | "admin" | "super_admin"
