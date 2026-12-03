@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sparkles, Mail, Lock, User, Phone, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,9 @@ const safeReturnPath = (path: string | null) =>
 const Auth = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
-  const [mode, setMode] = useState<"login" | "signup">(params.get("mode") === "signup" ? "signup" : "login");
+  const [mode, setMode] = useState<"login" | "signup">(params.get("mode") === "signup" || location.pathname === "/signup" ? "signup" : "login");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ email: "", password: "", full_name: "", phone: "" });
 
@@ -41,7 +42,7 @@ const Auth = () => {
           password: form.password,
           options: {
             emailRedirectTo: `${window.location.origin}/portal`,
-            data: { full_name: form.full_name, phone: form.phone, referral_code: params.get("ref") || null },
+            data: { account_type: "customer", full_name: form.full_name, phone: form.phone, referral_code: params.get("ref") || null },
           },
         });
         if (error) throw error;

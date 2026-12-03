@@ -16,7 +16,7 @@ const navItems = [
 ];
 
 const PortalLayout = () => {
-  const { user, loading, signOut, profile } = useAuth();
+  const { user, loading, signOut, profile, customerAccountRequest, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -25,6 +25,45 @@ const PortalLayout = () => {
 
   if (loading || !user) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading your portal…</div>;
+  }
+
+  if (!profile) {
+    const rejected = customerAccountRequest?.status === "rejected";
+    const approved = customerAccountRequest?.status === "approved";
+    return (
+      <div className="ccs-public-theme min-h-screen bg-cream flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-xl rounded-3xl border border-border bg-card p-7 sm:p-9 shadow-card">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+            <Sparkles className="h-7 w-7 text-primary" />
+          </div>
+          <h1 className="text-center font-display text-2xl font-bold text-primary">
+            {rejected ? "Account verification needs attention" : approved ? "Account approved" : "Your account is awaiting verification"}
+          </h1>
+          <p className="mt-3 text-center text-sm leading-6 text-muted-foreground">
+            {rejected
+              ? "We could not verify your customer account. Please review the note below and contact our team for assistance."
+              : approved
+                ? "Your account has been approved. We are refreshing the CRM connection so your customer portal can open."
+                : "Your customer account has been created. Our team must verify and link it to the correct customer record before the member portal is enabled."}
+          </p>
+          {customerAccountRequest?.review_notes && (
+            <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-sm">
+              <p className="mb-1 font-semibold">Review note</p>
+              <p className="whitespace-pre-wrap text-muted-foreground">{customerAccountRequest.review_notes}</p>
+            </div>
+          )}
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Button className="flex-1 rounded-full" onClick={() => void refreshProfile()}>
+              Check verification status
+            </Button>
+            <Button variant="outline" className="flex-1 rounded-full" onClick={async () => { await signOut(); navigate("/"); }}>
+              Sign out
+            </Button>
+          </div>
+          <p className="mt-5 text-center text-xs text-muted-foreground">Your account remains secure while verification is pending. Matching contact details alone do not grant CRM access.</p>
+        </div>
+      </div>
+    );
   }
 
   const initials = (profile?.full_name ?? user.email ?? "?").slice(0, 2).toUpperCase();

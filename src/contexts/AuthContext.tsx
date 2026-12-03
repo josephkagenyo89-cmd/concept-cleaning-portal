@@ -17,6 +17,14 @@ interface Profile {
   status: AgentStatus;
 }
 
+export interface CustomerAccountRequest {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  review_notes: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
 export interface CustomerClient {
   id: string;
   full_name: string;
@@ -34,6 +42,7 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   customerClient: CustomerClient | null;
+  customerAccountRequest: CustomerAccountRequest | null;
   isCustomer: boolean;
   roles: AppRole[];
   loading: boolean;
@@ -54,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [customerClient, setCustomerClient] = useState<CustomerClient | null>(null);
+  const [customerAccountRequest, setCustomerAccountRequest] = useState<CustomerAccountRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const lastFetchedUserId = useRef<string | null>(null);
   const loadUserDataPromise = useRef<Promise<void> | null>(null);
@@ -97,9 +107,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCustomerClient((data as CustomerClient | null) ?? null);
   };
 
+  const fetchCustomerAccountRequest = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('customer_account_link_requests')
+      .select('id,status,review_notes,reviewed_at,created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      console.error('Error fetching customer account verification:', error);
+      setCustomerAccountRequest(null);
+      return;
+    }
+    setCustomerAccountRequest((data as CustomerAccountRequest | null) ?? null);
+  };
+
   const refreshProfile = async () => {
     if (user) {
-      await Promise.all([fetchProfile(user.id), fetchRoles(user.id), fetchCustomerClient(user.id)]);
+      await Promise.all([fetchProfile(user.id), fetchRoles(user.id), fetchCustomerClient(user.id), fetchCustomerAccountRequest(user.id)]);
     }
   };
 
@@ -118,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fetchProfile(userId),
       fetchRoles(userId),
       fetchCustomerClient(userId),
+      fetchCustomerAccountRequest(userId),
     ]).then(() => {});
     return loadUserDataPromise.current;
   };
@@ -169,19 +196,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const meta = (user.user_metadata || {}) as Record<string, string>;
       const phone = (meta.phone || meta.whatsapp_number || '').trim();
       if (!phone) return;
-      const { data: pending, error: lookupError } = await supabase
-        .from('customer_account_link_requests').select('id')
-        .eq('user_id', user.id).eq('status', 'pending').maybeSingle();
+      const { data: existing, error: lookupError } = await supabase
+        .from('customer_account_link_requests').select('id,status')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (lookupError) {
         console.error('Unable to check account-link request:', lookupError);
         return;
       }
-      if (pending || cancelled) return;
+      if (existing || cancelled) return;
       const { error } = await supabase.from('customer_account_link_requests').insert({
         user_id: user.id, full_name: meta.full_name || user.email || 'Customer',
         phone, email: user.email ?? null,
       });
       if (error && error.code !== '23505') console.error('Unable to submit account-link request:', error);
+      if (!error && !cancelled) await fetchCustomerAccountRequest(user.id);
     })();
     return () => { cancelled = true; };
   }, [loading, user, roles.length, customerClient]);
@@ -193,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setRoles([]);
     setCustomerClient(null);
+    setCustomerAccountRequest(null);
     lastFetchedUserId.current = null;
     loadUserDataPromise.current = null;
   };
@@ -200,7 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{
       user, session, profile, roles, loading,
-      customerClient, isCustomer,
+      customerClient, customerAccountRequest, isCustomer,
       isAgent, isAdmin, isSuperAdmin,
       signOut, refreshProfile,
     }}>

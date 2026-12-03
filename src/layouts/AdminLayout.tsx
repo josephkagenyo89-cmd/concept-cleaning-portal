@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Award, Star, Bug, Inbox, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Package, ShoppingBag, Images,
+  Settings2, Award, Star, Bug, Inbox, ShieldCheck, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Package, ShoppingBag, Images, Newspaper, MapPin, Globe,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -20,6 +20,7 @@ const navItems = [
   { to: '/admin/approval-centre', icon: ClipboardCheck, label: 'Approval Centre' },
   { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
   { to: '/admin/guest-requests', icon: Inbox, label: 'Guest Requests' },
+  { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
   { to: '/admin/clients', icon: UserCheck, label: 'Clients (CRM)' },
   { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
   { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
@@ -38,6 +39,10 @@ const navItems = [
   { to: '/admin/website/products', icon: Package, label: 'Website Products' },
   { to: '/admin/website/orders', icon: ShoppingBag, label: 'Shop Orders' },
   { to: '/admin/website/portfolio', icon: Images, label: 'Website Portfolio' },
+  { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
+  { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
+  { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Services & Packages' },
+  { to: '/admin/website/content', icon: Globe, label: 'Website Content' },
   { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },
   { to: '/admin/notices', icon: Megaphone, label: 'Notices' },
   { to: '/admin/messages', icon: MessageSquare, label: 'Messages' },

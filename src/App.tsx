@@ -27,6 +27,7 @@ const AgentMessages = lazy(() => import("@/pages/agent/AgentMessages"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
 const AdminApprovalCentre = lazy(() => import("@/pages/admin/AdminApprovalCentre"));
 const AdminGuestRequests = lazy(() => import("@/pages/admin/AdminGuestRequests"));
+const AdminCustomerAccountVerification = lazy(() => import("@/pages/admin/AdminCustomerAccountVerification"));
 const AdminBookings = lazy(() => import("@/pages/admin/AdminBookings"));
 const AdminBookingDetails = lazy(() => import("@/pages/admin/AdminBookingDetails"));
 const AdminAgents = lazy(() => import("@/pages/admin/AdminAgents"));
@@ -36,6 +37,10 @@ const AdminServices = lazy(() => import("@/pages/admin/AdminServices"));
 const WebsiteProducts = lazy(() => import("../website/src/pages/admin/AdminProducts"));
 const WebsiteOrders = lazy(() => import("../website/src/pages/admin/AdminOrders"));
 const WebsitePortfolio = lazy(() => import("../website/src/pages/admin/AdminPortfolio"));
+const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
+const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
+const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
+const WebsiteContentAdmin = lazy(() => import("@/pages/admin/WebsiteContentAdmin"));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
 const SystemMonitoring = lazy(() => import("@/pages/admin/SystemMonitoring"));
 const AdminNotices = lazy(() => import("@/pages/admin/AdminNotices"));
@@ -113,11 +118,16 @@ function AdminGate() {
         <Route path="website/products" element={<WebsiteProducts />} />
         <Route path="website/orders" element={<WebsiteOrders />} />
         <Route path="website/portfolio" element={<WebsitePortfolio />} />
+        <Route path="website/blog" element={<WebsiteBlogAdmin />} />
+        <Route path="website/delivery-zones" element={<WebsiteDeliveryZones />} />
+        <Route path="website/catalogue" element={<WebsiteCatalogueAdmin />} />
+        <Route path="website/content" element={<WebsiteContentAdmin />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />
         <Route path="leads" element={<AdminLeads />} />
         <Route path="guest-requests" element={<AdminGuestRequests />} />
+        <Route path="customer-account-verification" element={<AdminCustomerAccountVerification />} />
         <Route path="clients" element={<AdminClients />} />
         <Route path="clients/:id" element={<AdminClientProfile />} />
         <Route path="notices" element={<AdminNotices />} />
