@@ -171,7 +171,7 @@ export default function AdminOverview() {
           </div>
         </div>
         <div className="relative mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/15 pt-4 text-xs text-blue-100/75">
-          <span className="inline-flex items-center gap-1.5"><Activity className="h-3.5 w-3.5 text-emerald-300" /> Live business records</span>
+          <span className="inline-flex items-center gap-1.5"><Activity className="h-3.5 w-3.5 text-emerald-300" /> Connected business records</span>
           <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> {lastUpdated ? `Updated at ${lastUpdated.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting update'}</span>
         </div>
       </section>
@@ -246,7 +246,7 @@ export default function AdminOverview() {
           </CardHeader>
           <CardContent className="space-y-2 px-4 pb-4 sm:px-5">
             {[
-              { label: 'Account approvals', description: 'Profiles awaiting review', value: stats.pendingApprovals, icon: ShieldCheck, to: '/admin/customer-account-verification', color: 'text-amber-700 bg-amber-50' },
+              { label: 'Agent approvals', description: 'Agent profiles awaiting review', value: stats.pendingApprovals, icon: UserCheck, to: '/admin/agents', color: 'text-amber-700 bg-amber-50' },
               { label: 'Agent payout requests', description: 'Awaiting processing', value: stats.pendingPayouts, icon: WalletCards, to: '/admin/payouts', color: 'text-blue-700 bg-blue-50' },
               { label: 'Active agents', description: 'Registered agent accounts', value: stats.agents, icon: Users, to: '/admin/agents', color: 'text-emerald-700 bg-emerald-50' },
             ].map(({ label, description, value, icon: Icon, to, color }) => (
