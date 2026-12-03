@@ -65,6 +65,8 @@ interface FormState {
   base_price: string;
   category: string;
   commission_eligible: boolean;
+  pricing_model: string;
+  pricing_unit: string;
 }
 
 const ALL_SERVICES = '__all_services__';
@@ -75,6 +77,8 @@ const defaultForm: FormState = {
   base_price: '',
   category: '',
   commission_eligible: true,
+  pricing_model: 'fixed',
+        pricing_unit: 'fixed',
 };
 
 export default function AdminServices() {
@@ -251,6 +255,8 @@ export default function AdminServices() {
       base_price: String(service.base_price ?? ''),
       category: service.category || tabs[0] || '',
       commission_eligible: service.commission_eligible ?? true,
+      pricing_model: service.pricing_model || 'fixed',
+      pricing_unit: service.pricing_unit || 'fixed',
     });
 
     setEditId(service.id);
@@ -580,6 +586,23 @@ export default function AdminServices() {
                     }
                     placeholder="2500"
                   />
+                </div>
+
+                <div>
+                  <Label>Website Pricing Model</Label>
+                  <Select value={form.pricing_model} onValueChange={(value) => setForm((current) => ({ ...current, pricing_model: value }))}>
+                    <SelectTrigger><SelectValue placeholder="Choose pricing model" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="fixed">Fixed price</SelectItem>
+                      <SelectItem value="variation">Price range / variation</SelectItem>
+                      <SelectItem value="per_unit">Per unit</SelectItem>
+                      <SelectItem value="custom">Custom quotation</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Pricing Unit</Label>
+                  <Input value={form.pricing_unit} onChange={(event) => setForm((current) => ({ ...current, pricing_unit: event.target.value }))} placeholder="e.g. seat, sqm, room, fixed" />
                 </div>
 
                 <div className="flex items-center justify-between">
