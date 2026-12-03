@@ -179,8 +179,9 @@ export default function AdminLayout() {
           <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Modules</p>
           {moduleGroups.map(({ key, label, icon: Icon, prefix, items }) => {
             const expanded = Boolean(expandedGroups[key]);
-            const active = location.pathname.startsWith(prefix) &&
-              (key !== 'sales' || !location.pathname.startsWith('/admin/accounting') && !location.pathname.startsWith('/admin/hr') && !location.pathname.startsWith('/admin/website'));
+            const active = items.some((item) =>
+              location.pathname === item.to || location.pathname.startsWith(item.to + '/')
+            );
             return (
               <div key={key} className="pt-1">
                 <button type="button" onClick={() => setExpandedGroups((current) => ({ ...current, [key]: !current[key] }))}
