@@ -187,7 +187,7 @@ export default function AdminBookingDetails() {
   const updateServiceDraft = (index: number, patch: Record<string, any>) => setServiceDraft((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
 
   const saveBooking = async () => {
-    if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || !Number.isFinite(Number(editDraft.price)) || Number(editDraft.price) < 0 || serviceDraft.length === 0) {
+    if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || serviceDraft.length === 0) {
       toast({ title: 'Check booking details', description: 'Customer name, phone, location, service date, a valid price and at least one service are required.', variant: 'destructive' });
       return;
     }
@@ -361,7 +361,6 @@ export default function AdminBookingDetails() {
                 ['location', 'Service location', 'text'],
                 ['service_date', 'Service date', 'date'],
                 ['service_time', 'Service time', 'time'],
-                ['price', 'Booking price (KES)', 'number'],
                 ['size_sqm', 'Area size (sqm)', 'number'],
               ] as const).map(([key, label, type]) => (
                 <label key={key} className="space-y-1 text-xs font-medium text-slate-600">
