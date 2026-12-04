@@ -137,6 +137,7 @@ export default function AdminBookingDetails() {
     if (Array.isArray(raw) && raw.length) return raw;
     if (booking?.services?.name) {
       return [{
+        id: booking.service_id,
         serviceName: booking.services.name,
         description: booking.services.category || '',
         quantity: Number(booking.quantity) || 1,
@@ -699,7 +700,7 @@ export default function AdminBookingDetails() {
             <p className="text-xs text-slate-500 mb-1">Payment Status</p>
             <StatusPill status={Number(booking.amount_paid || 0) >= totals.grand && totals.grand > 0 ? 'paid' : Number(booking.amount_paid || 0) > 0 ? 'partial' : 'unpaid'} />
           </div>
-          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700">
+          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment}>
             <Plus className="h-3.5 w-3.5 mr-1" /> Record Payment
           </Button>
         </SectionCard>
@@ -731,14 +732,11 @@ export default function AdminBookingDetails() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-semibold text-slate-600 uppercase">Payment History</h4>
-                    <Button size="sm" variant="outline" onClick={openInvoice} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+                    <Button size="sm" variant="outline" onClick={openRecordPayment} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
                       <Plus className="h-3 w-3 mr-1" /> Record Payment
                     </Button>
                   </div>
-                  <div className="rounded-md border border-dashed border-slate-200 p-6 text-center">
-                    <FileText className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                    <p className="text-xs text-slate-500">No payments recorded yet.</p>
-                  </div>
+                  <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No invoice payment entries loaded. Use Record Payment to check the linked invoice.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
                 </div>
               </div>
             </TabsContent>
