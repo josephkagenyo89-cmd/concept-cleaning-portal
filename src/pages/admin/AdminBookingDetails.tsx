@@ -179,6 +179,7 @@ export default function AdminBookingDetails() {
   };
 
   const startEditing = async () => {
+    if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before making changes.', variant: 'destructive' });
     setServiceDraft(lineItems.map((item: any) => ({ ...item })));
     const { data, error } = await supabase.from('services').select('id,name,description,base_price,service_code').eq('is_active', true).order('name');
     if (error) toast({ title: 'Could not load service catalogue', description: error.message, variant: 'destructive' });
@@ -196,6 +197,7 @@ export default function AdminBookingDetails() {
   const updateServiceDraft = (index: number, patch: Record<string, any>) => setServiceDraft((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
 
   const saveBooking = async () => {
+    if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before saving changes.', variant: 'destructive' });
     if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || serviceDraft.length === 0) {
       toast({ title: 'Check booking details', description: 'Customer name, phone, location, service date, a valid price and at least one service are required.', variant: 'destructive' });
       return;
@@ -218,6 +220,7 @@ export default function AdminBookingDetails() {
       price: calculatedTotal,
       subtotal: calculatedSubtotal,
       discount_amount: calculatedDiscount,
+      ...(Number(booking.discount_amount || 0) !== calculatedDiscount ? { discount_approval_status: calculatedDiscount > 0 ? 'pending' : 'not_required', discount_approved_by: null, discount_approved_at: null, discount_approval_comment: null } : {}),
       line_items: normalizedLines,
       service_id: normalizedLines[0].id,
       quantity: String(normalizedLines.reduce((sum: number, item: any) => sum + item.quantity, 0)),
@@ -341,7 +344,7 @@ export default function AdminBookingDetails() {
           <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <Link to="/admin/book-service"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => editing ? setEditing(false) : startEditing()} className="border-blue-200 text-blue-700 hover:bg-blue-50">
+          <Button size="sm" variant="outline" onClick={() => editing ? setEditing(false) : startEditing()} disabled={Boolean(booking.is_locked) && !editing} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <Pencil className="h-3.5 w-3.5 mr-1" /> {editing ? 'Cancel Edit' : 'Edit Booking'}
           </Button>
           {editing && <Button size="sm" onClick={saveBooking} className="border-blue-200">
