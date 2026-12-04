@@ -517,7 +517,7 @@ export default function AdminBookingDetails() {
           <Field label="Salesperson" value={<span className="font-semibold uppercase text-primary">{booking.salesperson_name || booking.created_by_name || '—'}</span>} />
           <Field label="Technician" value={booking.assigned_technician || '—'} />
           <Field label="Preferred Date" value={format(new Date(booking.service_date || booking.created_at), 'dd/MM/yyyy')} />
-          <Field label="Preferred Time" value={booking.preferred_time || '09:00 AM'} />
+          <Field label="Preferred Time" value={booking.service_time || booking.preferred_time || '09:00 AM'} />
           <Field label="Payment Terms" value={booking.payment_terms || 'Cash'} />
           <Field label="Booking Source" value={booking.source || 'Direct'} />
           <Field label="Created By" value={booking.created_by_name || '—'} />
