@@ -437,7 +437,12 @@ export default function AdminBookService() {
     discount_type: globalDiscountAmount > 0 && manualDiscount <= 0 ? 'percent' : totalDiscount > 0 ? 'fixed' : null,
     discount_value: globalDiscountAmount > 0 && manualDiscount <= 0 ? globalDiscount.percentage : totalDiscount,
     price: grandTotal,
-    salesperson_name: salesperson || null,
+    salesperson_name: salesperson || profile?.full_name || null,
+    salesperson_id: user?.id || null,
+    salesperson_role: currentRole,
+    created_by_name: profile?.full_name || 'Administrator',
+    created_by_role: currentRole,
+    service_time: preferredTime || null,
   });
 
   const insertBooking = async (statusValue: string) => {
