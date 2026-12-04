@@ -30,7 +30,8 @@ const priorityFor = (source: QueueSource, status: string) => {
   if (source === "booking") {
     if (status === "pending") return { rank: 0, label: "Awaiting confirmation" };
     if (status === "confirmed") return { rank: 1, label: "Scheduled service" };
-    if (status === "completed" || status === "fully_confirmed") return { rank: 2, label: "Completed" };
+    if (status === "fully_confirmed") return { rank: 1, label: "Confirmed · service pending" };
+    if (status === "completed") return { rank: 2, label: "Completed" };
     return { rank: 3, label: "Closed" };
   }
   if (source === "website") {
