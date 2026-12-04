@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 type QueueItem = {
   id: string;
-  source: "booking" | "website" | "guest";
+  source: "booking" | "website" | "guest" | "engine";
   reference: string;
   name: string;
   phone: string;
@@ -33,7 +33,7 @@ const priorityFor = (source: QueueItem["source"], status: string) => {
     if (status === "completed" || status === "fully_confirmed") return { rank: 2, label: "Completed" };
     return { rank: 3, label: "Closed" };
   }
-  if (source === "website") {
+  if (source === "engine") {\n    if (["submitted", "under_review", "approved", "quote_required", "ready_for_booking"].includes(status)) return { rank: 0, label: "Booking engine action required" };\n    if (["awaiting_customer", "quote_prepared", "customer_accepted"].includes(status)) return { rank: 1, label: "Waiting in booking workflow" };\n    if (status === "converted") return { rank: 2, label: "Converted to booking" };\n    return { rank: 3, label: "Closed" };\n  }\n  if (source === "website") {
     if (status === "received") return { rank: 0, label: "New website request" };
     if (status === "under_review") return { rank: 0, label: "Review required" };
     if (status === "quoted") return { rank: 1, label: "Quotation sent" };
@@ -64,13 +64,13 @@ export default function AdminCentralBookings() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [bookingResult, websiteResult, guestResult] = await Promise.all([
+    const [bookingResult, websiteResult, guestResult, engineResult] = await Promise.all([
       supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,status,created_at,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("guest_service_requests").select("id,request_reference,request_type,service_name,customer_name,customer_phone,location,preferred_date,preferred_time,estimated_amount,status,created_at,lead_id").order("created_at", { ascending: false }).limit(500),
     ]);
 
-    const errors = [bookingResult.error, websiteResult.error, guestResult.error].filter(Boolean);
+    const errors = [bookingResult.error, websiteResult.error, guestResult.error, engineResult.error].filter(Boolean);
     if (errors.length) setError(errors.map((e: any) => e.message).join(" · "));
 
     const bookings: QueueItem[] = (bookingResult.data || []).map((row: any) => {
@@ -86,7 +86,7 @@ export default function AdminCentralBookings() {
       const p = priorityFor("guest", row.status);
       return { id: row.id, source: "guest", reference: row.request_reference, name: row.customer_name, phone: row.customer_phone, location: row.location, service: row.service_name, date: row.preferred_date, amount: Number(row.estimated_amount || 0), status: row.status, createdAt: row.created_at, attention: p.rank, attentionLabel: p.label, original: row };
     });
-    setItems([...bookings, ...website, ...guests].sort((a, b) => a.attention - b.attention || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    const engine: QueueItem[] = (engineResult.data || []).map((row: any) => {\n      const p = priorityFor("engine", row.status);\n      const service = (row.booking_engine_request_items || []).map((item: any) => item.services?.name || "Service").join(", ") || "Booking engine request";\n      return { id: row.id, source: "engine", reference: row.request_number, name: row.customer?.full_name || "Customer", phone: row.customer?.phone || "", location: row.service_location || "", service, date: row.requested_date, amount: null, status: row.status, createdAt: row.submitted_at || row.created_at, attention: p.rank, attentionLabel: p.label, original: row };\n    });\n    setItems([...bookings, ...website, ...guests, ...engine].sort((a, b) => a.attention - b.attention || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
     setLoading(false);
   }, []);
 
@@ -123,7 +123,7 @@ export default function AdminCentralBookings() {
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">All records</p><p className="mt-1 text-2xl font-bold">{items.length}</p></CardContent></Card>
         <Card className={attentionCount ? "border-amber-300" : ""}><CardContent className="p-4"><p className="text-xs text-muted-foreground">Needs attention</p><p className="mt-1 text-2xl font-bold">{attentionCount}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Website requests</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "website").length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Guest requests</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "guest").length}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Guest requests</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "guest").length}</p></CardContent></Card>\n        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Booking engine requests</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "engine").length}</p></CardContent></Card>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -138,7 +138,7 @@ export default function AdminCentralBookings() {
             <SelectItem value="attention">Needs attention first</SelectItem>
             <SelectItem value="booking">Operational bookings</SelectItem>
             <SelectItem value="website">Website requests</SelectItem>
-            <SelectItem value="guest">Guest requests</SelectItem>
+            <SelectItem value="guest">Guest requests</SelectItem>\n            <SelectItem value="engine">Booking engine</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -154,7 +154,7 @@ export default function AdminCentralBookings() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{item.reference}</span>
-                      <Badge variant="outline">{item.source === "booking" ? "Operational booking" : item.source === "website" ? "Website request" : "Guest request"}</Badge>
+                      <Badge variant="outline">{item.source === "booking" ? "Operational booking" : item.source === "website" ? "Website request" : item.source === "guest" ? "Guest request" : "Booking engine request"}</Badge>
                       <Badge variant={item.attention === 0 ? "destructive" : "secondary"}>{item.attentionLabel}</Badge>
                       <Badge variant="outline">{statusLabel(item.status)}</Badge>
                     </div>
