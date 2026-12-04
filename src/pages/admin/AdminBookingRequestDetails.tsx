@@ -32,7 +32,7 @@ export default function AdminBookingRequestDetails() {
   const [notes, setNotes] = useState("");
 
   const load = useCallback(async () => {
-    if (!id || !["website", "guest"].includes(source || "")) return;
+    if (!id || !["website", "guest", "engine"].includes(source || "")) return;
     setLoading(true);
     const table = source === "website" ? "website_service_requests" : "guest_service_requests";
     const select = source === "website"
@@ -132,7 +132,7 @@ export default function AdminBookingRequestDetails() {
           <div><p className="text-xs text-muted-foreground">Central Bookings / Request details</p><h1 className="text-2xl font-bold">{record.request_reference || "Incoming request"}</h1></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="outline">{isWebsite ? "Website request" : "Guest request"}</Badge>
+          <Badge variant="outline">{isWebsite ? "Website request" : isEngine ? "Booking engine request" : "Guest request"}</Badge>
           <Badge variant="secondary">{String(record.status || "").replace(/_/g, " ")}</Badge>
         </div>
       </div>
@@ -141,7 +141,7 @@ export default function AdminBookingRequestDetails() {
         <CardHeader><CardTitle className="text-base">Request information</CardTitle></CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="flex gap-2"><UserRound className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">Customer</p><p className="font-medium">{name}</p><p className="text-sm text-muted-foreground">{phone}</p>{isWebsite && record.customer_email && <p className="text-sm text-muted-foreground">{record.customer_email}</p>}</div></div>
-          <div className="flex gap-2"><ClipboardListIcon /><div><p className="text-xs text-muted-foreground">Requested service</p><p className="font-medium">{services || "Service details unavailable"}</p>{isWebsite && <p className="text-sm text-muted-foreground">{record.customer_type === "registered" ? "Registered customer" : "Guest submission"}</p>}</div></div>
+          <div className="flex gap-2"><ClipboardListIcon /><div><p className="text-xs text-muted-foreground">Requested service</p><p className="font-medium">{services || "Service details unavailable"}</p>{isWebsite && <p className="text-sm text-muted-foreground">{record.customer_type === "registered" ? "Registered customer" : "Guest submission"}</p>}\n          {isEngine && <p className="text-sm text-muted-foreground">Multi-service booking engine submission</p>}</div></div>
           <div className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">Service location</p><p className="font-medium">{location || "Not supplied"}</p>{isWebsite && <p className="text-sm text-muted-foreground">{[record.property_type, record.property_name].filter(Boolean).join(" · ")}</p>}</div></div>
           <div className="flex gap-2"><CalendarDays className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">Preferred schedule</p><p className="font-medium">{showDate(date)}{time ? " · " + String(time).slice(0, 5) : ""}</p></div></div>
           <div><p className="text-xs text-muted-foreground">Received</p><p className="font-medium">{record.created_at ? format(new Date(record.created_at), "dd MMM yyyy · h:mm a") : "—"}</p></div>
@@ -151,7 +151,7 @@ export default function AdminBookingRequestDetails() {
       </Card>
 
       {isWebsite && (record.instructions || (record.selected_assets || []).length > 0) && <Card><CardHeader><CardTitle className="text-base">Customer instructions and selected assets</CardTitle></CardHeader><CardContent className="space-y-3">{record.instructions && <p className="whitespace-pre-wrap text-sm">{record.instructions}</p>}{(record.selected_assets || []).length > 0 && <div className="flex flex-wrap gap-2">{record.selected_assets.map((asset: any, index: number) => <Badge key={index} variant="outline">{typeof asset === "string" ? asset : asset?.name || asset?.label || "Selected asset"}</Badge>)}</div>}</CardContent></Card>}
-      {!isWebsite && record.customer_notes && <Card><CardHeader><CardTitle className="text-base">Customer message</CardTitle></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm">{record.customer_notes}</p></CardContent></Card>}
+      {!isWebsite && record.customer_notes && <Card><CardHeader><CardTitle className="text-base">Customer message</CardTitle></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm">{record.customer_notes}</p></CardContent></Card>}\n      {isEngine && record.original_customer_request && <Card><CardHeader><CardTitle className="text-base">Original customer request</CardTitle></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm">{record.original_customer_request}</p></CardContent></Card>}\n      {isEngine && (record.booking_engine_request_items || []).length > 0 && <Card><CardHeader><CardTitle className="text-base">Requested services and scope</CardTitle></CardHeader><CardContent className="space-y-3">{record.booking_engine_request_items.map((item: any, index: number) => <div key={item.id || index} className="rounded-md border p-3"><p className="font-medium">{item.services?.name || "Service"}{item.quantity ? " × " + item.quantity : ""}</p>{item.services?.category && <p className="text-xs text-muted-foreground">{item.services.category}</p>}<pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{JSON.stringify({ measurements: item.measurements, answers: item.answers, extras: item.selected_extras, pricing: item.pricing_snapshot, scope: item.scope_snapshot }, null, 2)}</pre></div>)}</CardContent></Card>}
 
       <Card>
         <CardHeader><CardTitle className="text-base">Administrator actions</CardTitle></CardHeader>
