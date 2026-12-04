@@ -96,6 +96,9 @@ export default function AdminBookingDetails() {
   const [comment, setComment] = useState('');
   const [qrUrl, setQrUrl] = useState<string>('');
   const [editing, setEditing] = useState(false);
+  const [serviceDraft, setServiceDraft] = useState<any[]>([]);
+  const [serviceCatalog, setServiceCatalog] = useState<any[]>([]);
+  const [newServiceId, setNewServiceId] = useState('');
   const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
 
   const load = async () => {
@@ -166,18 +169,49 @@ export default function AdminBookingDetails() {
     load();
   };
 
+  const startEditing = async () => {
+    setServiceDraft(lineItems.map((item: any) => ({ ...item })));
+    const { data, error } = await supabase.from('services').select('id,name,description,base_price,service_code').eq('is_active', true).order('name');
+    if (error) toast({ title: 'Could not load service catalogue', description: error.message, variant: 'destructive' });
+    else setServiceCatalog(data || []);
+    setEditing(true);
+  };
+
+  const addServiceToDraft = () => {
+    const service = serviceCatalog.find((item: any) => item.id === newServiceId);
+    if (!service) return;
+    setServiceDraft((current) => [...current, { id: service.id, serviceName: service.name, name: service.name, description: service.description || '', quantity: 1, unit: 'JOB', unitPrice: Number(service.base_price || 0), discountPercent: 0, discountAmount: 0 }]);
+    setNewServiceId('');
+  };
+
+  const updateServiceDraft = (index: number, patch: Record<string, any>) => setServiceDraft((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
+
   const saveBooking = async () => {
-    if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || !Number.isFinite(Number(editDraft.price)) || Number(editDraft.price) < 0) {
-      toast({ title: 'Check booking details', description: 'Customer name, phone, location, service date and a valid price are required.', variant: 'destructive' });
+    if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || !Number.isFinite(Number(editDraft.price)) || Number(editDraft.price) < 0 || serviceDraft.length === 0) {
+      toast({ title: 'Check booking details', description: 'Customer name, phone, location, service date, a valid price and at least one service are required.', variant: 'destructive' });
       return;
     }
+    const normalizedLines = serviceDraft.map((item: any) => {
+      const quantity = Math.max(1, Number(item.quantity) || 1);
+      const unitPrice = Math.max(0, Number(item.unitPrice ?? item.price) || 0);
+      const discountAmount = Math.min(quantity * unitPrice, Math.max(0, Number(item.discountAmount ?? item.discount) || 0));
+      return { ...item, id: item.id || item.service_id, serviceName: item.serviceName || item.name, name: item.name || item.serviceName, quantity, unitPrice, discountAmount, discountPercent: quantity * unitPrice > 0 ? discountAmount / (quantity * unitPrice) * 100 : 0, total: quantity * unitPrice - discountAmount };
+    });
+    const calculatedSubtotal = normalizedLines.reduce((sum: number, item: any) => sum + item.quantity * item.unitPrice, 0);
+    const calculatedDiscount = normalizedLines.reduce((sum: number, item: any) => sum + item.discountAmount, 0);
+    const calculatedTotal = calculatedSubtotal - calculatedDiscount;
     const { error } = await supabase.from('bookings').update({
       client_name: editDraft.client_name.trim(),
       client_phone: editDraft.client_phone.trim(),
       location: editDraft.location.trim(),
       service_date: editDraft.service_date,
       service_time: editDraft.service_time || null,
-      price: Number(editDraft.price),
+      price: calculatedTotal,
+      subtotal: calculatedSubtotal,
+      discount_amount: calculatedDiscount,
+      line_items: normalizedLines,
+      service_id: normalizedLines[0].id,
+      quantity: String(normalizedLines.reduce((sum: number, item: any) => sum + item.quantity, 0)),
       size_sqm: editDraft.size_sqm.trim() ? Number(editDraft.size_sqm) : null,
       updated_at: new Date().toISOString(),
       last_modified_by: user?.id || null,
@@ -258,7 +292,7 @@ export default function AdminBookingDetails() {
           <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <Link to="/admin/book-service"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setEditing((current) => !current)} className="border-blue-200 text-blue-700 hover:bg-blue-50">
+          <Button size="sm" variant="outline" onClick={() => editing ? setEditing(false) : startEditing()} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <Pencil className="h-3.5 w-3.5 mr-1" /> {editing ? 'Cancel Edit' : 'Edit Booking'}
           </Button>
           {editing && <Button size="sm" onClick={saveBooking} className="border-blue-200">
@@ -466,9 +500,7 @@ export default function AdminBookingDetails() {
               <BadgeCheck className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-semibold text-slate-700">Services</h3>
             </div>
-            <Button size="sm" className="h-8" onClick={() => navigate('/admin/bookings/new')}>
-              <Plus className="h-3.5 w-3.5 mr-1" /> Add Service
-            </Button>
+            {editing ? <div className="flex items-center gap-2"><select aria-label="Select service to add" className="h-8 max-w-[220px] rounded-md border bg-white px-2 text-xs" value={newServiceId} onChange={(event) => setNewServiceId(event.target.value)}><option value="">Choose service…</option>{serviceCatalog.map((service: any) => <option key={service.id} value={service.id}>{service.name}</option>)}</select><Button size="sm" className="h-8" onClick={addServiceToDraft} disabled={!newServiceId}><Plus className="h-3.5 w-3.5 mr-1" />Add</Button></div> : <Button size="sm" className="h-8" onClick={startEditing}><Pencil className="h-3.5 w-3.5 mr-1" />Edit Services</Button>}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -488,7 +520,7 @@ export default function AdminBookingDetails() {
                 </tr>
               </thead>
               <tbody>
-                {lineItems.map((it: any, i: number) => {
+                {(editing ? serviceDraft : lineItems).map((it: any, i: number) => {
                   const qty = Number(it.quantity || 1);
                   const unitPrice = Number(it.unitPrice || 0);
                   const gross = qty * unitPrice;
@@ -502,11 +534,11 @@ export default function AdminBookingDetails() {
                       <td className="px-3 py-2 text-slate-500">{i + 1}</td>
                       <td className="px-3 py-2 font-medium text-slate-800">{it.serviceName || it.name}</td>
                       <td className="px-3 py-2 text-slate-600">{it.description || ''}</td>
-                      <td className="px-3 py-2 text-center">{qty}</td>
+                      <td className="px-3 py-2 text-center">{editing ? <input aria-label="Service quantity" type="number" min="1" className="w-16 rounded border px-1 py-1 text-center" value={it.quantity || 1} onChange={(event) => updateServiceDraft(i, { quantity: Math.max(1, Number(event.target.value) || 1) })} /> : qty}</td>
                       <td className="px-3 py-2 text-center text-slate-600">{it.unit || 'JOB'}</td>
-                      <td className="px-3 py-2 text-right">{fmt(unitPrice)}</td>
+                      <td className="px-3 py-2 text-right">{editing ? <input aria-label="Unit price" type="number" min="0" className="w-24 rounded border px-1 py-1 text-right" value={it.unitPrice ?? it.price ?? 0} onChange={(event) => updateServiceDraft(i, { unitPrice: Math.max(0, Number(event.target.value) || 0) })} /> : fmt(unitPrice)}</td>
                       <td className="px-3 py-2 text-right">{lineDiscPct.toFixed(2)}</td>
-                      <td className="px-3 py-2 text-right">{fmt(lineDiscAmt)}</td>
+                      <td className="px-3 py-2 text-right">{editing ? <input aria-label="Line discount" type="number" min="0" className="w-24 rounded border px-1 py-1 text-right" value={it.discountAmount ?? it.discount ?? 0} onChange={(event) => updateServiceDraft(i, { discountAmount: Math.max(0, Number(event.target.value) || 0) })} /> : fmt(lineDiscAmt)}</td>
                       <td className="px-3 py-2 text-right">{fmt(vat)}</td>
                       <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt(total)}</td>
                       <td className="px-3 py-2">
@@ -521,7 +553,7 @@ export default function AdminBookingDetails() {
               </tbody>
               <tfoot>
                 <tr className="bg-slate-50 border-t border-slate-200">
-                  <td colSpan={5} className="px-3 py-2 text-sm font-semibold text-slate-700">Total Items: {lineItems.length}</td>
+                  <td colSpan={5} className="px-3 py-2 text-sm font-semibold text-slate-700">Total Items: {(editing ? serviceDraft : lineItems).length}</td>
                   <td colSpan={4} className="px-3 py-2 text-right text-sm font-semibold text-slate-700">Sub Total (Before Discount):</td>
                   <td className="px-3 py-2 text-right text-sm font-bold text-slate-900">KES {fmt(totals.subtotal)}</td>
                   <td />
