@@ -100,6 +100,7 @@ function AdminGate() {
         <Route index element={<AdminOverview />} />
         <Route path="approval-centre" element={<AdminApprovalCentre />} />
         <Route path="bookings" element={<AdminBookings />} />
+        <Route path="bookings/new" element={<AdminBookService />} />
         <Route path="bookings/request/:source/:id" element={<AdminBookingRequestDetails />} />
         <Route path="bookings/:id" element={<AdminBookingDetails />} />
         <Route path="discount-approvals" element={<AdminDiscountApprovals />} />
