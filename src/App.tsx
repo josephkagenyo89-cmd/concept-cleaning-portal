@@ -32,7 +32,8 @@ const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
 const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
 const WebsiteContentAdmin = lazy(() => import("@/pages/admin/WebsiteContentAdmin"));
 const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
-const AdminBookings = lazy(() => import("@/pages/admin/AdminBookings"));
+const AdminBookings = lazy(() => import("@/pages/admin/AdminCentralBookings"));
+const AdminBookingRequestDetails = lazy(() => import("@/pages/admin/AdminBookingRequestDetails"));
 const AdminBookingDetails = lazy(() => import("@/pages/admin/AdminBookingDetails"));
 const AdminAgents = lazy(() => import("@/pages/admin/AdminAgents"));
 const AdminCommissions = lazy(() => import("@/pages/admin/AdminCommissions"));
@@ -101,6 +102,7 @@ function AdminGate() {
         <Route index element={<AdminOverview />} />
         <Route path="approval-centre" element={<AdminApprovalCentre />} />
         <Route path="bookings" element={<AdminBookings />} />
+        <Route path="bookings/request/:source/:id" element={<AdminBookingRequestDetails />} />
         <Route path="bookings/:id" element={<AdminBookingDetails />} />
         <Route path="discount-approvals" element={<AdminDiscountApprovals />} />
         <Route path="discount-reports" element={<AdminDiscountReports />} />
