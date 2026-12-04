@@ -95,6 +95,8 @@ export default function AdminBookingDetails() {
   const [approving, setApproving] = useState(false);
   const [comment, setComment] = useState('');
   const [qrUrl, setQrUrl] = useState<string>('');
+  const [editing, setEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
 
   const load = async () => {
     if (!id) return;
@@ -107,6 +109,7 @@ export default function AdminBookingDetails() {
     if (error) toast({ title: 'Failed to load booking', description: error.message, variant: 'destructive' });
     setBooking(data);
     setComment((data as any)?.discount_approval_comment || '');
+    if (data) setEditDraft({ client_name: data.client_name || '', client_phone: data.client_phone || '', location: data.location || '', service_date: data.service_date || '', service_time: data.service_time || '', price: String(data.price ?? ''), size_sqm: data.size_sqm == null ? '' : String(data.size_sqm) });
     setLoading(false);
   };
 
@@ -164,10 +167,26 @@ export default function AdminBookingDetails() {
   };
 
   const saveBooking = async () => {
-    if (!booking) return;
-    const { error } = await supabase.from('bookings').update({ updated_at: new Date().toISOString() } as any).eq('id', booking.id);
+    if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || !Number.isFinite(Number(editDraft.price)) || Number(editDraft.price) < 0) {
+      toast({ title: 'Check booking details', description: 'Customer name, phone, location, service date and a valid price are required.', variant: 'destructive' });
+      return;
+    }
+    const { error } = await supabase.from('bookings').update({
+      client_name: editDraft.client_name.trim(),
+      client_phone: editDraft.client_phone.trim(),
+      location: editDraft.location.trim(),
+      service_date: editDraft.service_date,
+      service_time: editDraft.service_time || null,
+      price: Number(editDraft.price),
+      size_sqm: editDraft.size_sqm.trim() ? Number(editDraft.size_sqm) : null,
+      updated_at: new Date().toISOString(),
+      last_modified_by: user?.id || null,
+      last_modified_by_name: profile?.full_name || 'Administrator',
+      last_modified_at: new Date().toISOString(),
+    } as any).eq('id', booking.id);
     if (error) return toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
-    toast({ title: 'Booking saved' });
+    setEditing(false);
+    toast({ title: 'Booking details saved' });
     await load();
   };
 
@@ -239,9 +258,12 @@ export default function AdminBookingDetails() {
           <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <Link to="/admin/book"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
           </Button>
-          <Button size="sm" variant="outline" onClick={saveBooking} className="border-blue-200 text-blue-700 hover:bg-blue-50">
-            <Save className="h-3.5 w-3.5 mr-1" /> Save
+          <Button size="sm" variant="outline" onClick={() => setEditing((current) => !current)} className="border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Pencil className="h-3.5 w-3.5 mr-1" /> {editing ? 'Cancel Edit' : 'Edit Booking'}
           </Button>
+          {editing && <Button size="sm" onClick={saveBooking} className="border-blue-200">
+            <Save className="h-3.5 w-3.5 mr-1" /> Save Changes
+          </Button>}
           <Button size="sm" variant="outline" onClick={openQuotation} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Quotation
           </Button>
@@ -290,6 +312,44 @@ export default function AdminBookingDetails() {
           <span className="text-slate-700">Booking Details</span>
         </div>
       </div>
+
+      {editing && (
+        <Card className="border-blue-200 shadow-sm">
+          <CardContent className="p-4 space-y-3">
+            <div>
+              <h2 className="font-semibold text-slate-800">Edit Booking</h2>
+              <p className="text-xs text-slate-500">Update the operational booking details here. Changes are saved to this booking record.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {([
+                ['client_name', 'Customer name', 'text'],
+                ['client_phone', 'Customer phone', 'tel'],
+                ['location', 'Service location', 'text'],
+                ['service_date', 'Service date', 'date'],
+                ['service_time', 'Service time', 'time'],
+                ['price', 'Booking price (KES)', 'number'],
+                ['size_sqm', 'Area size (sqm)', 'number'],
+              ] as const).map(([key, label, type]) => (
+                <label key={key} className="space-y-1 text-xs font-medium text-slate-600">
+                  {label}
+                  <input
+                    type={type}
+                    min={type === 'number' ? '0' : undefined}
+                    step={key === 'price' || key === 'size_sqm' ? '0.01' : undefined}
+                    value={editDraft[key]}
+                    onChange={(event) => setEditDraft((current) => ({ ...current, [key]: event.target.value }))}
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+              <Button onClick={saveBooking}><Save className="mr-2 h-4 w-4" />Save booking</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Booking summary header */}
       <Card className="border-slate-200 shadow-sm">
