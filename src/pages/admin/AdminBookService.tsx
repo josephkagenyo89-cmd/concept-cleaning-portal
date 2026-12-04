@@ -450,7 +450,7 @@ export default function AdminBookService() {
     return await (supabase
       .from('bookings')
       .insert(payload as any)
-      .select('booking_code')
+      .select('id, booking_code')
       .single() as any);
   };
 
@@ -510,8 +510,7 @@ export default function AdminBookService() {
       await generateQuotation(data.booking_code);
     }
     toast({ title: 'Booking saved as draft!', description: data?.booking_code });
-    setStatus('DRAFT');
-    setLockStatus('UNLOCKED');
+    if (data?.id) navigate('/admin/bookings/' + data.id);
   };
 
   const handleConfirm = async () => {
@@ -531,8 +530,7 @@ export default function AdminBookService() {
       await generateQuotation(data.booking_code);
     }
     toast({ title: 'Booking confirmed successfully!', description: data?.booking_code });
-    setStatus('CONFIRMED');
-    setLockStatus('LOCKED');
+    if (data?.id) navigate('/admin/bookings/' + data.id);
   };
 
   const resetForm = () => {
@@ -581,9 +579,9 @@ export default function AdminBookService() {
         <header className="border-b bg-card px-3 py-3 lg:px-5">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="min-w-0">
-              <h1 className="text-xl font-bold text-foreground">To Book</h1>
+              <h1 className="text-xl font-bold text-foreground">New Booking</h1>
               <nav className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground" aria-label="Breadcrumb">
-                <span>Home</span><span>/</span><span>Bookings</span><span>/</span><span className="font-medium text-primary">To Book</span>
+                <button type="button" className="hover:text-primary" onClick={() => navigate('/admin/bookings')}>Central Bookings</button><span>/</span><span className="font-medium text-primary">New Booking</span>
               </nav>
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-1 xl:pb-0">
