@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { CalendarDays, ExternalLink, RefreshCw, Search } from "lucide-react";
+import { CalendarDays, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -125,7 +125,7 @@ export default function AdminCentralBookings() {
           <h1 className="text-2xl font-bold tracking-tight">Central Bookings</h1>
           <p className="text-sm text-muted-foreground">Operational bookings and incoming website, guest and booking-engine requests in one workspace.</p>
         </div>
-        <Button variant="outline" onClick={load} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</Button>
+        <div className="flex gap-2"><Button onClick={() => navigate("/admin/bookings/new")}><Plus className="mr-2 h-4 w-4" />New Booking</Button><Button variant="outline" onClick={load} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</Button></div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
