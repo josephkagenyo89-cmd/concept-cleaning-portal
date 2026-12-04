@@ -357,7 +357,7 @@ export default function AdminBookingDetails() {
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirm
           </Button>
           <Button size="sm" variant="outline" onClick={toggleLock} className="border-slate-200 text-slate-700 hover:bg-slate-50">
-            <Lock className="h-3.5 w-3.5 mr-1" /> Lock
+            <Lock className="h-3.5 w-3.5 mr-1" /> {booking.is_locked ? 'Unlock' : 'Lock'}
           </Button>
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Invoice
@@ -519,7 +519,7 @@ export default function AdminBookingDetails() {
           <Field label="Preferred Date" value={format(new Date(booking.service_date || booking.created_at), 'dd/MM/yyyy')} />
           <Field label="Preferred Time" value={booking.service_time || booking.preferred_time || '09:00 AM'} />
           <Field label="Payment Terms" value={booking.payment_terms || 'Cash'} />
-          <Field label="Booking Source" value={booking.source || 'Direct'} />
+          <Field label="Booking Source" value={booking.source || 'Not recorded'} />
           <Field label="Created By" value={booking.created_by_name || '—'} />
         </SectionCard>
 
@@ -714,13 +714,13 @@ export default function AdminBookingDetails() {
         <CardContent className="p-0">
           <Tabs defaultValue="payments">
             <TabsList className="bg-transparent border-b border-slate-100 w-full justify-start rounded-none px-3 h-auto">
-              {['payments', 'attachments', 'notes', 'history', 'activity'].map(t => (
+              {['payments', 'activity'].map(t => (
                 <TabsTrigger
                   key={t}
                   value={t}
                   className="capitalize data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-3 py-2.5"
                 >
-                  {t === 'activity' ? 'Activity Log' : t}
+                  {t === 'activity' ? 'Record Activity' : t}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -743,11 +743,7 @@ export default function AdminBookingDetails() {
                 </div>
               </div>
             </TabsContent>
-            {['attachments', 'notes', 'history', 'activity'].map(t => (
-              <TabsContent key={t} value={t} className="p-6 mt-0">
-                <p className="text-sm text-slate-500 text-center">No {t === 'activity' ? 'activity' : t} yet.</p>
-              </TabsContent>
-            ))}
+            <TabsContent value="activity" className="p-4 mt-0"><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm"><div><p className="text-xs text-slate-500">Created by</p><p className="font-medium">{booking.created_by_name || 'Not recorded'}</p></div><div><p className="text-xs text-slate-500">Created on</p><p className="font-medium">{booking.created_at ? format(new Date(booking.created_at), 'dd MMM yyyy · h:mm a') : 'Not recorded'}</p></div><div><p className="text-xs text-slate-500">Last modified by</p><p className="font-medium">{booking.last_modified_by_name || 'Not recorded'}</p></div><div><p className="text-xs text-slate-500">Last modified on</p><p className="font-medium">{booking.last_modified_at ? format(new Date(booking.last_modified_at), 'dd MMM yyyy · h:mm a') : 'Not recorded'}</p></div></div><p className="mt-3 text-xs text-muted-foreground">This is the audit information currently stored on the booking record. Detailed event history, notes and file attachments are not yet supported by the production booking schema.</p></TabsContent>
           </Tabs>
         </CardContent>
       </Card>
