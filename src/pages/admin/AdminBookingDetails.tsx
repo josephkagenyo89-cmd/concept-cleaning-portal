@@ -256,7 +256,7 @@ export default function AdminBookingDetails() {
         <div className="flex-1" />
         <div className="flex items-center gap-1.5 flex-wrap">
           <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-            <Link to="/admin/book"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
+            <Link to="/admin/book-service"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
           </Button>
           <Button size="sm" variant="outline" onClick={() => setEditing((current) => !current)} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <Pencil className="h-3.5 w-3.5 mr-1" /> {editing ? 'Cancel Edit' : 'Edit Booking'}
