@@ -466,7 +466,7 @@ export default function AdminBookingDetails() {
               <BadgeCheck className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-semibold text-slate-700">Services</h3>
             </div>
-            <Button size="sm" className="h-8" onClick={() => navigate('/admin/book-service')}>
+            <Button size="sm" className="h-8" onClick={() => navigate('/admin/bookings/new')}>
               <Plus className="h-3.5 w-3.5 mr-1" /> Add Service
             </Button>
           </div>
