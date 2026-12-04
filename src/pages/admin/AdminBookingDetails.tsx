@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
@@ -99,6 +100,13 @@ export default function AdminBookingDetails() {
   const [serviceDraft, setServiceDraft] = useState<any[]>([]);
   const [serviceCatalog, setServiceCatalog] = useState<any[]>([]);
   const [newServiceId, setNewServiceId] = useState('');
+  const [paymentInvoice, setPaymentInvoice] = useState<any>(null);
+  const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash' | 'bank'>('mpesa');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
 
   const load = async () => {
@@ -256,6 +264,46 @@ export default function AdminBookingDetails() {
   };
 
   const openInvoice = () => navigate('/admin/erp/invoices');
+
+  const openRecordPayment = async () => {
+    if (!booking) return;
+    const { data: invoice, error } = await supabase.from('invoices').select('id,invoice_number,amount,payment_status,booking_id').eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) return toast({ title: 'Unable to check booking invoice', description: error.message, variant: 'destructive' });
+    if (!invoice) {
+      toast({ title: 'No invoice linked to this booking', description: 'Create or generate the booking invoice before recording a payment.', variant: 'destructive' });
+      navigate('/admin/erp/invoices');
+      return;
+    }
+    if (!['approved', 'partial'].includes(invoice.payment_status)) {
+      toast({ title: 'Invoice is not ready for payment', description: invoice.payment_status === 'pending_approval' ? 'The invoice must be approved first in the Approval Centre.' : 'Invoice status: ' + invoice.payment_status, variant: 'destructive' });
+      if (invoice.payment_status === 'pending_approval') navigate('/admin/approval-centre');
+      return;
+    }
+    const { data: history, error: historyError } = await supabase.from('invoice_payments').select('id,amount,payment_method,payment_reference,payment_date,approval_status,created_at').eq('invoice_id', invoice.id).order('created_at', { ascending: false });
+    if (historyError) return toast({ title: 'Unable to load payment history', description: historyError.message, variant: 'destructive' });
+    const reserved = (history || []).filter((payment: any) => ['approved', 'pending_approval'].includes(payment.approval_status)).reduce((sum: number, payment: any) => sum + Number(payment.amount || 0), 0);
+    setPaymentHistory(history || []);
+    setPaymentInvoice({ ...invoice, outstanding: Math.max(0, Number(invoice.amount || 0) - reserved) });
+    setPaymentAmount(String(Math.max(0, Number(invoice.amount || 0) - reserved)));
+    setPaymentMethod('mpesa');
+    setPaymentReference('');
+    setPaymentDate(new Date().toISOString().slice(0, 10));
+  };
+
+  const submitBookingPayment = async () => {
+    if (!paymentInvoice || !user) return;
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(paymentInvoice.outstanding || 0)) return toast({ title: 'Invalid payment amount', description: 'Enter an amount within the outstanding invoice balance.', variant: 'destructive' });
+    if (paymentMethod !== 'cash' && !paymentReference.trim()) return toast({ title: 'Payment reference required', description: 'M-Pesa and bank payments require a reference.', variant: 'destructive' });
+    if (!paymentDate || paymentDate > new Date().toISOString().slice(0, 10)) return toast({ title: 'Invalid payment date', description: 'Payment date cannot be in the future.', variant: 'destructive' });
+    setPaymentSubmitting(true);
+    const { data, error } = await (supabase as any).rpc('record_invoice_payment', { p_invoice_id: paymentInvoice.id, p_amount: amount, p_payment_method: paymentMethod, p_payment_reference: paymentReference.trim() || null, p_payment_date: paymentDate });
+    setPaymentSubmitting(false);
+    if (error) return toast({ title: 'Payment could not be recorded', description: error.message, variant: 'destructive' });
+    setPaymentInvoice(null);
+    toast({ title: 'Payment submitted for approval', description: 'Invoice ' + paymentInvoice.invoice_number + ' · KES ' + amount.toLocaleString() });
+    await load();
+  };
   const openQuotation = () => navigate('/admin/quotations');
   const openReceipt = () => navigate('/admin/documents');
   const openCertificate = () => navigate('/admin/certificates');
@@ -702,6 +750,21 @@ export default function AdminBookingDetails() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={!!paymentInvoice} onOpenChange={(open) => { if (!open && !paymentSubmitting) setPaymentInvoice(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Record Booking Payment</DialogTitle></DialogHeader>
+          {paymentInvoice && <div className="space-y-3">
+            <div className="rounded-md bg-muted p-3 text-sm"><div className="flex justify-between"><span className="text-muted-foreground">Invoice</span><strong>{paymentInvoice.invoice_number}</strong></div><div className="mt-1 flex justify-between"><span className="text-muted-foreground">Invoice amount</span><strong>KES {fmt(Number(paymentInvoice.amount))}</strong></div><div className="mt-1 flex justify-between"><span className="text-muted-foreground">Available balance</span><strong>KES {fmt(Number(paymentInvoice.outstanding))}</strong></div></div>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Payment amount (KES)</span><input type="number" min="0.01" max={paymentInvoice.outstanding} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Payment method</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as any)} className="h-10 w-full rounded-md border bg-background px-3"><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+            {paymentMethod !== 'cash' && <label className="block space-y-1 text-sm"><span className="font-medium">{paymentMethod === 'mpesa' ? 'M-Pesa code' : 'Bank reference'}</span><input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>}
+            <label className="block space-y-1 text-sm"><span className="font-medium">Payment date</span><input type="date" max={new Date().toISOString().slice(0, 10)} value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <p className="text-xs text-muted-foreground">Payments are submitted to the existing independent approval workflow. They are not treated as received until approved.</p>
+          </div>}
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentInvoice(null)} disabled={paymentSubmitting}>Cancel</Button><Button onClick={submitBookingPayment} disabled={paymentSubmitting || !paymentInvoice || Number(paymentAmount) <= 0}>{paymentSubmitting ? 'Submitting…' : 'Submit Payment'}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Verification Footer */}
       <div className="rounded-lg border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-blue-50 p-4">
