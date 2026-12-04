@@ -162,13 +162,13 @@ export default function AdminBookingRequestDetails() {
       </Card> : <Card>
         <CardHeader><CardTitle className="text-base">Administrator actions</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          {isWebsite ? <div className="rounded-md border bg-muted/30 p-3 text-sm"><p className="font-medium">Website request status: {String(record.status || "").replace(/_/g, " ")}</p><p className="mt-1 text-xs text-muted-foreground">This request is read-only here because the production database currently grants administrators view access but not direct status updates. Use the linked CRM record or the existing website conversion workflow where available.</p></div> : <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <div className="space-y-2"><label className="text-sm font-medium">Request status</label><Select value={status} onValueChange={setStatus} disabled={record.status === "converted" || record.status === "converted_to_lead"}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{options.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
-            <Button onClick={save} disabled={saving || (status === record.status && (isWebsite || notes === (record.internal_notes || "")))}><Save className="mr-2 h-4 w-4" />{saving ? "Saving…" : "Save changes"}</Button>
-          </div>
+            <Button onClick={save} disabled={saving || (status === record.status && notes === (record.internal_notes || ""))}><Save className="mr-2 h-4 w-4" />{saving ? "Saving…" : "Save changes"}</Button>
+          </div>}
           {!isWebsite && <div className="space-y-2"><label className="text-sm font-medium">Internal notes</label><Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder="Add internal follow-up notes…" /></div>}
           <div className="flex flex-wrap gap-2 border-t pt-4">
-            <Button variant="outline" onClick={openWhatsApp} disabled={!record.customer_phone}><MessageCircle className="mr-2 h-4 w-4" />WhatsApp customer</Button>
+            <Button variant="outline" onClick={openWhatsApp} disabled={isWebsite ? !record.customer_phone : !record.customer_phone}><MessageCircle className="mr-2 h-4 w-4" />WhatsApp customer</Button>
             {record.lead_id && <Button variant="outline" onClick={() => navigate("/admin/leads/" + record.lead_id)}><ExternalLink className="mr-2 h-4 w-4" />Open linked CRM lead</Button>}
             {canConvertGuest && <Button onClick={convertGuestToLead} disabled={saving}>Convert to CRM lead</Button>}
           </div>
