@@ -198,8 +198,8 @@ export default function AdminBookingDetails() {
 
   const saveBooking = async () => {
     if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before saving changes.', variant: 'destructive' });
-    if (!booking || !editDraft.client_name.trim() || !editDraft.client_phone.trim() || !editDraft.location.trim() || !editDraft.service_date || serviceDraft.length === 0) {
-      toast({ title: 'Check booking details', description: 'Customer name, phone, location, service date, a valid price and at least one service are required.', variant: 'destructive' });
+    if (!booking || !editDraft.client_name.trim() || !editDraft.location.trim() || !editDraft.service_date || serviceDraft.length === 0) {
+      toast({ title: 'Check booking details', description: 'Customer name, location, service date and at least one service are required.', variant: 'destructive' });
       return;
     }
     const normalizedLines = serviceDraft.map((item: any) => {
@@ -211,6 +211,7 @@ export default function AdminBookingDetails() {
     const calculatedSubtotal = normalizedLines.reduce((sum: number, item: any) => sum + item.quantity * item.unitPrice, 0);
     const calculatedDiscount = normalizedLines.reduce((sum: number, item: any) => sum + item.discountAmount, 0);
     const calculatedTotal = calculatedSubtotal - calculatedDiscount;
+    const pricingChanged = calculatedSubtotal !== Number(booking.subtotal ?? booking.system_price ?? booking.price ?? 0) || calculatedDiscount !== Number(booking.discount_amount || 0);
     const { error } = await supabase.from('bookings').update({
       client_name: editDraft.client_name.trim(),
       client_phone: editDraft.client_phone.trim(),
@@ -220,7 +221,7 @@ export default function AdminBookingDetails() {
       price: calculatedTotal,
       subtotal: calculatedSubtotal,
       discount_amount: calculatedDiscount,
-      ...(Number(booking.discount_amount || 0) !== calculatedDiscount ? { discount_approval_status: calculatedDiscount > 0 ? 'pending' : 'not_required', discount_approved_by: null, discount_approved_at: null, discount_approval_comment: null } : {}),
+      ...(pricingChanged ? { discount_approval_status: calculatedDiscount > 0 ? 'pending' : 'not_required', discount_approved_by: null, discount_approved_at: null, discount_approval_comment: null } : {}),
       line_items: normalizedLines,
       service_id: normalizedLines[0].id,
       quantity: String(normalizedLines.reduce((sum: number, item: any) => sum + item.quantity, 0)),
