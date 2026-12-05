@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { CalendarDays, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
+import { CalendarDays, ExternalLink, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -65,6 +65,7 @@ export default function AdminCentralBookings() {
   const [view, setView] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,6 +119,39 @@ export default function AdminCentralBookings() {
     if (item.source === "booking") navigate("/admin/bookings/" + item.id);
     else navigate("/admin/bookings/request/" + item.source + "/" + item.id);
   };
+
+  const canDelete = (item: QueueItem) => {
+    if (item.source === "booking") return ["pending", "cancelled"].includes(item.status) && !item.original.is_locked && !item.original.commission_created;
+    if (item.source === "website") return ["received", "under_review", "rejected"].includes(item.status) && !item.original.lead_id;
+    if (item.source === "guest") return ["pending", "under_review", "contacted", "rejected"].includes(item.status) && !item.original.lead_id;
+    return ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"].includes(item.status) && !item.original.converted_booking_id && !item.original.quotation_id && !item.original.lead_id;
+  };
+
+  const deleteItem = async (item: QueueItem) => {
+    if (!canDelete(item)) return;
+    const confirmed = window.confirm("Permanently delete " + item.reference + " for " + (item.name || "this customer") + "? This cannot be undone.");
+    if (!confirmed) return;
+    const key = item.source + ":" + item.id;
+    setDeletingKey(key);
+    setError("");
+    try {
+      const table = item.source === "booking" ? "bookings" : item.source === "website" ? "website_service_requests" : item.source === "guest" ? "guest_service_requests" : "booking_engine_requests";
+      let query = (supabase as any).from(table).delete().eq("id", item.id);
+      if (item.source === "booking") query = query.in("status", ["pending", "cancelled"]).eq("is_locked", false).eq("commission_created", false);
+      if (item.source === "website") query = query.in("status", ["received", "under_review", "rejected"]).is("lead_id", null);
+      if (item.source === "guest") query = query.in("status", ["pending", "under_review", "contacted", "rejected"]).is("lead_id", null);
+      if (item.source === "engine") query = query.in("status", ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"]).is("converted_booking_id", null).is("quotation_id", null).is("lead_id", null);
+      const { data, error: deleteError } = await query.select("id").maybeSingle();
+      if (deleteError) throw deleteError;
+      if (!data) throw new Error("No record was deleted. It may have changed or is protected by a linked workflow.");
+      setItems((current) => current.filter((entry) => !(entry.source === item.source && entry.id === item.id)));
+    } catch (err: any) {
+      setError("Could not delete " + item.reference + ": " + (err?.message || "Unknown error") + ". Database permissions or linked records may prevent deletion.");
+    } finally {
+      setDeletingKey(null);
+    }
+  };
+
 
   return (
     <div className="space-y-5">
@@ -174,7 +208,7 @@ export default function AdminCentralBookings() {
                     </div>
                     {item.source === "website" && String(item.original.instructions || "").toUpperCase().includes("SYSTEM TEST ONLY") && <Badge variant="destructive">TEST RECORD — DO NOT CONTACT</Badge>}
                   </div>
-                  <Button size="sm" onClick={() => openItem(item)} className="shrink-0"><ExternalLink className="mr-2 h-4 w-4" />View Details</Button>
+                  <div className="flex shrink-0 gap-2"><Button size="sm" onClick={() => openItem(item)}><ExternalLink className="mr-2 h-4 w-4" />View Details</Button>{canDelete(item) && <Button size="sm" variant="destructive" onClick={() => deleteItem(item)} disabled={deletingKey === item.source + ":" + item.id}><Trash2 className="mr-2 h-4 w-4" />{deletingKey === item.source + ":" + item.id ? "Deleting…" : "Delete"}</Button>}</div>
                 </div>
               </CardContent>
             </Card>
