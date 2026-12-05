@@ -506,7 +506,7 @@ export default function AdminBookingDetails() {
 
   const shareCustomerSignatureOnWhatsApp = () => {
     if (!customerSignatureUrl || !booking) return;
-    const rawPhone = String(booking.client_phone || '').replace(/[\\s()-]/g, '');
+    const rawPhone = String(booking.client_phone || '').replace(/[\s()-]/g, '');
     if (!rawPhone) return toast({ title: 'Customer phone number missing', variant: 'destructive' });
     const phone = rawPhone.startsWith('+') ? rawPhone.slice(1) : rawPhone.startsWith('0') ? '254' + rawPhone.slice(1) : rawPhone.startsWith('254') ? rawPhone : '254' + rawPhone;
     const message = [
@@ -519,7 +519,7 @@ export default function AdminBookingDetails() {
       '',
       'This secure link is valid for 12 hours and can only be completed once.',
       'Thank you.',
-    ].join('\\n');
+    ].join('\n');
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
   };
 
