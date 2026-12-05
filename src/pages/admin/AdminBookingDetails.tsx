@@ -409,25 +409,38 @@ export default function AdminBookingDetails() {
       return;
     }
 
-    // Open a tab synchronously from the click so the browser does not block the
-    // WhatsApp hand-off after the staff signature has been saved asynchronously.
+    if (!booking.staff_signature) {
+      // Wait until the administrator presses Confirm & Sign before opening the
+      // WhatsApp tab, so the signature prompt remains in the foreground on mobile.
+      signatureWhatsAppWindowRef.current = null;
+      setStaffSignatureDialogOpen(true);
+      return;
+    }
+
+    // The staff signature already exists, so this click can open WhatsApp directly.
     const targetWindow = needsClientSignature ? window.open('about:blank', '_blank') : null;
     if (needsClientSignature && !targetWindow) {
       toast({ title: 'Allow pop-ups to continue', description: 'Please allow pop-ups for the ERP, then click Request Client Signature again.', variant: 'destructive' });
       return;
     }
     signatureWhatsAppWindowRef.current = targetWindow;
-
-    if (!booking.staff_signature) {
-      setStaffSignatureDialogOpen(true);
-      return;
-    }
     if (targetWindow) void prepareClientSignatureWhatsApp(targetWindow);
   };
 
-  const handleStaffSignatureSaved = async () => {
+  const openWhatsAppWindowBeforeStaffSave = (): Window | null => {
+    if (booking?.client_signature) return null;
+    const targetWindow = window.open('about:blank', '_blank');
+    if (!targetWindow) {
+      toast({ title: 'Allow pop-ups to continue', description: 'The staff signature will still be saved. After signing, click Request Client Signature again to open WhatsApp.', variant: 'destructive' });
+      return null;
+    }
+    signatureWhatsAppWindowRef.current = targetWindow;
+    return targetWindow;
+  };
+
+  const handleStaffSignatureSaved = async (handoffWindow?: Window | null) => {
     signatureRequestProcessingRef.current = true;
-    const targetWindow = signatureWhatsAppWindowRef.current;
+    const targetWindow = handoffWindow ?? signatureWhatsAppWindowRef.current;
     try {
       await load();
       if (booking.client_signature) {
@@ -958,6 +971,7 @@ export default function AdminBookingDetails() {
           if (!open && !signatureRequestProcessingRef.current) closeSignatureWhatsAppWindow();
         }}
         onSigned={handleStaffSignatureSaved}
+        onBeforeSubmit={openWhatsAppWindowBeforeStaffSave}
         hasClientSignature={!!booking.client_signature}
       />
 
