@@ -325,11 +325,11 @@ export default function AdminBookingDetails() {
   };
 
   const normalizeSignatureWhatsAppPhone = (raw: string): string | null => {
-    let digits = String(raw || '').replace(/\\D/g, '');
+    let digits = String(raw || '').replace(/\D/g, '');
     if (digits.startsWith('00')) digits = digits.slice(2);
     if (digits.startsWith('0')) digits = '254' + digits.slice(1);
     else if (!digits.startsWith('254') && digits.length === 9) digits = '254' + digits;
-    return /^\\d{10,15}$/.test(digits) ? digits : null;
+    return /^\d{10,15}$/.test(digits) ? digits : null;
   };
 
   const closeSignatureWhatsAppWindow = () => {
@@ -358,11 +358,11 @@ export default function AdminBookingDetails() {
 
       const signUrl = 'https://concept-cleaning-portal.vercel.app/sign?token=' + encodeURIComponent(token);
       const message = encodeURIComponent(
-        'Hello ' + (booking.client_name || 'Client') + ',\\n\\n' +
-        'Thank you for choosing Concept Cleaning Services.\\n\\n' +
-        'Your cleaning service has been marked as completed. Kindly review the service details, sign to acknowledge completion, and share your feedback using this secure link:\\n\\n' +
-        signUrl + '\\n\\n' +
-        'The link is valid for 12 hours. After signing, you will be invited to leave a review.\\n\\n' +
+        'Hello ' + (booking.client_name || 'Client') + ',\n\n' +
+        'Thank you for choosing Concept Cleaning Services.\n\n' +
+        'Your cleaning service has been marked as completed. Kindly review the service details, sign to acknowledge completion, and share your feedback using this secure link:\n\n' +
+        signUrl + '\n\n' +
+        'The link is valid for 12 hours. After signing, you will be invited to leave a review.\n\n' +
         'Thank you.'
       );
       if (targetWindow.closed) throw new Error('The WhatsApp window was closed before the request could be opened.');
