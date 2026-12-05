@@ -102,17 +102,6 @@ export default function AdminBookService() {
   const [bookingSettings, setBookingSettings] = useState<BookingModuleSettings>(() => loadBookingSettings());
   const [globalDiscount, setGlobalDiscount] = useState<GlobalDiscountState>(() => getGlobalDiscount());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [clientEmail, setClientEmail] = useState('');
-  const [companyName, setCompanyName] = useState('');
-  const [clientContactPerson, setClientContactPerson] = useState('');
-  const [siteName, setSiteName] = useState('');
-  const [gpsLocation, setGpsLocation] = useState('');
-  const [bookingNotes, setBookingNotes] = useState('');
-  const [customerNotes, setCustomerNotes] = useState('');
-  const [internalNotes, setInternalNotes] = useState('');
-  const [deposit, setDeposit] = useState(0);
-  const [amountPaid, setAmountPaid] = useState(0);
-  const [attachments, setAttachments] = useState<File[]>([]);
 
   // Add service dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -124,16 +113,11 @@ export default function AdminBookService() {
 
   // Location fields
   const [address, setAddress] = useState('');
-  const [siteContact, setSiteContact] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
 
   // Booking info fields
   const [salesperson, setSalesperson] = useState('');
-  const [shipmentMode, setShipmentMode] = useState('Road');
   const [preferredDate, setPreferredDate] = useState<Date | undefined>(new Date());
   const [preferredTime, setPreferredTime] = useState('09:00');
-  const [paymentTerms, setPaymentTerms] = useState('Cash');
-  const [assignedTechnician, setAssignedTechnician] = useState('');
   const [agents, setAgents] = useState<any[]>([]);
 
   useEffect(() => {
@@ -412,7 +396,6 @@ export default function AdminBookService() {
   const canWhatsapp = bookingSettings.permissions.sendWhatsapp.includes(currentRole);
   const canApproveDiscount = bookingSettings.permissions.approveDiscount.includes(currentRole);
   const isSaved = status !== 'DRAFT';
-  const balance = Math.max(0, displayedTotal - deposit - amountPaid);
 
   // Build an insert payload using only columns that exist on the bookings table.
   // booking_code is intentionally omitted: the database assigns a unique code
@@ -547,25 +530,9 @@ export default function AdminBookService() {
     setClientPhone('');
     setClientLocation('');
     setAddress('');
-    setSiteContact('');
-    setContactPhone('');
     setSalesperson('');
-    setShipmentMode('Road');
     setPreferredDate(new Date());
     setPreferredTime('09:00');
-    setPaymentTerms('Cash');
-    setAssignedTechnician('');
-    setClientEmail('');
-    setCompanyName('');
-    setClientContactPerson('');
-    setSiteName('');
-    setGpsLocation('');
-    setBookingNotes('');
-    setCustomerNotes('');
-    setInternalNotes('');
-    setDeposit(0);
-    setAmountPaid(0);
-    setAttachments([]);
     generateBookingNo();
     setStatus('DRAFT');
     setLockStatus('UNLOCKED');
@@ -631,9 +598,6 @@ export default function AdminBookService() {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
                 <div><Label className="text-[10px]">Client Name</Label><Input className={fieldClass} value={clientName} onChange={(e) => setClientName(e.target.value)} /></div>
                 <div><Label className="text-[10px]">Phone Number</Label><Input className={fieldClass} value={clientPhone} onChange={(e) => { setClientPhone(e.target.value); setSelectedClient(''); setClientResolutionStatus('idle'); }} onBlur={() => { if (clientPhone.trim()) void resolveClientFromDetails(); }} /></div>
-                <div><Label className="text-[10px]">Company Name</Label><Input className={fieldClass} value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
-                <div><Label className="text-[10px]">Contact Person</Label><Input className={fieldClass} value={clientContactPerson} onChange={(e) => setClientContactPerson(e.target.value)} /></div>
-                <div><Label className="text-[10px]">Email</Label><Input type="email" className={fieldClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} /></div>
                 <div><Label className="text-[10px]">Address</Label><Input className={fieldClass} value={clientLocation} onChange={(e) => setClientLocation(e.target.value)} /></div>
               </div>
             </div>
@@ -642,10 +606,7 @@ export default function AdminBookService() {
           <section className="p-4 lg:col-span-1">
             <h2 className={sectionTitle}><MapPin className="h-4 w-4" />Service Location</h2>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              <div><Label className="text-[10px]">Site Name</Label><Input className={fieldClass} value={siteName} onChange={(e) => setSiteName(e.target.value)} /></div>
               <div><Label className="text-[10px]">Address</Label><Input className={fieldClass} placeholder="Building, floor, street" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
-              {bookingSettings.ui.showGps && <div><Label className="text-[10px]">GPS Location</Label><Input className={fieldClass} placeholder="Coordinates or map link" value={gpsLocation} onChange={(e) => setGpsLocation(e.target.value)} /></div>}
-              {bookingSettings.ui.showSiteContact && <><div><Label className="text-[10px]">Contact Person</Label><Input className={fieldClass} value={siteContact} onChange={(e) => setSiteContact(e.target.value)} /></div><div><Label className="text-[10px]">Contact Number</Label><Input className={fieldClass} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} /></div></>}
             </div>
           </section>
 
@@ -654,10 +615,7 @@ export default function AdminBookService() {
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               <div><Label className="text-[10px]">Booking Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="h-8 w-full justify-start text-xs font-normal"><CalendarIcon className="mr-2 h-3.5 w-3.5" />{preferredDate ? format(preferredDate, 'dd/MM/yyyy') : 'Select date'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={preferredDate} onSelect={setPreferredDate} initialFocus /></PopoverContent></Popover></div>
               <div><Label className="text-[10px]">Preferred Time</Label><Input type="time" className={fieldClass} value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} /></div>
-              {bookingSettings.ui.showTechnician && <div><Label className="text-[10px]">Assigned Technician</Label><Select value={assignedTechnician} onValueChange={setAssignedTechnician}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select technician" /></SelectTrigger><SelectContent>{agents.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.full_name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select></div>}
-              <div><Label className="text-[10px]">Salesperson</Label><Select value={salesperson} onValueChange={setSalesperson}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select salesperson" /></SelectTrigger><SelectContent>{agents.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.full_name}</SelectItem>)}<SelectItem value="admin">Admin</SelectItem></SelectContent></Select></div>
-              <div><Label className="text-[10px]">Payment Terms</Label><Select value={paymentTerms} onValueChange={setPaymentTerms}><SelectTrigger className={fieldClass}><SelectValue /></SelectTrigger><SelectContent>{['Cash','M-Pesa','Bank Transfer','Credit Card',bookingSettings.payment.defaultTerms].filter((v, i, a) => a.indexOf(v) === i).map((term) => <SelectItem key={term} value={term}>{term}</SelectItem>)}</SelectContent></Select></div>
-              <div><Label className="text-[10px]">Booking Notes</Label><Textarea className="min-h-14 text-xs" value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} /></div>
+              <div><Label className="text-[10px]">Salesperson</Label><Select value={salesperson} onValueChange={setSalesperson}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select salesperson" /></SelectTrigger><SelectContent>{agents.map((agent) => <SelectItem key={agent.id} value={agent.full_name}>{agent.full_name}</SelectItem>)}<SelectItem value={profile?.full_name || 'Administrator'}>{profile?.full_name || 'Administrator'}</SelectItem></SelectContent></Select></div>
             </div>
           </section>
 
@@ -732,18 +690,7 @@ export default function AdminBookService() {
           <section className="p-4"><h2 className={sectionTitle}>Payment Summary</h2><div className="mt-3 space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Payment Terms</span><strong>{paymentTerms}</strong></div><div className="flex justify-between"><span className="text-muted-foreground">Amount Paid</span><strong>{money(0)}</strong></div><div className="flex items-baseline justify-between border-t pt-3"><strong>Balance</strong><strong className="text-lg text-destructive">{money(displayedTotal)}</strong></div><p className="text-[11px] text-muted-foreground">Record payments from the saved booking after its invoice is approved.</p></div></section>
         </div>
 
-        <Tabs defaultValue="attachments" className="border-t">
-          <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b bg-muted/30 px-3 py-2">
-            <TabsTrigger value="attachments" className="text-xs"><Paperclip className="mr-1 h-3.5 w-3.5" />Attachments ({attachments.length})</TabsTrigger>
-            <TabsTrigger value="notes" className="text-xs"><FileText className="mr-1 h-3.5 w-3.5" />Notes</TabsTrigger>
-            <TabsTrigger value="history" className="text-xs"><History className="mr-1 h-3.5 w-3.5" />History</TabsTrigger>
-            <TabsTrigger value="activity" className="text-xs"><Clock className="mr-1 h-3.5 w-3.5" />Activity Log</TabsTrigger>
-          </TabsList>
-          <TabsContent value="attachments" className="m-0 p-4"><div className="rounded border border-dashed bg-muted/20 p-5 text-center"><Paperclip className="mx-auto h-5 w-5 text-muted-foreground" /><p className="mt-1 text-xs text-muted-foreground">Photos, site images, contracts and supporting documents</p><Input type="file" multiple className="mx-auto mt-3 max-w-sm text-xs" onChange={(e) => setAttachments(Array.from(e.target.files || []))} /></div></TabsContent>
-          <TabsContent value="notes" className="m-0 grid gap-3 p-4 md:grid-cols-2"><div><Label className="text-xs">Customer Notes</Label><Textarea value={customerNotes} onChange={(e) => setCustomerNotes(e.target.value)} /></div><div><Label className="text-xs">Internal Notes</Label><Textarea value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} /></div></TabsContent>
-          <TabsContent value="history" className="m-0 p-4 text-xs text-muted-foreground">Booking history will appear after the booking is saved.</TabsContent>
-          <TabsContent value="activity" className="m-0 p-4"><div className="grid gap-3 text-xs sm:grid-cols-3"><div><span className="text-muted-foreground">Created By</span><p className="font-semibold">{profile?.full_name || 'Admin'}</p></div><div><span className="text-muted-foreground">Last Modified By</span><p className="font-semibold">{profile?.full_name || 'Admin'}</p></div><div><span className="text-muted-foreground">Approval History</span><p className="font-semibold">No activity yet</p></div></div></TabsContent>
-        </Tabs>
+        <div className="border-t p-4 text-xs text-muted-foreground">Notes and file attachments will be enabled here once the booking record supports persistent note and document storage. No files or notes are accepted in this form until they can be saved reliably.</div>
 
         <footer className="grid grid-cols-2 gap-4 border-t bg-muted/20 px-4 py-4 text-[10px] sm:grid-cols-4">
           <div className="flex items-center gap-2"><ShieldCheck className="h-7 w-7 text-primary" /><div><p className="uppercase text-muted-foreground">Verification Code</p><p className="font-mono font-semibold">{isSaved ? bookingNo : 'Pending save'}</p></div></div>
