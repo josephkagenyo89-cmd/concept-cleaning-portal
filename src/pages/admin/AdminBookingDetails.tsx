@@ -490,7 +490,12 @@ export default function AdminBookingDetails() {
     }
   };
 
-  const customerSignatureUrl = signatureToken?.token
+  const signatureTokenIsActive = !!signatureToken?.token
+    && signatureToken.used === false
+    && !signatureToken.completed_at
+    && !!signatureToken.expires_at
+    && new Date(signatureToken.expires_at).getTime() > Date.now();
+  const customerSignatureUrl = signatureTokenIsActive
     ? 'https://www.conceptcleaningservices.co.ke/sign?token=' + encodeURIComponent(signatureToken.token)
     : '';
 
@@ -795,10 +800,10 @@ export default function AdminBookingDetails() {
                 </>
               ) : <p className="text-xs text-slate-500">The customer has not signed the completion confirmation.</p>}
               {signatureToken?.completed_at && (
-                <p className="pt-1 text-xs font-medium text-emerald-700">Feedback session completed {format(new Date(signatureToken.completed_at), 'dd/MM/yyyy hh:mm a')}</p>
+                <p className="pt-1 text-xs font-medium text-emerald-700">Feedback session closed {format(new Date(signatureToken.completed_at), 'dd/MM/yyyy hh:mm a')}</p>
               )}
               {booking.client_signature && signatureToken?.used && !signatureToken?.completed_at && (
-                <p className="pt-1 text-xs text-amber-700">Customer signed. Feedback is still pending or was skipped.</p>
+                <p className="pt-1 text-xs text-amber-700">Customer signed. Feedback is still pending.</p>
               )}
             </div>
           </div>
