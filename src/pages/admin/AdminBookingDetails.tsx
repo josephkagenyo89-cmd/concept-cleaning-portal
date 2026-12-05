@@ -118,6 +118,7 @@ export default function AdminBookingDetails() {
   const [staffSignatureSaving, setStaffSignatureSaving] = useState(false);
   const [signatureToken, setSignatureToken] = useState<any>(null);
   const [signatureRequestCreating, setSignatureRequestCreating] = useState(false);
+  const [signoffDialog, setSignoffDialog] = useState<'staff-signature' | 'staff-details' | 'customer-details' | 'customer-link' | null>(null);
 
   const load = async () => {
     if (!id) return;
@@ -158,7 +159,7 @@ export default function AdminBookingDetails() {
   }, [profile?.full_name, staffSignerName]);
 
   useEffect(() => {
-    if (!booking || booking.staff_signature || booking.status !== 'completed') return;
+    if (!booking || booking.staff_signature || booking.status !== 'completed' || signoffDialog !== 'staff-signature') return;
     const canvas = staffSignatureCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -171,7 +172,7 @@ export default function AdminBookingDetails() {
     context.lineWidth = 2;
     context.lineCap = 'round';
     context.lineJoin = 'round';
-  }, [booking?.id, booking?.status, booking?.staff_signature]);
+  }, [booking?.id, booking?.status, booking?.staff_signature, signoffDialog]);
 
   useEffect(() => {
     if (!booking) return;
@@ -296,8 +297,7 @@ export default function AdminBookingDetails() {
     if (!booking || !user) return;
     if (!['confirmed', 'fully_confirmed'].includes(booking.status)) {
       toast({ title: 'Booking cannot be completed', description: 'Confirm the booking before marking the service as completed.', variant: 'destructive' });
-      return;
-    }
+      return;    }
     if (booking.status === 'completed') {
       toast({ title: 'Already completed', description: 'This booking is already marked as completed.' });
       return;
@@ -616,8 +616,7 @@ export default function AdminBookingDetails() {
   const locationCode = (booking.location || '').slice(0, 3).toUpperCase() || '—';
 
   return (
-    <div className="space-y-4 -mx-2 sm:mx-0">
-      {/* Top action bar */}
+    <div className="space-y-4 -mx-2 sm:mx-0">      {/* Top action bar */}
       <div className="bg-white border border-slate-200 rounded-lg px-3 py-2 flex items-center gap-2 flex-wrap shadow-sm">
         <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="text-slate-600">
           <ArrowLeft className="h-4 w-4" />
@@ -761,133 +760,157 @@ export default function AdminBookingDetails() {
         </CardContent>
       </Card>
 
-      {/* Customer sign-off: staff signs in ERP; customer signs on the public website. */}
+      {/* Customer sign-off: compact actions with focused, mobile-friendly dialogs. */}
       <Card className="border-indigo-200 shadow-sm">
-        <CardContent className="p-4 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-2">
-              <div className="rounded-lg bg-indigo-50 p-2"><PenLine className="h-5 w-5 text-indigo-700" /></div>
-              <div>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="rounded-lg bg-indigo-50 p-2 shrink-0"><PenLine className="h-5 w-5 text-indigo-700" /></div>
+              <div className="min-w-0">
                 <h2 className="font-semibold text-slate-800">Customer Sign-off</h2>
-                <p className="text-xs text-slate-500">Staff signs here in the ERP. The customer completes their confirmation on the website.</p>
+                <p className="text-xs text-slate-500">Manage staff confirmation and customer sign-off from the ERP.</p>
               </div>
             </div>
-            <Button size="sm" variant="outline" onClick={refreshSignatureStatus}>
+            <Button size="sm" variant="outline" onClick={refreshSignatureStatus} className="w-full sm:w-auto shrink-0">
               <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh status
             </Button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 p-3 space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-lg border border-slate-200 p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Staff sign-off</p>
+                <span className="text-xs font-semibold text-slate-600">Staff sign-off</span>
                 <Badge className={booking.staff_signature ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
                   {booking.staff_signature ? 'Signed' : 'Pending'}
                 </Badge>
               </div>
-              {booking.staff_signature ? (
-                <>
-                  <p className="text-sm font-medium text-slate-800">{booking.staff_signed_name || 'Staff member'}</p>
-                  <p className="text-xs text-slate-500">{booking.staff_signed_at ? format(new Date(booking.staff_signed_at), 'dd/MM/yyyy hh:mm a') : 'Time not recorded'}</p>
-                  <img src={booking.staff_signature} alt="Recorded staff signature" className="mt-2 h-12 max-w-full object-contain object-left border-t border-slate-100 pt-2" />
-                </>
-              ) : <p className="text-xs text-slate-500">The internal service confirmation has not yet been signed.</p>}
+              <p className="text-xs text-slate-500">{booking.staff_signature ? (booking.staff_signed_name || 'Staff signature recorded') : 'Internal service confirmation'}</p>
+              <Button size="sm" variant="outline" className="w-full" disabled={!booking.staff_signature && booking.status !== 'completed'} onClick={() => setSignoffDialog(booking.staff_signature ? 'staff-details' : 'staff-signature')}>
+                <PenLine className="h-4 w-4 mr-2" /> {booking.staff_signature ? 'View staff signature' : booking.status === 'completed' ? 'Record staff signature' : 'Complete booking to sign'}
+              </Button>
             </div>
-            <div className="rounded-lg border border-slate-200 p-3 space-y-1">
+
+            <div className="rounded-lg border border-slate-200 p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer sign-off</p>
+                <span className="text-xs font-semibold text-slate-600">Customer sign-off</span>
                 <Badge className={booking.client_signature ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
                   {booking.client_signature ? 'Signed' : 'Pending'}
                 </Badge>
               </div>
-              {booking.client_signature ? (
-                <>
-                  <p className="text-sm font-medium text-slate-800">Customer confirmation received</p>
-                  <p className="text-xs text-slate-500">{booking.client_signed_at ? format(new Date(booking.client_signed_at), 'dd/MM/yyyy hh:mm a') : 'Time not recorded'}</p>
-                  <img src={booking.client_signature} alt="Recorded customer signature" className="mt-2 h-12 max-w-full object-contain object-left border-t border-slate-100 pt-2" />
-                </>
-              ) : <p className="text-xs text-slate-500">The customer has not signed the completion confirmation.</p>}
-              {signatureToken?.completed_at && (
-                <p className="pt-1 text-xs font-medium text-emerald-700">Feedback session closed {format(new Date(signatureToken.completed_at), 'dd/MM/yyyy hh:mm a')}</p>
-              )}
-              {booking.client_signature && signatureToken?.used && !signatureToken?.completed_at && (
-                <p className="pt-1 text-xs text-amber-700">Customer signed. Feedback is still pending.</p>
-              )}
+              <p className="text-xs text-slate-500">{booking.client_signature ? 'Customer confirmation received' : 'Awaiting customer confirmation on the website'}</p>
+              <Button size="sm" variant="outline" className="w-full" disabled={!booking.staff_signature && !booking.client_signature} onClick={() => setSignoffDialog('customer-details')}>
+                <ShieldCheck className="h-4 w-4 mr-2" /> View customer sign-off
+              </Button>
             </div>
           </div>
 
-          {!booking.staff_signature && (
-            <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-800">Record internal staff signature</p>
-                <p className="text-xs text-slate-500">Only an administrator can record this signature. It becomes immutable after saving.</p>
-              </div>
-              {booking.status !== 'completed' ? (
-                <p className="text-sm text-amber-700">Mark this booking as completed before signing.</p>
-              ) : (
-                <>
-                  <label className="block space-y-1 text-xs font-medium text-slate-600">
-                    Staff member name
-                    <input value={staffSignerName} onChange={(event) => setStaffSignerName(event.target.value)} maxLength={160} placeholder="Enter staff member name" className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
-                  </label>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-slate-600">Staff signature</p>
-                    <Button size="sm" variant="ghost" onClick={clearStaffSignature} disabled={staffSignatureSaving}>
-                      <RotateCcw className="h-3.5 w-3.5 mr-1" /> Clear
-                    </Button>
-                  </div>
-                  <div className="overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-white">
-                    <canvas
-                      ref={staffSignatureCanvasRef}
-                      className="block h-[140px] w-full touch-none"
-                      onPointerDown={startStaffSignature}
-                      onPointerMove={drawStaffSignature}
-                      onPointerUp={() => setStaffSignatureDrawing(false)}
-                      onPointerCancel={() => setStaffSignatureDrawing(false)}
-                    />
-                  </div>
-                  <p className="text-center text-xs text-slate-500">Sign using a mouse, stylus or finger.</p>
-                  <Button onClick={saveStaffSignature} disabled={!staffSignerName.trim() || !staffSignatureDrawn || staffSignatureSaving} className="w-full sm:w-auto">
-                    {staffSignatureSaving ? 'Saving staff signature…' : <><PenLine className="mr-2 h-4 w-4" /> Save Staff Signature</>}
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-
           {booking.staff_signature && !booking.client_signature && (
-            <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3 space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-800">Customer signing request</p>
-                <p className="text-xs text-slate-600">The staff signature is recorded. Create or reuse the active customer link, then share it from the ERP.</p>
-              </div>
-              <Button onClick={createCustomerSignatureRequest} disabled={signatureRequestCreating || booking.status !== 'completed'} className="w-full sm:w-auto">
-                {signatureRequestCreating ? 'Preparing secure link…' : <><ExternalLink className="mr-2 h-4 w-4" /> Create / Reuse Customer Link</>}
-              </Button>
-              {customerSignatureUrl && (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <Clock className="h-3.5 w-3.5" />
-                    Link expires {signatureToken?.expires_at ? format(new Date(signatureToken.expires_at), 'dd/MM/yyyy hh:mm a') : '7 days after creation'}.
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input readOnly value={customerSignatureUrl} className="h-10 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-700" aria-label="Customer signing link" />
-                    <Button size="sm" variant="outline" onClick={copyCustomerSignatureUrl}><Copy className="mr-1 h-3.5 w-3.5" /> Copy</Button>
-                    <Button size="sm" onClick={shareCustomerSignatureOnWhatsApp}><MessageCircle className="mr-1 h-3.5 w-3.5" /> WhatsApp</Button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <Button size="sm" className="w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto" onClick={() => setSignoffDialog('customer-link')}>
+              <ExternalLink className="h-4 w-4 mr-2" /> Customer signing link
+            </Button>
           )}
-
           {booking.client_signature && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-              <div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4" /> Both signatures recorded</div>
-              <p className="mt-1 text-xs">The customer has completed the website confirmation. The ERP record is up to date.</p>
-            </div>
+            <p className="flex items-center gap-2 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Both signatures are recorded.</p>
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={signoffDialog === 'staff-signature'} onOpenChange={(open) => setSignoffDialog(open ? 'staff-signature' : null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Record staff sign-off</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">This confirms internally that the completed service has been carried out. The saved signature cannot be replaced.</p>
+            {booking.status !== 'completed' ? (
+              <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">Mark this booking as completed before signing.</p>
+            ) : (
+              <>
+                <label className="block space-y-1 text-sm font-medium text-slate-700">
+                  Staff member name
+                  <input value={staffSignerName} onChange={(event) => setStaffSignerName(event.target.value)} maxLength={160} placeholder="Enter staff member name" className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-700">Staff signature</p>
+                  <Button size="sm" variant="ghost" onClick={clearStaffSignature} disabled={staffSignatureSaving}>
+                    <RotateCcw className="h-3.5 w-3.5 mr-1" /> Clear
+                  </Button>
+                </div>
+                <div className="overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-white">
+                  <canvas ref={staffSignatureCanvasRef} className="block h-[160px] w-full touch-none" onPointerDown={startStaffSignature} onPointerMove={drawStaffSignature} onPointerUp={() => setStaffSignatureDrawing(false)} onPointerCancel={() => setStaffSignatureDrawing(false)} />
+                </div>
+                <p className="text-center text-xs text-slate-500">Sign using a mouse, stylus or finger.</p>
+              </>
+            )}
+          </div>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)} disabled={staffSignatureSaving}>Close</Button>
+            {booking.status === 'completed' && <Button className="w-full sm:w-auto" onClick={async () => { await saveStaffSignature(); }} disabled={!staffSignerName.trim() || !staffSignatureDrawn || staffSignatureSaving}>
+              {staffSignatureSaving ? 'Saving…' : 'Save staff signature'}
+            </Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={signoffDialog === 'staff-details'} onOpenChange={(open) => setSignoffDialog(open ? 'staff-details' : null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md">
+          <DialogHeader><DialogTitle>Staff signature record</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-lg border bg-slate-50 p-3 text-sm">
+              <p className="font-semibold text-slate-800">{booking.staff_signed_name || 'Staff member'}</p>
+              <p className="text-xs text-slate-500 mt-1">{booking.staff_signed_at ? format(new Date(booking.staff_signed_at), 'dd MMM yyyy · h:mm a') : 'Timestamp not recorded'}</p>
+            </div>
+            {booking.staff_signature && <img src={booking.staff_signature} alt="Recorded staff signature" className="max-h-40 w-full object-contain rounded-md border bg-white p-3" />}
+          </div>
+          <DialogFooter><Button className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={signoffDialog === 'customer-details'} onOpenChange={(open) => setSignoffDialog(open ? 'customer-details' : null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md max-h-[85dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Customer sign-off record</DialogTitle></DialogHeader>
+          {booking.client_signature ? (
+            <div className="space-y-3">
+              <Badge className="bg-emerald-100 text-emerald-800">Customer signed</Badge>
+              <p className="text-sm font-medium text-slate-800">Customer confirmation received</p>
+              <p className="text-xs text-slate-500">{booking.client_signed_at ? format(new Date(booking.client_signed_at), 'dd MMM yyyy · h:mm a') : 'Timestamp not recorded'}</p>
+              <img src={booking.client_signature} alt="Recorded customer signature" className="max-h-40 w-full object-contain rounded-md border bg-white p-3" />
+              {signatureToken?.completed_at && <p className="rounded-md bg-emerald-50 p-3 text-xs font-medium text-emerald-700">Feedback session closed {format(new Date(signatureToken.completed_at), 'dd MMM yyyy · h:mm a')}</p>}
+              {signatureToken?.used && !signatureToken?.completed_at && <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-700">Customer signed. Feedback is still pending.</p>}
+            </div>
+          ) : (
+            <div className="space-y-2 text-sm">
+              <Badge className="bg-amber-100 text-amber-800">Awaiting customer</Badge>
+              <p className="text-xs text-slate-500">The customer has not yet signed the completion confirmation on the website.</p>
+              {signatureToken?.expires_at && <p className="text-xs text-slate-500">Latest link expiry: {format(new Date(signatureToken.expires_at), 'dd MMM yyyy · h:mm a')}</p>}
+            </div>
+          )}
+          <DialogFooter><Button className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={signoffDialog === 'customer-link'} onOpenChange={(open) => setSignoffDialog(open ? 'customer-link' : null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[85dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Customer signing link</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">The staff signature is saved. Create or reuse the secure customer link and share it with the customer. The link is valid for seven days.</p>
+            {!customerSignatureUrl && <Button onClick={createCustomerSignatureRequest} disabled={signatureRequestCreating || booking.status !== 'completed'} className="w-full">
+              {signatureRequestCreating ? 'Preparing secure link…' : <><ExternalLink className="mr-2 h-4 w-4" /> Create / Reuse Customer Link</>}
+            </Button>}
+            {customerSignatureUrl && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs text-slate-500"><Clock className="h-4 w-4 shrink-0" /><span>Link expires {signatureToken?.expires_at ? format(new Date(signatureToken.expires_at), 'dd/MM/yyyy hh:mm a') : '7 days after creation'}.</span></div>
+                <input readOnly value={customerSignatureUrl} className="h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-700" aria-label="Customer signing link" />
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" onClick={copyCustomerSignatureUrl}><Copy className="mr-1 h-4 w-4" /> Copy link</Button>
+                  <Button onClick={shareCustomerSignatureOnWhatsApp}><MessageCircle className="mr-1 h-4 w-4" /> WhatsApp</Button>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter><Button variant="outline" className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Info grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
