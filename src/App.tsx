@@ -26,13 +26,13 @@ const AgentProfile = lazy(() => import("@/pages/agent/AgentProfile"));
 const AgentMessages = lazy(() => import("@/pages/agent/AgentMessages"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
 const AdminApprovalCentre = lazy(() => import("@/pages/admin/AdminApprovalCentre"));
-const AdminGuestRequests = lazy(() => import("@/pages/admin/AdminGuestRequests"));
 const AdminCustomerAccountVerification = lazy(() => import("@/pages/admin/AdminCustomerAccountVerification"));
 const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
 const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
 const WebsiteContentAdmin = lazy(() => import("@/pages/admin/WebsiteContentAdmin"));
 const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
-const AdminBookings = lazy(() => import("@/pages/admin/AdminBookings"));
+const AdminBookings = lazy(() => import("@/pages/admin/AdminCentralBookings"));
+const AdminBookingRequestDetails = lazy(() => import("@/pages/admin/AdminBookingRequestDetails"));
 const AdminBookingDetails = lazy(() => import("@/pages/admin/AdminBookingDetails"));
 const AdminAgents = lazy(() => import("@/pages/admin/AdminAgents"));
 const AdminCommissions = lazy(() => import("@/pages/admin/AdminCommissions"));
@@ -54,7 +54,6 @@ const AdminQuotations = lazy(() => import("@/pages/admin/AdminQuotations"));
 const AdminDocuments = lazy(() => import("@/pages/admin/AdminDocuments"));
 const AdminClients = lazy(() => import("@/pages/admin/AdminClients"));
 const AdminLeads = lazy(() => import("@/pages/admin/AdminLeads"));
-const AdminWebsiteRequests = lazy(() => import("@/pages/admin/AdminWebsiteRequests"));
 const AdminLeadProfile = lazy(() => import("@/pages/admin/AdminLeadProfile"));
 const AdminClientProfile = lazy(() => import("@/pages/admin/AdminClientProfile"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
@@ -101,6 +100,8 @@ function AdminGate() {
         <Route index element={<AdminOverview />} />
         <Route path="approval-centre" element={<AdminApprovalCentre />} />
         <Route path="bookings" element={<AdminBookings />} />
+        <Route path="bookings/new" element={<AdminBookService />} />
+        <Route path="bookings/request/:source/:id" element={<AdminBookingRequestDetails />} />
         <Route path="bookings/:id" element={<AdminBookingDetails />} />
         <Route path="discount-approvals" element={<AdminDiscountApprovals />} />
         <Route path="discount-reports" element={<AdminDiscountReports />} />
@@ -116,8 +117,8 @@ function AdminGate() {
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />
         <Route path="leads" element={<AdminLeads />} />
-        <Route path="website-requests" element={<AdminWebsiteRequests />} />
-        <Route path="guest-requests" element={<AdminGuestRequests />} />
+        <Route path="website-requests" element={<Navigate to="/admin/bookings" replace />} />
+        <Route path="guest-requests" element={<Navigate to="/admin/bookings" replace />} />
         <Route path="customer-account-verification" element={<AdminCustomerAccountVerification />} />
         <Route path="website/blog" element={<WebsiteBlogAdmin />} />
         <Route path="website/delivery-zones" element={<WebsiteDeliveryZones />} />

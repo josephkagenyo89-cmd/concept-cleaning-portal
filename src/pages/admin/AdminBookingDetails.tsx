@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
@@ -95,6 +96,18 @@ export default function AdminBookingDetails() {
   const [approving, setApproving] = useState(false);
   const [comment, setComment] = useState('');
   const [qrUrl, setQrUrl] = useState<string>('');
+  const [editing, setEditing] = useState(false);
+  const [serviceDraft, setServiceDraft] = useState<any[]>([]);
+  const [serviceCatalog, setServiceCatalog] = useState<any[]>([]);
+  const [newServiceId, setNewServiceId] = useState('');
+  const [paymentInvoice, setPaymentInvoice] = useState<any>(null);
+  const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash' | 'bank'>('mpesa');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+  const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
 
   const load = async () => {
     if (!id) return;
@@ -107,6 +120,7 @@ export default function AdminBookingDetails() {
     if (error) toast({ title: 'Failed to load booking', description: error.message, variant: 'destructive' });
     setBooking(data);
     setComment((data as any)?.discount_approval_comment || '');
+    if (data) setEditDraft({ client_name: data.client_name || '', client_phone: data.client_phone || '', location: data.location || '', service_date: data.service_date || '', service_time: data.service_time || '', price: String(data.price ?? ''), size_sqm: data.size_sqm == null ? '' : String(data.size_sqm) });
     setLoading(false);
   };
 
@@ -123,6 +137,7 @@ export default function AdminBookingDetails() {
     if (Array.isArray(raw) && raw.length) return raw;
     if (booking?.services?.name) {
       return [{
+        id: booking.service_id,
         serviceName: booking.services.name,
         description: booking.services.category || '',
         quantity: Number(booking.quantity) || 1,
@@ -163,11 +178,62 @@ export default function AdminBookingDetails() {
     load();
   };
 
+  const startEditing = async () => {
+    if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before making changes.', variant: 'destructive' });
+    setServiceDraft(lineItems.map((item: any) => ({ ...item })));
+    const { data, error } = await supabase.from('services').select('id,name,description,base_price,service_code').eq('is_active', true).order('name');
+    if (error) toast({ title: 'Could not load service catalogue', description: error.message, variant: 'destructive' });
+    else setServiceCatalog(data || []);
+    setEditing(true);
+  };
+
+  const addServiceToDraft = () => {
+    const service = serviceCatalog.find((item: any) => item.id === newServiceId);
+    if (!service) return;
+    setServiceDraft((current) => [...current, { id: service.id, serviceName: service.name, name: service.name, description: service.description || '', quantity: 1, unit: 'JOB', unitPrice: Number(service.base_price || 0), discountPercent: 0, discountAmount: 0 }]);
+    setNewServiceId('');
+  };
+
+  const updateServiceDraft = (index: number, patch: Record<string, any>) => setServiceDraft((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
+
   const saveBooking = async () => {
-    if (!booking) return;
-    const { error } = await supabase.from('bookings').update({ updated_at: new Date().toISOString() } as any).eq('id', booking.id);
+    if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before saving changes.', variant: 'destructive' });
+    if (!booking || !editDraft.client_name.trim() || !editDraft.location.trim() || !editDraft.service_date || serviceDraft.length === 0) {
+      toast({ title: 'Check booking details', description: 'Customer name, location, service date and at least one service are required.', variant: 'destructive' });
+      return;
+    }
+    const normalizedLines = serviceDraft.map((item: any) => {
+      const quantity = Math.max(1, Number(item.quantity) || 1);
+      const unitPrice = Math.max(0, Number(item.unitPrice ?? item.price) || 0);
+      const discountAmount = Math.min(quantity * unitPrice, Math.max(0, Number(item.discountAmount ?? item.discount) || 0));
+      return { ...item, id: item.id || item.service_id, serviceName: item.serviceName || item.name, name: item.name || item.serviceName, quantity, unitPrice, discountAmount, discountPercent: quantity * unitPrice > 0 ? discountAmount / (quantity * unitPrice) * 100 : 0, total: quantity * unitPrice - discountAmount };
+    });
+    const calculatedSubtotal = normalizedLines.reduce((sum: number, item: any) => sum + item.quantity * item.unitPrice, 0);
+    const calculatedDiscount = normalizedLines.reduce((sum: number, item: any) => sum + item.discountAmount, 0);
+    const calculatedTotal = calculatedSubtotal - calculatedDiscount;
+    const pricingChanged = calculatedSubtotal !== Number(booking.subtotal ?? booking.system_price ?? booking.price ?? 0) || calculatedDiscount !== Number(booking.discount_amount || 0);
+    const { error } = await supabase.from('bookings').update({
+      client_name: editDraft.client_name.trim(),
+      client_phone: editDraft.client_phone.trim(),
+      location: editDraft.location.trim(),
+      service_date: editDraft.service_date,
+      service_time: editDraft.service_time || null,
+      price: calculatedTotal,
+      subtotal: calculatedSubtotal,
+      discount_amount: calculatedDiscount,
+      ...(pricingChanged ? { discount_approval_status: calculatedDiscount > 0 ? 'pending' : 'not_required', discount_approved_by: null, discount_approved_at: null, discount_approval_comment: null } : {}),
+      line_items: normalizedLines,
+      service_id: normalizedLines[0].id,
+      quantity: String(normalizedLines.reduce((sum: number, item: any) => sum + item.quantity, 0)),
+      size_sqm: editDraft.size_sqm.trim() ? Number(editDraft.size_sqm) : null,
+      updated_at: new Date().toISOString(),
+      last_modified_by: user?.id || null,
+      last_modified_by_name: profile?.full_name || 'Administrator',
+      last_modified_at: new Date().toISOString(),
+    } as any).eq('id', booking.id);
     if (error) return toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
-    toast({ title: 'Booking saved' });
+    setEditing(false);
+    toast({ title: 'Booking details saved' });
     await load();
   };
 
@@ -203,6 +269,46 @@ export default function AdminBookingDetails() {
   };
 
   const openInvoice = () => navigate('/admin/erp/invoices');
+
+  const openRecordPayment = async () => {
+    if (!booking) return;
+    const { data: invoice, error } = await supabase.from('invoices').select('id,invoice_number,amount,payment_status,booking_id').eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) return toast({ title: 'Unable to check booking invoice', description: error.message, variant: 'destructive' });
+    if (!invoice) {
+      toast({ title: 'No invoice linked to this booking', description: 'Create or generate the booking invoice before recording a payment.', variant: 'destructive' });
+      navigate('/admin/erp/invoices');
+      return;
+    }
+    if (!['approved', 'partial'].includes(invoice.payment_status)) {
+      toast({ title: 'Invoice is not ready for payment', description: invoice.payment_status === 'pending_approval' ? 'The invoice must be approved first in the Approval Centre.' : 'Invoice status: ' + invoice.payment_status, variant: 'destructive' });
+      if (invoice.payment_status === 'pending_approval') navigate('/admin/approval-centre');
+      return;
+    }
+    const { data: history, error: historyError } = await supabase.from('invoice_payments').select('id,amount,payment_method,payment_reference,payment_date,approval_status,created_at').eq('invoice_id', invoice.id).order('created_at', { ascending: false });
+    if (historyError) return toast({ title: 'Unable to load payment history', description: historyError.message, variant: 'destructive' });
+    const reserved = (history || []).filter((payment: any) => ['approved', 'pending_approval'].includes(payment.approval_status)).reduce((sum: number, payment: any) => sum + Number(payment.amount || 0), 0);
+    setPaymentHistory(history || []);
+    setPaymentInvoice({ ...invoice, outstanding: Math.max(0, Number(invoice.amount || 0) - reserved) });
+    setPaymentAmount(String(Math.max(0, Number(invoice.amount || 0) - reserved)));
+    setPaymentMethod('mpesa');
+    setPaymentReference('');
+    setPaymentDate(new Date().toISOString().slice(0, 10));
+  };
+
+  const submitBookingPayment = async () => {
+    if (!paymentInvoice || !user) return;
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(paymentInvoice.outstanding || 0)) return toast({ title: 'Invalid payment amount', description: 'Enter an amount within the outstanding invoice balance.', variant: 'destructive' });
+    if (paymentMethod !== 'cash' && !paymentReference.trim()) return toast({ title: 'Payment reference required', description: 'M-Pesa and bank payments require a reference.', variant: 'destructive' });
+    if (!paymentDate || paymentDate > new Date().toISOString().slice(0, 10)) return toast({ title: 'Invalid payment date', description: 'Payment date cannot be in the future.', variant: 'destructive' });
+    setPaymentSubmitting(true);
+    const { data, error } = await (supabase as any).rpc('record_invoice_payment', { p_invoice_id: paymentInvoice.id, p_amount: amount, p_payment_method: paymentMethod, p_payment_reference: paymentReference.trim() || null, p_payment_date: paymentDate });
+    setPaymentSubmitting(false);
+    if (error) return toast({ title: 'Payment could not be recorded', description: error.message, variant: 'destructive' });
+    setPaymentInvoice(null);
+    toast({ title: 'Payment submitted for approval', description: 'Invoice ' + paymentInvoice.invoice_number + ' · KES ' + amount.toLocaleString() });
+    await load();
+  };
   const openQuotation = () => navigate('/admin/quotations');
   const openReceipt = () => navigate('/admin/documents');
   const openCertificate = () => navigate('/admin/certificates');
@@ -237,11 +343,14 @@ export default function AdminBookingDetails() {
         <div className="flex-1" />
         <div className="flex items-center gap-1.5 flex-wrap">
           <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-            <Link to="/admin/book"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
+            <Link to="/admin/book-service"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
           </Button>
-          <Button size="sm" variant="outline" onClick={saveBooking} className="border-blue-200 text-blue-700 hover:bg-blue-50">
-            <Save className="h-3.5 w-3.5 mr-1" /> Save
+          <Button size="sm" variant="outline" onClick={() => editing ? setEditing(false) : startEditing()} disabled={Boolean(booking.is_locked) && !editing} className="border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Pencil className="h-3.5 w-3.5 mr-1" /> {editing ? 'Cancel Edit' : 'Edit Booking'}
           </Button>
+          {editing && <Button size="sm" onClick={saveBooking} className="border-blue-200">
+            <Save className="h-3.5 w-3.5 mr-1" /> Save Changes
+          </Button>}
           <Button size="sm" variant="outline" onClick={openQuotation} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Quotation
           </Button>
@@ -249,7 +358,7 @@ export default function AdminBookingDetails() {
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirm
           </Button>
           <Button size="sm" variant="outline" onClick={toggleLock} className="border-slate-200 text-slate-700 hover:bg-slate-50">
-            <Lock className="h-3.5 w-3.5 mr-1" /> Lock
+            <Lock className="h-3.5 w-3.5 mr-1" /> {booking.is_locked ? 'Unlock' : 'Lock'}
           </Button>
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Invoice
@@ -290,6 +399,43 @@ export default function AdminBookingDetails() {
           <span className="text-slate-700">Booking Details</span>
         </div>
       </div>
+
+      {editing && (
+        <Card className="border-blue-200 shadow-sm">
+          <CardContent className="p-4 space-y-3">
+            <div>
+              <h2 className="font-semibold text-slate-800">Edit Booking</h2>
+              <p className="text-xs text-slate-500">Update the operational booking details here. Changes are saved to this booking record.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {([
+                ['client_name', 'Customer name', 'text'],
+                ['client_phone', 'Customer phone', 'tel'],
+                ['location', 'Service location', 'text'],
+                ['service_date', 'Service date', 'date'],
+                ['service_time', 'Service time', 'time'],
+                ['size_sqm', 'Area size (sqm)', 'number'],
+              ] as const).map(([key, label, type]) => (
+                <label key={key} className="space-y-1 text-xs font-medium text-slate-600">
+                  {label}
+                  <input
+                    type={type}
+                    min={type === 'number' ? '0' : undefined}
+                    step={key === 'price' || key === 'size_sqm' ? '0.01' : undefined}
+                    value={editDraft[key]}
+                    onChange={(event) => setEditDraft((current) => ({ ...current, [key]: event.target.value }))}
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+              <Button onClick={saveBooking}><Save className="mr-2 h-4 w-4" />Save booking</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Booking summary header */}
       <Card className="border-slate-200 shadow-sm">
@@ -372,9 +518,9 @@ export default function AdminBookingDetails() {
           <Field label="Salesperson" value={<span className="font-semibold uppercase text-primary">{booking.salesperson_name || booking.created_by_name || '—'}</span>} />
           <Field label="Technician" value={booking.assigned_technician || '—'} />
           <Field label="Preferred Date" value={format(new Date(booking.service_date || booking.created_at), 'dd/MM/yyyy')} />
-          <Field label="Preferred Time" value={booking.preferred_time || '09:00 AM'} />
+          <Field label="Preferred Time" value={booking.service_time || booking.preferred_time || '09:00 AM'} />
           <Field label="Payment Terms" value={booking.payment_terms || 'Cash'} />
-          <Field label="Booking Source" value={booking.source || 'Direct'} />
+          <Field label="Booking Source" value={booking.source || 'Not recorded'} />
           <Field label="Created By" value={booking.created_by_name || '—'} />
         </SectionCard>
 
@@ -406,9 +552,7 @@ export default function AdminBookingDetails() {
               <BadgeCheck className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-semibold text-slate-700">Services</h3>
             </div>
-            <Button size="sm" className="h-8" onClick={() => navigate('/admin/book-service')}>
-              <Plus className="h-3.5 w-3.5 mr-1" /> Add Service
-            </Button>
+            {editing ? <div className="flex items-center gap-2"><select aria-label="Select service to add" className="h-8 max-w-[220px] rounded-md border bg-white px-2 text-xs" value={newServiceId} onChange={(event) => setNewServiceId(event.target.value)}><option value="">Choose service…</option>{serviceCatalog.map((service: any) => <option key={service.id} value={service.id}>{service.name}</option>)}</select><Button size="sm" className="h-8" onClick={addServiceToDraft} disabled={!newServiceId}><Plus className="h-3.5 w-3.5 mr-1" />Add</Button></div> : <Button size="sm" className="h-8" onClick={startEditing}><Pencil className="h-3.5 w-3.5 mr-1" />Edit Services</Button>}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -428,7 +572,7 @@ export default function AdminBookingDetails() {
                 </tr>
               </thead>
               <tbody>
-                {lineItems.map((it: any, i: number) => {
+                {(editing ? serviceDraft : lineItems).map((it: any, i: number) => {
                   const qty = Number(it.quantity || 1);
                   const unitPrice = Number(it.unitPrice || 0);
                   const gross = qty * unitPrice;
@@ -442,11 +586,11 @@ export default function AdminBookingDetails() {
                       <td className="px-3 py-2 text-slate-500">{i + 1}</td>
                       <td className="px-3 py-2 font-medium text-slate-800">{it.serviceName || it.name}</td>
                       <td className="px-3 py-2 text-slate-600">{it.description || ''}</td>
-                      <td className="px-3 py-2 text-center">{qty}</td>
+                      <td className="px-3 py-2 text-center">{editing ? <input aria-label="Service quantity" type="number" min="1" className="w-16 rounded border px-1 py-1 text-center" value={it.quantity || 1} onChange={(event) => updateServiceDraft(i, { quantity: Math.max(1, Number(event.target.value) || 1) })} /> : qty}</td>
                       <td className="px-3 py-2 text-center text-slate-600">{it.unit || 'JOB'}</td>
-                      <td className="px-3 py-2 text-right">{fmt(unitPrice)}</td>
+                      <td className="px-3 py-2 text-right">{editing ? <input aria-label="Unit price" type="number" min="0" className="w-24 rounded border px-1 py-1 text-right" value={it.unitPrice ?? it.price ?? 0} onChange={(event) => updateServiceDraft(i, { unitPrice: Math.max(0, Number(event.target.value) || 0) })} /> : fmt(unitPrice)}</td>
                       <td className="px-3 py-2 text-right">{lineDiscPct.toFixed(2)}</td>
-                      <td className="px-3 py-2 text-right">{fmt(lineDiscAmt)}</td>
+                      <td className="px-3 py-2 text-right">{editing ? <input aria-label="Line discount" type="number" min="0" className="w-24 rounded border px-1 py-1 text-right" value={it.discountAmount ?? it.discount ?? 0} onChange={(event) => updateServiceDraft(i, { discountAmount: Math.max(0, Number(event.target.value) || 0) })} /> : fmt(lineDiscAmt)}</td>
                       <td className="px-3 py-2 text-right">{fmt(vat)}</td>
                       <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt(total)}</td>
                       <td className="px-3 py-2">
@@ -461,7 +605,7 @@ export default function AdminBookingDetails() {
               </tbody>
               <tfoot>
                 <tr className="bg-slate-50 border-t border-slate-200">
-                  <td colSpan={5} className="px-3 py-2 text-sm font-semibold text-slate-700">Total Items: {lineItems.length}</td>
+                  <td colSpan={5} className="px-3 py-2 text-sm font-semibold text-slate-700">Total Items: {(editing ? serviceDraft : lineItems).length}</td>
                   <td colSpan={4} className="px-3 py-2 text-right text-sm font-semibold text-slate-700">Sub Total (Before Discount):</td>
                   <td className="px-3 py-2 text-right text-sm font-bold text-slate-900">KES {fmt(totals.subtotal)}</td>
                   <td />
@@ -560,7 +704,7 @@ export default function AdminBookingDetails() {
             <p className="text-xs text-slate-500 mb-1">Payment Status</p>
             <StatusPill status={Number(booking.amount_paid || 0) >= totals.grand && totals.grand > 0 ? 'paid' : Number(booking.amount_paid || 0) > 0 ? 'partial' : 'unpaid'} />
           </div>
-          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700">
+          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment}>
             <Plus className="h-3.5 w-3.5 mr-1" /> Record Payment
           </Button>
         </SectionCard>
@@ -571,13 +715,13 @@ export default function AdminBookingDetails() {
         <CardContent className="p-0">
           <Tabs defaultValue="payments">
             <TabsList className="bg-transparent border-b border-slate-100 w-full justify-start rounded-none px-3 h-auto">
-              {['payments', 'attachments', 'notes', 'history', 'activity'].map(t => (
+              {['payments', 'activity'].map(t => (
                 <TabsTrigger
                   key={t}
                   value={t}
                   className="capitalize data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-3 py-2.5"
                 >
-                  {t === 'activity' ? 'Activity Log' : t}
+                  {t === 'activity' ? 'Record Activity' : t}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -592,25 +736,33 @@ export default function AdminBookingDetails() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-semibold text-slate-600 uppercase">Payment History</h4>
-                    <Button size="sm" variant="outline" onClick={openInvoice} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+                    <Button size="sm" variant="outline" onClick={openRecordPayment} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
                       <Plus className="h-3 w-3 mr-1" /> Record Payment
                     </Button>
                   </div>
-                  <div className="rounded-md border border-dashed border-slate-200 p-6 text-center">
-                    <FileText className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                    <p className="text-xs text-slate-500">No payments recorded yet.</p>
-                  </div>
+                  <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No invoice payment entries loaded. Use Record Payment to check the linked invoice.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
                 </div>
               </div>
             </TabsContent>
-            {['attachments', 'notes', 'history', 'activity'].map(t => (
-              <TabsContent key={t} value={t} className="p-6 mt-0">
-                <p className="text-sm text-slate-500 text-center">No {t === 'activity' ? 'activity' : t} yet.</p>
-              </TabsContent>
-            ))}
+            <TabsContent value="activity" className="p-4 mt-0"><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm"><div><p className="text-xs text-slate-500">Created by</p><p className="font-medium">{booking.created_by_name || 'Not recorded'}</p></div><div><p className="text-xs text-slate-500">Created on</p><p className="font-medium">{booking.created_at ? format(new Date(booking.created_at), 'dd MMM yyyy · h:mm a') : 'Not recorded'}</p></div><div><p className="text-xs text-slate-500">Last modified by</p><p className="font-medium">{booking.last_modified_by_name || 'Not recorded'}</p></div><div><p className="text-xs text-slate-500">Last modified on</p><p className="font-medium">{booking.last_modified_at ? format(new Date(booking.last_modified_at), 'dd MMM yyyy · h:mm a') : 'Not recorded'}</p></div></div><p className="mt-3 text-xs text-muted-foreground">This is the audit information currently stored on the booking record. Detailed event history, notes and file attachments are not yet supported by the production booking schema.</p></TabsContent>
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={!!paymentInvoice} onOpenChange={(open) => { if (!open && !paymentSubmitting) setPaymentInvoice(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Record Booking Payment</DialogTitle></DialogHeader>
+          {paymentInvoice && <div className="space-y-3">
+            <div className="rounded-md bg-muted p-3 text-sm"><div className="flex justify-between"><span className="text-muted-foreground">Invoice</span><strong>{paymentInvoice.invoice_number}</strong></div><div className="mt-1 flex justify-between"><span className="text-muted-foreground">Invoice amount</span><strong>KES {fmt(Number(paymentInvoice.amount))}</strong></div><div className="mt-1 flex justify-between"><span className="text-muted-foreground">Available balance</span><strong>KES {fmt(Number(paymentInvoice.outstanding))}</strong></div></div>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Payment amount (KES)</span><input type="number" min="0.01" max={paymentInvoice.outstanding} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Payment method</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as any)} className="h-10 w-full rounded-md border bg-background px-3"><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+            {paymentMethod !== 'cash' && <label className="block space-y-1 text-sm"><span className="font-medium">{paymentMethod === 'mpesa' ? 'M-Pesa code' : 'Bank reference'}</span><input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>}
+            <label className="block space-y-1 text-sm"><span className="font-medium">Payment date</span><input type="date" max={new Date().toISOString().slice(0, 10)} value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <p className="text-xs text-muted-foreground">Payments are submitted to the existing independent approval workflow. They are not treated as received until approved.</p>
+          </div>}
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentInvoice(null)} disabled={paymentSubmitting}>Cancel</Button><Button onClick={submitBookingPayment} disabled={paymentSubmitting || !paymentInvoice || Number(paymentAmount) <= 0}>{paymentSubmitting ? 'Submitting…' : 'Submit Payment'}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Verification Footer */}
       <div className="rounded-lg border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-blue-50 p-4">

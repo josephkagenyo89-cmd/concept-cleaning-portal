@@ -102,17 +102,6 @@ export default function AdminBookService() {
   const [bookingSettings, setBookingSettings] = useState<BookingModuleSettings>(() => loadBookingSettings());
   const [globalDiscount, setGlobalDiscount] = useState<GlobalDiscountState>(() => getGlobalDiscount());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [clientEmail, setClientEmail] = useState('');
-  const [companyName, setCompanyName] = useState('');
-  const [clientContactPerson, setClientContactPerson] = useState('');
-  const [siteName, setSiteName] = useState('');
-  const [gpsLocation, setGpsLocation] = useState('');
-  const [bookingNotes, setBookingNotes] = useState('');
-  const [customerNotes, setCustomerNotes] = useState('');
-  const [internalNotes, setInternalNotes] = useState('');
-  const [deposit, setDeposit] = useState(0);
-  const [amountPaid, setAmountPaid] = useState(0);
-  const [attachments, setAttachments] = useState<File[]>([]);
 
   // Add service dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -124,16 +113,11 @@ export default function AdminBookService() {
 
   // Location fields
   const [address, setAddress] = useState('');
-  const [siteContact, setSiteContact] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
 
   // Booking info fields
   const [salesperson, setSalesperson] = useState('');
-  const [shipmentMode, setShipmentMode] = useState('Road');
   const [preferredDate, setPreferredDate] = useState<Date | undefined>(new Date());
   const [preferredTime, setPreferredTime] = useState('09:00');
-  const [paymentTerms, setPaymentTerms] = useState('Cash');
-  const [assignedTechnician, setAssignedTechnician] = useState('');
   const [agents, setAgents] = useState<any[]>([]);
 
   useEffect(() => {
@@ -412,7 +396,6 @@ export default function AdminBookService() {
   const canWhatsapp = bookingSettings.permissions.sendWhatsapp.includes(currentRole);
   const canApproveDiscount = bookingSettings.permissions.approveDiscount.includes(currentRole);
   const isSaved = status !== 'DRAFT';
-  const balance = Math.max(0, displayedTotal - deposit - amountPaid);
 
   // Build an insert payload using only columns that exist on the bookings table.
   // booking_code is intentionally omitted: the database assigns a unique code
@@ -436,8 +419,15 @@ export default function AdminBookService() {
     ].filter(Boolean).join(' + ') || null,
     discount_type: globalDiscountAmount > 0 && manualDiscount <= 0 ? 'percent' : totalDiscount > 0 ? 'fixed' : null,
     discount_value: globalDiscountAmount > 0 && manualDiscount <= 0 ? globalDiscount.percentage : totalDiscount,
+    discount_approval_status: totalDiscount > 0 ? 'pending' : 'not_required',
+    discount_requested_at: totalDiscount > 0 ? new Date().toISOString() : null,
     price: grandTotal,
-    salesperson_name: salesperson || null,
+    salesperson_name: salesperson || profile?.full_name || null,
+    salesperson_id: user?.id || null,
+    salesperson_role: currentRole,
+    created_by_name: profile?.full_name || 'Administrator',
+    created_by_role: currentRole,
+    service_time: preferredTime || null,
   });
 
   const insertBooking = async (statusValue: string) => {
@@ -450,7 +440,7 @@ export default function AdminBookService() {
     return await (supabase
       .from('bookings')
       .insert(payload as any)
-      .select('booking_code')
+      .select('id, booking_code')
       .single() as any);
   };
 
@@ -510,8 +500,7 @@ export default function AdminBookService() {
       await generateQuotation(data.booking_code);
     }
     toast({ title: 'Booking saved as draft!', description: data?.booking_code });
-    setStatus('DRAFT');
-    setLockStatus('UNLOCKED');
+    if (data?.id) navigate('/admin/bookings/' + data.id);
   };
 
   const handleConfirm = async () => {
@@ -531,8 +520,7 @@ export default function AdminBookService() {
       await generateQuotation(data.booking_code);
     }
     toast({ title: 'Booking confirmed successfully!', description: data?.booking_code });
-    setStatus('CONFIRMED');
-    setLockStatus('LOCKED');
+    if (data?.id) navigate('/admin/bookings/' + data.id);
   };
 
   const resetForm = () => {
@@ -542,25 +530,9 @@ export default function AdminBookService() {
     setClientPhone('');
     setClientLocation('');
     setAddress('');
-    setSiteContact('');
-    setContactPhone('');
     setSalesperson('');
-    setShipmentMode('Road');
     setPreferredDate(new Date());
     setPreferredTime('09:00');
-    setPaymentTerms('Cash');
-    setAssignedTechnician('');
-    setClientEmail('');
-    setCompanyName('');
-    setClientContactPerson('');
-    setSiteName('');
-    setGpsLocation('');
-    setBookingNotes('');
-    setCustomerNotes('');
-    setInternalNotes('');
-    setDeposit(0);
-    setAmountPaid(0);
-    setAttachments([]);
     generateBookingNo();
     setStatus('DRAFT');
     setLockStatus('UNLOCKED');
@@ -581,26 +553,16 @@ export default function AdminBookService() {
         <header className="border-b bg-card px-3 py-3 lg:px-5">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="min-w-0">
-              <h1 className="text-xl font-bold text-foreground">To Book</h1>
+              <h1 className="text-xl font-bold text-foreground">New Booking</h1>
               <nav className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground" aria-label="Breadcrumb">
-                <span>Home</span><span>/</span><span>Bookings</span><span>/</span><span className="font-medium text-primary">To Book</span>
+                <button type="button" className="hover:text-primary" onClick={() => navigate('/admin/bookings')}>Central Bookings</button><span>/</span><span className="font-medium text-primary">New Booking</span>
               </nav>
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-1 xl:pb-0">
               <Button variant="outline" size="sm" className="shrink-0" onClick={resetForm}><Plus className="mr-1 h-3.5 w-3.5" />New Booking</Button>
               <Button variant="secondary" size="sm" className="shrink-0" onClick={handleSave} disabled={actionDisabled}><Save className="mr-1 h-3.5 w-3.5" />Save Draft</Button>
-              <Button size="sm" className="shrink-0" onClick={handleConfirm} disabled={actionDisabled || !clientName || items.length === 0}>{loading ? 'Saving…' : 'Save Booking'}</Button>
-              <Button variant="outline" size="sm" className="shrink-0" disabled={!isSaved || !canGenerateDocs|| !bookingNo} onClick={() => bookingNo && generateQuotation(bookingNo) }><FileCheck className="mr-1 h-3.5 w-3.5" />Generate Quotation</Button>
               <Button size="sm" className="shrink-0 bg-success text-success-foreground hover:bg-success/90" onClick={handleConfirm} disabled={loading || !canConfirm || !clientName || items.length === 0}><CheckCircle className="mr-1 h-3.5 w-3.5" />Confirm Booking</Button>
-              <Button variant="outline" size="icon" title="Print" aria-label="Print booking" disabled={!isSaved || !canPrint} onClick={() => window.print()}><Printer className="h-3.5 w-3.5" /></Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="shrink-0"><MoreHorizontal className="mr-1 h-3.5 w-3.5" />More Actions</Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem disabled={!isSaved || !canGenerateDocs} onClick={() => window.print()}><FileText className="mr-2 h-4 w-4" />Generate PDF</DropdownMenuItem>
-                  <DropdownMenuItem disabled={!isSaved || !canWhatsapp || !clientPhone} onClick={() => window.open(`https://wa.me/${clientPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${clientName}, your booking ${bookingNo} has been prepared by Concept Cleaning Services.`)}`, '_blank')}><MessageCircle className="mr-2 h-4 w-4" />Send WhatsApp</DropdownMenuItem>
-                  {isAdmin && <DropdownMenuItem onClick={() => setSettingsOpen(true)}><Settings2 className="mr-2 h-4 w-4" />Booking Settings</DropdownMenuItem>}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {isAdmin && <Button variant="outline" size="sm" className="shrink-0" onClick={() => setSettingsOpen(true)}><Settings2 className="mr-1 h-3.5 w-3.5" />Booking Settings</Button>}
             </div>
           </div>
         </header>
@@ -636,9 +598,6 @@ export default function AdminBookService() {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
                 <div><Label className="text-[10px]">Client Name</Label><Input className={fieldClass} value={clientName} onChange={(e) => setClientName(e.target.value)} /></div>
                 <div><Label className="text-[10px]">Phone Number</Label><Input className={fieldClass} value={clientPhone} onChange={(e) => { setClientPhone(e.target.value); setSelectedClient(''); setClientResolutionStatus('idle'); }} onBlur={() => { if (clientPhone.trim()) void resolveClientFromDetails(); }} /></div>
-                <div><Label className="text-[10px]">Company Name</Label><Input className={fieldClass} value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
-                <div><Label className="text-[10px]">Contact Person</Label><Input className={fieldClass} value={clientContactPerson} onChange={(e) => setClientContactPerson(e.target.value)} /></div>
-                <div><Label className="text-[10px]">Email</Label><Input type="email" className={fieldClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} /></div>
                 <div><Label className="text-[10px]">Address</Label><Input className={fieldClass} value={clientLocation} onChange={(e) => setClientLocation(e.target.value)} /></div>
               </div>
             </div>
@@ -647,10 +606,7 @@ export default function AdminBookService() {
           <section className="p-4 lg:col-span-1">
             <h2 className={sectionTitle}><MapPin className="h-4 w-4" />Service Location</h2>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              <div><Label className="text-[10px]">Site Name</Label><Input className={fieldClass} value={siteName} onChange={(e) => setSiteName(e.target.value)} /></div>
               <div><Label className="text-[10px]">Address</Label><Input className={fieldClass} placeholder="Building, floor, street" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
-              {bookingSettings.ui.showGps && <div><Label className="text-[10px]">GPS Location</Label><Input className={fieldClass} placeholder="Coordinates or map link" value={gpsLocation} onChange={(e) => setGpsLocation(e.target.value)} /></div>}
-              {bookingSettings.ui.showSiteContact && <><div><Label className="text-[10px]">Contact Person</Label><Input className={fieldClass} value={siteContact} onChange={(e) => setSiteContact(e.target.value)} /></div><div><Label className="text-[10px]">Contact Number</Label><Input className={fieldClass} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} /></div></>}
             </div>
           </section>
 
@@ -659,10 +615,7 @@ export default function AdminBookService() {
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               <div><Label className="text-[10px]">Booking Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="h-8 w-full justify-start text-xs font-normal"><CalendarIcon className="mr-2 h-3.5 w-3.5" />{preferredDate ? format(preferredDate, 'dd/MM/yyyy') : 'Select date'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={preferredDate} onSelect={setPreferredDate} initialFocus /></PopoverContent></Popover></div>
               <div><Label className="text-[10px]">Preferred Time</Label><Input type="time" className={fieldClass} value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} /></div>
-              {bookingSettings.ui.showTechnician && <div><Label className="text-[10px]">Assigned Technician</Label><Select value={assignedTechnician} onValueChange={setAssignedTechnician}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select technician" /></SelectTrigger><SelectContent>{agents.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.full_name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select></div>}
-              <div><Label className="text-[10px]">Salesperson</Label><Select value={salesperson} onValueChange={setSalesperson}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select salesperson" /></SelectTrigger><SelectContent>{agents.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.full_name}</SelectItem>)}<SelectItem value="admin">Admin</SelectItem></SelectContent></Select></div>
-              <div><Label className="text-[10px]">Payment Terms</Label><Select value={paymentTerms} onValueChange={setPaymentTerms}><SelectTrigger className={fieldClass}><SelectValue /></SelectTrigger><SelectContent>{['Cash','M-Pesa','Bank Transfer','Credit Card',bookingSettings.payment.defaultTerms].filter((v, i, a) => a.indexOf(v) === i).map((term) => <SelectItem key={term} value={term}>{term}</SelectItem>)}</SelectContent></Select></div>
-              <div><Label className="text-[10px]">Booking Notes</Label><Textarea className="min-h-14 text-xs" value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} /></div>
+              <div><Label className="text-[10px]">Salesperson</Label><Select value={salesperson} onValueChange={setSalesperson}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select salesperson" /></SelectTrigger><SelectContent>{agents.map((agent) => <SelectItem key={agent.id} value={agent.full_name}>{agent.full_name}</SelectItem>)}<SelectItem value={profile?.full_name || 'Administrator'}>{profile?.full_name || 'Administrator'}</SelectItem></SelectContent></Select></div>
             </div>
           </section>
 
@@ -723,7 +676,7 @@ export default function AdminBookService() {
 
           <div className="hidden overflow-x-auto rounded border sm:block">
             <Table className="min-w-[1050px] text-xs"><TableHeader><TableRow className="bg-primary hover:bg-primary"><TableHead className="w-10 text-primary-foreground">#</TableHead><TableHead className="text-primary-foreground">Service</TableHead><TableHead className="text-primary-foreground">Description</TableHead><TableHead className="text-center text-primary-foreground">Qty</TableHead><TableHead className="text-primary-foreground">Unit</TableHead><TableHead className="text-right text-primary-foreground">Unit Price</TableHead><TableHead className="text-right text-primary-foreground">Discount %</TableHead><TableHead className="text-right text-primary-foreground">Manual Discount KES</TableHead><TableHead className="text-right text-primary-foreground">VAT</TableHead><TableHead className="text-right text-primary-foreground">Line Total</TableHead><TableHead className="text-center text-primary-foreground">Actions</TableHead></TableRow></TableHeader>
-              <TableBody>{items.length === 0 ? <TableRow><TableCell colSpan={11} className="h-20 text-center text-muted-foreground">No services added. Select Add Service to begin.</TableCell></TableRow> : pricedItems.map((item, index) => { const manualItem = items[index] || item; const itemNet = item.total; const itemVat = bookingSettings.service.enableVat ? itemNet * bookingSettings.service.defaultVatRate / 100 : 0; return <TableRow key={item.id}><TableCell>{index + 1}</TableCell><TableCell><p className="font-semibold">{item.name}</p><p className="font-mono text-[9px] text-muted-foreground">{item.code}</p></TableCell><TableCell className="max-w-52 truncate text-muted-foreground">{item.description}</TableCell><TableCell><Input type="number" min="1" placeholder="Qty" className="mx-auto h-7 w-14 text-center text-xs" value={item.quantity || ''} onChange={(e) => updateQuantity(item.id, Math.max(0, Number(e.target.value) || 0))} /></TableCell><TableCell>{bookingSettings.service.defaultUnit}</TableCell><TableCell className="text-right font-mono">{item.price.toLocaleString()}</TableCell><TableCell className="text-right font-mono">{item.price * item.quantity > 0 ? ((item.discount / (item.price * item.quantity)) * 100).toFixed(1) : '0.0'}</TableCell><TableCell><Input type="number" min="0" className="ml-auto h-7 w-20 text-right text-xs" value={manualItem.discount} onChange={(e) => updateDiscount(manualItem.id, Number(e.target.value) || 0)} /></TableCell><TableCell className="text-right font-mono">{itemVat.toLocaleString()}</TableCell><TableCell className="text-right font-mono font-bold">{(itemNet + itemVat).toLocaleString()}</TableCell><TableCell><div className="flex justify-center"><Button variant="ghost" size="icon" className="h-7 w-7" title="Edit service"><Edit3 className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" title="Delete service" onClick={() => removeItem(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>; })}</TableBody>
+              <TableBody>{items.length === 0 ? <TableRow><TableCell colSpan={11} className="h-20 text-center text-muted-foreground">No services added. Select Add Service to begin.</TableCell></TableRow> : pricedItems.map((item, index) => { const manualItem = items[index] || item; const itemNet = item.total; const itemVat = bookingSettings.service.enableVat ? itemNet * bookingSettings.service.defaultVatRate / 100 : 0; return <TableRow key={item.id}><TableCell>{index + 1}</TableCell><TableCell><p className="font-semibold">{item.name}</p><p className="font-mono text-[9px] text-muted-foreground">{item.code}</p></TableCell><TableCell className="max-w-52 truncate text-muted-foreground">{item.description}</TableCell><TableCell><Input type="number" min="1" placeholder="Qty" className="mx-auto h-7 w-14 text-center text-xs" value={item.quantity || ''} onChange={(e) => updateQuantity(item.id, Math.max(0, Number(e.target.value) || 0))} /></TableCell><TableCell>{bookingSettings.service.defaultUnit}</TableCell><TableCell className="text-right font-mono">{item.price.toLocaleString()}</TableCell><TableCell className="text-right font-mono">{item.price * item.quantity > 0 ? ((item.discount / (item.price * item.quantity)) * 100).toFixed(1) : '0.0'}</TableCell><TableCell><Input type="number" min="0" className="ml-auto h-7 w-20 text-right text-xs" value={manualItem.discount} onChange={(e) => updateDiscount(manualItem.id, Number(e.target.value) || 0)} /></TableCell><TableCell className="text-right font-mono">{itemVat.toLocaleString()}</TableCell><TableCell className="text-right font-mono font-bold">{(itemNet + itemVat).toLocaleString()}</TableCell><TableCell><div className="flex justify-center"><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" title="Delete service" onClick={() => removeItem(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>; })}</TableBody>
             </Table>
           </div>
           <div className="space-y-2 sm:hidden">{items.length === 0 ? <div className="rounded border bg-card p-6 text-center text-sm text-muted-foreground">No services added yet. Tap <strong>Add Service</strong> to begin.</div> : pricedItems.map((item, index) => { const manualItem = items[index] || item; return <div key={item.id} className="rounded border bg-card p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><Badge variant="outline" className="font-mono text-[9px]">{item.code}</Badge><p className="mt-1 text-sm font-semibold leading-tight">{item.name}</p><p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p></div><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-destructive" onClick={() => removeItem(item.id)}><Trash2 className="h-4 w-4" /></Button></div><div className="mt-3 flex items-end gap-3"><div className="flex-1"><Label className="text-[10px]">Quantity</Label><div className="mt-1 flex items-center gap-1.5"><Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" disabled={item.quantity <= 1} onClick={() => updateQuantity(item.id, item.quantity - 1)}><Minus className="h-4 w-4" /></Button><Input type="number" inputMode="numeric" min="1" placeholder="Qty" className="h-10 flex-1 text-center text-base font-semibold" value={item.quantity || ''} onChange={(e) => updateQuantity(item.id, Math.max(0, Number(e.target.value) || 0))} /><Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" onClick={() => updateQuantity(item.id, item.quantity + 1)}><Plus className="h-4 w-4" /></Button></div></div><div className="w-28"><Label className="text-[10px]">Discount (KES)</Label><Input type="number" inputMode="numeric" min="0" placeholder="0" className="mt-1 h-10" value={manualItem.discount || ''} onChange={(e) => updateDiscount(manualItem.id, Number(e.target.value) || 0)} /></div></div><div className="mt-3 flex justify-between border-t pt-2 text-xs"><span className="text-muted-foreground">{money(item.price)} × {item.quantity || 0}</span><strong className="text-sm">{money(item.total)}</strong></div></div>; })}</div>
@@ -731,24 +684,13 @@ export default function AdminBookService() {
         </section>
 
         <div className="grid grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0 xl:grid-cols-4">
-          <section className="p-4"><h2 className={sectionTitle}>Discount Information</h2><div className="mt-3 space-y-2"><div><Label className="text-[10px]">Discount Type</Label><Select value="fixed" disabled><SelectTrigger className={fieldClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed">Line Discount (KES)</SelectItem></SelectContent></Select></div><div><Label className="text-[10px]">Total Discount (KES)</Label><Input className={fieldClass} value={totalDiscount.toFixed(2)} readOnly /></div>{globalDiscount.active && <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-800"><strong>{globalDiscount.label} ({globalDiscount.percentage}%)</strong><p>Global discount applied to lines without a manual discount.</p><p>Global discount total: {money(globalDiscountAmount)}</p></div>}<div><Label className="text-[10px]">Discount Details</Label><p className="text-[11px] text-muted-foreground">{[globalDiscountAmount > 0 ? `${globalDiscount.label} (${globalDiscount.percentage}%)` : '', manualDiscount > 0 ? 'Manual line discount' : ''].filter(Boolean).join(' + ') || 'No discount applied'}</p></div><Button variant="outline" size="sm" className="w-full" disabled={totalDiscount <= 0}>Request Discount</Button></div></section>
-          <section className="p-4"><h2 className={sectionTitle}>Discount Approval</h2><div className="mt-3 rounded border bg-muted/30 p-3 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Status</span><Badge variant="outline" className="text-[9px]">NOT REQUESTED</Badge></div><div className="mt-3"><Label className="text-[10px]">Approval Comment</Label><Textarea className="mt-1 min-h-16 bg-background text-xs" disabled={!canApproveDiscount} /></div><div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" className="bg-success text-success-foreground hover:bg-success/90" disabled={!canApproveDiscount || totalDiscount <= 0}>Approve</Button><Button variant="destructive" size="sm" disabled={!canApproveDiscount || totalDiscount <= 0}>Reject</Button></div></div></section>
+          <section className="p-4"><h2 className={sectionTitle}>Discount Information</h2><div className="mt-3 space-y-2"><div><Label className="text-[10px]">Discount Type</Label><Select value="fixed" disabled><SelectTrigger className={fieldClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed">Line Discount (KES)</SelectItem></SelectContent></Select></div><div><Label className="text-[10px]">Total Discount (KES)</Label><Input className={fieldClass} value={totalDiscount.toFixed(2)} readOnly /></div>{globalDiscount.active && <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-800"><strong>{globalDiscount.label} ({globalDiscount.percentage}%)</strong><p>Global discount applied to lines without a manual discount.</p><p>Global discount total: {money(globalDiscountAmount)}</p></div>}<div><Label className="text-[10px]">Discount Details</Label><p className="text-[11px] text-muted-foreground">{[globalDiscountAmount > 0 ? `${globalDiscount.label} (${globalDiscount.percentage}%)` : '', manualDiscount > 0 ? 'Manual line discount' : ''].filter(Boolean).join(' + ') || 'No discount applied'}</p></div><p className="text-[11px] text-muted-foreground">{totalDiscount > 0 ? 'This discount will be submitted for administrator approval when the booking is saved.' : 'No discount approval is required.'}</p></div></section>
+          <section className="p-4"><h2 className={sectionTitle}>Discount Approval</h2><div className="mt-3 rounded border bg-muted/30 p-3 text-xs"><Badge variant="outline">{totalDiscount > 0 ? 'PENDING ADMIN REVIEW AFTER SAVE' : 'NOT REQUIRED'}</Badge><p className="mt-2 text-muted-foreground">Approval and rejection are handled from the saved booking details so the decision is recorded against the correct booking.</p></div></section>
           <section className="p-4"><h2 className={sectionTitle}>Price Breakdown</h2><div className="mt-3 space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{money(subtotal)}</span></div><div className="flex justify-between text-destructive"><span>Discount</span><span>− {money(totalDiscount)}</span></div><div className="flex justify-between border-t pt-2"><span className="text-muted-foreground">VAT ({bookingSettings.service.enableVat ? bookingSettings.service.defaultVatRate : 0}%)</span><span>+ {money(vatAmount)}</span></div><div className="flex items-baseline justify-between border-t pt-2"><strong className="text-sm">Grand Total</strong><strong className="text-lg text-primary">{money(displayedTotal)}</strong></div><div className="rounded border border-success/20 bg-success/10 p-2"><p className="text-[9px] font-bold uppercase text-success">Amount in Words</p><p className="mt-1 text-[10px]">Kenya Shillings {displayedTotal.toLocaleString()} only</p></div></div></section>
-          <section className="p-4"><h2 className={sectionTitle}>Payment Summary</h2><div className="mt-3 space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Payment Terms</span><strong>{paymentTerms}</strong></div>{bookingSettings.payment.allowDeposits && <div className="flex items-center justify-between gap-3"><Label className="text-xs text-muted-foreground">Deposit</Label><Input type="number" min="0" className="h-7 w-28 text-right text-xs" value={deposit || ''} onChange={(e) => setDeposit(Number(e.target.value) || 0)} /></div>}<div className="flex items-center justify-between gap-3"><Label className="text-xs text-muted-foreground">Amount Paid</Label><Input type="number" min="0" className="h-7 w-28 text-right text-xs" value={amountPaid || ''} onChange={(e) => setAmountPaid(Number(e.target.value) || 0)} /></div><div className="flex items-baseline justify-between border-t pt-3"><strong>Balance</strong><strong className="text-lg text-destructive">{money(balance)}</strong></div></div></section>
+          <section className="p-4"><h2 className={sectionTitle}>Payment Summary</h2><div className="mt-3 space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Amount Paid</span><strong>{money(0)}</strong></div><div className="flex items-baseline justify-between border-t pt-3"><strong>Balance</strong><strong className="text-lg text-destructive">{money(displayedTotal)}</strong></div><p className="text-[11px] text-muted-foreground">Record payments from the saved booking after its invoice is approved.</p></div></section>
         </div>
 
-        <Tabs defaultValue="attachments" className="border-t">
-          <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b bg-muted/30 px-3 py-2">
-            <TabsTrigger value="attachments" className="text-xs"><Paperclip className="mr-1 h-3.5 w-3.5" />Attachments ({attachments.length})</TabsTrigger>
-            <TabsTrigger value="notes" className="text-xs"><FileText className="mr-1 h-3.5 w-3.5" />Notes</TabsTrigger>
-            <TabsTrigger value="history" className="text-xs"><History className="mr-1 h-3.5 w-3.5" />History</TabsTrigger>
-            <TabsTrigger value="activity" className="text-xs"><Clock className="mr-1 h-3.5 w-3.5" />Activity Log</TabsTrigger>
-          </TabsList>
-          <TabsContent value="attachments" className="m-0 p-4"><div className="rounded border border-dashed bg-muted/20 p-5 text-center"><Paperclip className="mx-auto h-5 w-5 text-muted-foreground" /><p className="mt-1 text-xs text-muted-foreground">Photos, site images, contracts and supporting documents</p><Input type="file" multiple className="mx-auto mt-3 max-w-sm text-xs" onChange={(e) => setAttachments(Array.from(e.target.files || []))} /></div></TabsContent>
-          <TabsContent value="notes" className="m-0 grid gap-3 p-4 md:grid-cols-2"><div><Label className="text-xs">Customer Notes</Label><Textarea value={customerNotes} onChange={(e) => setCustomerNotes(e.target.value)} /></div><div><Label className="text-xs">Internal Notes</Label><Textarea value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} /></div></TabsContent>
-          <TabsContent value="history" className="m-0 p-4 text-xs text-muted-foreground">Booking history will appear after the booking is saved.</TabsContent>
-          <TabsContent value="activity" className="m-0 p-4"><div className="grid gap-3 text-xs sm:grid-cols-3"><div><span className="text-muted-foreground">Created By</span><p className="font-semibold">{profile?.full_name || 'Admin'}</p></div><div><span className="text-muted-foreground">Last Modified By</span><p className="font-semibold">{profile?.full_name || 'Admin'}</p></div><div><span className="text-muted-foreground">Approval History</span><p className="font-semibold">No activity yet</p></div></div></TabsContent>
-        </Tabs>
+        <div className="border-t p-4 text-xs text-muted-foreground">Notes and file attachments will be enabled here once the booking record supports persistent note and document storage. No files or notes are accepted in this form until they can be saved reliably.</div>
 
         <footer className="grid grid-cols-2 gap-4 border-t bg-muted/20 px-4 py-4 text-[10px] sm:grid-cols-4">
           <div className="flex items-center gap-2"><ShieldCheck className="h-7 w-7 text-primary" /><div><p className="uppercase text-muted-foreground">Verification Code</p><p className="font-mono font-semibold">{isSaved ? bookingNo : 'Pending save'}</p></div></div>
