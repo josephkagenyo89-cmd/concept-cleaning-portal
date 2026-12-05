@@ -452,20 +452,27 @@ export default function AdminBookingDetails() {
     setSignatureRequestCreating(true);
     try {
       const now = new Date().toISOString();
-      let tokenRow = signatureToken;
-      if (!tokenRow?.token || tokenRow.used || tokenRow.completed_at || new Date(tokenRow.expires_at).getTime() <= Date.now()) {
-        const { data: activeTokens, error: lookupError } = await supabase
+      const { data: activeTokens, error: lookupError } = await supabase
+        .from('signature_tokens')
+        .select('id,token,expires_at,used,completed_at,created_at')
+        .eq('booking_id', booking.id)
+        .eq('used', false)
+        .is('completed_at', null)
+        .gt('expires_at', now)
+        .order('created_at', { ascending: false });
+      if (lookupError) throw lookupError;
+      let tokenRow = activeTokens?.[0] || null;
+
+      // Keep only one usable customer link per booking. Older active links are expired.
+      const duplicateTokenIds = (activeTokens || []).slice(1).map((row: any) => row.id);
+      if (duplicateTokenIds.length) {
+        const { error: expireError } = await supabase
           .from('signature_tokens')
-          .select('id,token,expires_at,used,completed_at,created_at')
-          .eq('booking_id', booking.id)
-          .eq('used', false)
-          .is('completed_at', null)
-          .gt('expires_at', now)
-          .order('created_at', { ascending: false })
-          .limit(1);
-        if (lookupError) throw lookupError;
-        tokenRow = activeTokens?.[0] || null;
+          .update({ expires_at: now })
+          .in('id', duplicateTokenIds);
+        if (expireError) throw expireError;
       }
+
       if (!tokenRow) {
         const token = crypto.randomUUID() + '-' + Date.now().toString(36);
         const { data: created, error: createError } = await supabase
