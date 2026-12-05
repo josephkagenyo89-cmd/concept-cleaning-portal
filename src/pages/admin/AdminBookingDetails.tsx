@@ -351,6 +351,7 @@ export default function AdminBookingDetails() {
       const { error: tokenError } = await supabase.from('signature_tokens').insert({
         booking_id: booking.id,
         token,
+        expires_at: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString(),
         created_by: user.id,
       } as any);
       if (tokenError) throw tokenError;
