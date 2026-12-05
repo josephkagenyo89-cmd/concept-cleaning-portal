@@ -259,17 +259,17 @@ export default function AdminBookingDetails() {
     }
     setCompleting(true);
     const completedAt = new Date().toISOString();
-    const { error } = await supabase.from('bookings').update({
+    const { data: completedRow, error } = await supabase.from('bookings').update({
       status: 'completed',
       is_locked: true,
       updated_at: completedAt,
       last_modified_by: user.id,
       last_modified_by_name: profile?.full_name || 'Administrator',
       last_modified_at: completedAt,
-    } as any).eq('id', booking.id).in('status', ['confirmed', 'fully_confirmed']);
-    if (error) {
+    } as any).eq('id', booking.id).in('status', ['confirmed', 'fully_confirmed']).select('id').maybeSingle();
+    if (error || !completedRow) {
       setCompleting(false);
-      return toast({ title: 'Completion failed', description: error.message, variant: 'destructive' });
+      return toast({ title: 'Completion failed', description: error?.message || 'The booking status changed. Refresh and try again.', variant: 'destructive' });
     }
 
     // Preserve the existing agent commission rules: admin-created bookings earn no commission,
@@ -432,7 +432,7 @@ export default function AdminBookingDetails() {
           <Button size="sm" variant="outline" onClick={confirmBooking} disabled={booking.status === 'confirmed' || booking.status === 'completed' || booking.status === 'fully_confirmed'} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirm
           </Button>
-          {['confirmed', 'fully_confirmed'].includes(booking.status) && !booking.is_locked && <Button size="sm" onClick={() => setCompletionDialogOpen(true)} className="bg-emerald-600 text-white hover:bg-emerald-700">
+          {['confirmed', 'fully_confirmed'].includes(booking.status) && <Button size="sm" onClick={() => setCompletionDialogOpen(true)} className="bg-emerald-600 text-white hover:bg-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Booking Completed
           </Button>}
           {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed & Locked</Badge>}
