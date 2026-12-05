@@ -181,7 +181,7 @@ export default function AdminBookingDetails() {
   };
 
   const startEditing = async () => {
-    if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before making changes.', variant: 'destructive' });
+    if (['completed', 'fully_confirmed'].includes(booking?.status)) return toast({ title: 'Booking is locked', description: 'Completed or fully confirmed bookings cannot be edited.', variant: 'destructive' });
     setServiceDraft(lineItems.map((item: any) => ({ ...item })));
     const { data, error } = await supabase.from('services').select('id,name,description,base_price,service_code').eq('is_active', true).order('name');
     if (error) toast({ title: 'Could not load service catalogue', description: error.message, variant: 'destructive' });
@@ -199,7 +199,7 @@ export default function AdminBookingDetails() {
   const updateServiceDraft = (index: number, patch: Record<string, any>) => setServiceDraft((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
 
   const saveBooking = async () => {
-    if (booking?.is_locked) return toast({ title: 'Booking is locked', description: 'Unlock this booking before saving changes.', variant: 'destructive' });
+    if (['completed', 'fully_confirmed'].includes(booking?.status)) return toast({ title: 'Booking is locked', description: 'Completed or fully confirmed bookings cannot be edited.', variant: 'destructive' });
     if (!booking || !editDraft.client_name.trim() || !editDraft.location.trim() || !editDraft.service_date || serviceDraft.length === 0) {
       toast({ title: 'Check booking details', description: 'Customer name, location, service date and at least one service are required.', variant: 'destructive' });
       return;
@@ -261,7 +261,6 @@ export default function AdminBookingDetails() {
     const completedAt = new Date().toISOString();
     const { data: completedRow, error } = await supabase.from('bookings').update({
       status: 'completed',
-      is_locked: true,
       updated_at: completedAt,
       last_modified_by: user.id,
       last_modified_by_name: profile?.full_name || 'Administrator',
@@ -309,7 +308,7 @@ export default function AdminBookingDetails() {
           action: 'booking_completed',
           target_type: 'booking',
           target_id: booking.id,
-          details: { commission: commission.total, tier, locked: true },
+          details: { commission: commission.total, tier, booking_status: 'completed', locked: true },
         });
       }
     }
@@ -317,15 +316,6 @@ export default function AdminBookingDetails() {
     setCompleting(false);
     setCompletionDialogOpen(false);
     toast({ title: 'Booking completed and locked', description: 'The booking is now read-only. Any outstanding balance remains due for payment.' });
-    await load();
-  };
-
-  const toggleLock = async () => {
-    if (!booking) return;
-    const next = !Boolean(booking.is_locked);
-    const { error } = await supabase.from('bookings').update({ is_locked: next, updated_at: new Date().toISOString() } as any).eq('id', booking.id);
-    if (error) return toast({ title: 'Lock update failed', description: error.message, variant: 'destructive' });
-    toast({ title: next ? 'Booking locked' : 'Booking unlocked' });
     await load();
   };
 
@@ -420,7 +410,7 @@ export default function AdminBookingDetails() {
           <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <Link to="/admin/book-service"><Plus className="h-3.5 w-3.5 mr-1" /> New Booking</Link>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => editing ? setEditing(false) : startEditing()} disabled={Boolean(booking.is_locked) && !editing} className="border-blue-200 text-blue-700 hover:bg-blue-50">
+          <Button size="sm" variant="outline" onClick={() => editing ? setEditing(false) : startEditing()} disabled={['completed', 'fully_confirmed'].includes(booking.status) && !editing} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <Pencil className="h-3.5 w-3.5 mr-1" /> {editing ? 'Cancel Edit' : 'Edit Booking'}
           </Button>
           {editing && <Button size="sm" onClick={saveBooking} className="border-blue-200">
@@ -436,9 +426,7 @@ export default function AdminBookingDetails() {
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Booking Completed
           </Button>}
           {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed & Locked</Badge>}
-          <Button size="sm" variant="outline" onClick={toggleLock} disabled={booking.status === 'completed'} className="border-slate-200 text-slate-700 hover:bg-slate-50">
-            <Lock className="h-3.5 w-3.5 mr-1" /> {booking.is_locked ? 'Unlock' : 'Lock'}
-          </Button>
+
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Invoice
           </Button>
@@ -616,8 +604,8 @@ export default function AdminBookingDetails() {
           <Field label="Approved On" value={booking.discount_approved_at ? format(new Date(booking.discount_approved_at), 'dd/MM/yyyy hh:mm a') : '—'} />
           <div className="mt-2">
             <p className="text-xs text-slate-500 mb-1">Locked</p>
-            <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${booking.is_locked ? 'bg-slate-100 text-slate-700 border-slate-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
-              <Lock className="h-3 w-3" /> {booking.is_locked ? 'Locked' : 'Unlocked'}
+            <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${['completed', 'fully_confirmed'].includes(booking.status) ? 'bg-slate-100 text-slate-700 border-slate-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+              <Lock className="h-3 w-3" /> {['completed', 'fully_confirmed'].includes(booking.status) ? 'Locked' : 'Unlocked'}
             </span>
           </div>
         </SectionCard>
