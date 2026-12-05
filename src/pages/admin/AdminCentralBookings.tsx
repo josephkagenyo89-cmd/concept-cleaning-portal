@@ -71,7 +71,7 @@ export default function AdminCentralBookings() {
     setLoading(true);
     setError("");
     const [bookingResult, websiteResult, guestResult, engineResult] = await Promise.all([
-      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,status,created_at,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
+      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,status,created_at,is_locked,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("guest_service_requests").select("id,request_reference,request_type,service_name,customer_name,customer_phone,location,preferred_date,preferred_time,estimated_amount,status,created_at,lead_id").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("booking_engine_requests").select("id,request_number,status,requested_date,requested_time,service_location,customer_notes,original_customer_request,created_at,submitted_at,converted_booking_id,quotation_id,lead_id,customer:clients(full_name,phone),booking_engine_request_items(quantity,services(name,category))").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
