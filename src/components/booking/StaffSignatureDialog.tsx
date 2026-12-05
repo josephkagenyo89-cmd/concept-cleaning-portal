@@ -10,11 +10,12 @@ interface Props {
   bookingId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSigned: () => void;
+  onSigned: (handoffWindow?: Window | null) => void;
+  onBeforeSubmit?: () => Window | null;
   hasClientSignature: boolean;
 }
 
-export default function StaffSignatureDialog({ bookingId, open, onOpenChange, onSigned, hasClientSignature }: Props) {
+export default function StaffSignatureDialog({ bookingId, open, onOpenChange, onSigned, onBeforeSubmit, hasClientSignature }: Props) {
   const { profile } = useAuth();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hasSigned, setHasSigned] = useState(false);
@@ -77,6 +78,9 @@ export default function StaffSignatureDialog({ bookingId, open, onOpenChange, on
 
   const submit = async () => {
     if (!hasSigned) return;
+    // Create the WhatsApp hand-off window directly from the admin's Confirm & Sign
+    // click, after the staff member has completed the signature pad.
+    const handoffWindow = onBeforeSubmit?.() ?? null;
     setSubmitting(true);
     try {
       const signature = canvasRef.current!.toDataURL('image/png');
@@ -108,9 +112,10 @@ export default function StaffSignatureDialog({ bookingId, open, onOpenChange, on
           ? 'Booking fully confirmed!'
           : 'Client signature is optional — request it or continue with the certificate waiver.'
       });
-      onSigned();
+      onSigned(handoffWindow);
       onOpenChange(false);
     } catch (err: any) {
+      if (handoffWindow && !handoffWindow.closed) handoffWindow.close();
       toast({ title: 'Error', description: err.message, variant: 'destructive' });
     } finally {
       setSubmitting(false);
