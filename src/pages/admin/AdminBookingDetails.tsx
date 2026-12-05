@@ -107,6 +107,8 @@ export default function AdminBookingDetails() {
   const [paymentReference, setPaymentReference] = useState('');
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+  const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
 
   const load = async () => {
@@ -245,6 +247,79 @@ export default function AdminBookingDetails() {
     await load();
   };
 
+  const completeBooking = async () => {
+    if (!booking || !user) return;
+    if (!['confirmed', 'fully_confirmed'].includes(booking.status)) {
+      toast({ title: 'Booking cannot be completed', description: 'Confirm the booking before marking the service as completed.', variant: 'destructive' });
+      return;
+    }
+    if (booking.status === 'completed') {
+      toast({ title: 'Already completed', description: 'This booking is already marked as completed.' });
+      return;
+    }
+    setCompleting(true);
+    const completedAt = new Date().toISOString();
+    const { error } = await supabase.from('bookings').update({
+      status: 'completed',
+      is_locked: true,
+      updated_at: completedAt,
+      last_modified_by: user.id,
+      last_modified_by_name: profile?.full_name || 'Administrator',
+      last_modified_at: completedAt,
+    } as any).eq('id', booking.id).in('status', ['confirmed', 'fully_confirmed']);
+    if (error) {
+      setCompleting(false);
+      return toast({ title: 'Completion failed', description: error.message, variant: 'destructive' });
+    }
+
+    // Preserve the existing agent commission rules: admin-created bookings earn no commission,
+    // and commission is created only once for agent-originated bookings.
+    if (booking.created_by_role !== 'admin' && booking.agent_id && !booking.commission_created) {
+      const { data: completedBookings, error: revenueError } = await supabase
+        .from('bookings').select('price').eq('agent_id', booking.agent_id).eq('status', 'completed');
+      if (revenueError) {
+        toast({ title: 'Booking completed; commission needs review', description: revenueError.message, variant: 'destructive' });
+      } else {
+        const cumulativeRevenue = (completedBookings || []).reduce((sum: number, item: any) => sum + Number(item.price || 0), 0);
+        const { getTier, calculateCommission } = await import('@/lib/commission');
+        const tier = getTier(cumulativeRevenue);
+        const commission = calculateCommission(Number(booking.price || 0), tier);
+        const { error: commissionError } = await supabase.from('commissions').insert({
+          booking_id: booking.id,
+          agent_id: booking.agent_id,
+          amount: commission.commission,
+          bonus_amount: commission.bonus,
+          tier_at_time: tier,
+        });
+        if (commissionError && commissionError.code !== '23505' && !commissionError.message.toLowerCase().includes('duplicate')) {
+          toast({ title: 'Booking completed; commission needs review', description: commissionError.message, variant: 'destructive' });
+        } else if (!commissionError) {
+          const { error: ledgerError } = await supabase.from('wallet_ledger').insert({
+            agent_id: booking.agent_id,
+            type: 'credit',
+            amount: commission.total,
+            description: 'Commission for booking',
+            reference_id: booking.id,
+          });
+          if (ledgerError) toast({ title: 'Booking completed; wallet credit needs review', description: ledgerError.message, variant: 'destructive' });
+          await supabase.from('bookings').update({ commission_created: true } as any).eq('id', booking.id);
+        }
+        await supabase.from('audit_logs').insert({
+          admin_id: user.id,
+          action: 'booking_completed',
+          target_type: 'booking',
+          target_id: booking.id,
+          details: { commission: commission.total, tier, locked: true },
+        });
+      }
+    }
+
+    setCompleting(false);
+    setCompletionDialogOpen(false);
+    toast({ title: 'Booking completed and locked', description: 'The booking is now read-only. Any outstanding balance remains due for payment.' });
+    await load();
+  };
+
   const toggleLock = async () => {
     if (!booking) return;
     const next = !Boolean(booking.is_locked);
@@ -357,7 +432,11 @@ export default function AdminBookingDetails() {
           <Button size="sm" variant="outline" onClick={confirmBooking} disabled={booking.status === 'confirmed' || booking.status === 'completed' || booking.status === 'fully_confirmed'} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirm
           </Button>
-          <Button size="sm" variant="outline" onClick={toggleLock} className="border-slate-200 text-slate-700 hover:bg-slate-50">
+          {['confirmed', 'fully_confirmed'].includes(booking.status) && !booking.is_locked && <Button size="sm" onClick={() => setCompletionDialogOpen(true)} className="bg-emerald-600 text-white hover:bg-emerald-700">
+            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Booking Completed
+          </Button>}
+          {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed & Locked</Badge>}
+          <Button size="sm" variant="outline" onClick={toggleLock} disabled={booking.status === 'completed'} className="border-slate-200 text-slate-700 hover:bg-slate-50">
             <Lock className="h-3.5 w-3.5 mr-1" /> {booking.is_locked ? 'Unlock' : 'Lock'}
           </Button>
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
@@ -748,6 +827,27 @@ export default function AdminBookingDetails() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={completionDialogOpen} onOpenChange={(open) => { if (!completing) setCompletionDialogOpen(open); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Complete and Lock Booking?</DialogTitle></DialogHeader>
+          <div className="space-y-2 text-sm">
+            <p>Confirm that the cleaning or fumigation service has been carried out.</p>
+            <div className="rounded-md border bg-muted/40 p-3 space-y-1">
+              <p><span className="text-muted-foreground">Booking:</span> <strong>{bookingNo}</strong></p>
+              <p><span className="text-muted-foreground">Client:</span> <strong>{booking.client_name}</strong></p>
+              <p><span className="text-muted-foreground">Outstanding balance:</span> <strong>KES {fmt(Math.max(0, totals.grand - Number(booking.amount_paid || 0)))}</strong></p>
+            </div>
+            <p className="text-xs text-muted-foreground">This marks the job completed and locks booking details from editing. It does not record payment or issue a certificate. Any unpaid balance remains due and must follow the normal invoice approval and payment process.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCompletionDialogOpen(false)} disabled={completing}>Cancel</Button>
+            <Button onClick={completeBooking} disabled={completing} className="bg-emerald-600 hover:bg-emerald-700">
+              {completing ? 'Completing…' : 'Confirm Completion & Lock'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!paymentInvoice} onOpenChange={(open) => { if (!open && !paymentSubmitting) setPaymentInvoice(null); }}>
         <DialogContent className="max-w-md">
