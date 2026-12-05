@@ -71,7 +71,7 @@ export default function AdminCentralBookings() {
     setLoading(true);
     setError("");
     const [bookingResult, websiteResult, guestResult, engineResult] = await Promise.all([
-      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,status,created_at,is_locked,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
+      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,status,created_at,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("guest_service_requests").select("id,request_reference,request_type,service_name,customer_name,customer_phone,location,preferred_date,preferred_time,estimated_amount,status,created_at,lead_id").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("booking_engine_requests").select("id,request_number,status,requested_date,requested_time,service_location,customer_notes,original_customer_request,created_at,submitted_at,converted_booking_id,quotation_id,lead_id,customer:clients(full_name,phone),booking_engine_request_items(quantity,services(name,category))").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
@@ -121,7 +121,7 @@ export default function AdminCentralBookings() {
   };
 
   const canDelete = (item: QueueItem) => {
-    if (item.source === "booking") return ["pending", "cancelled"].includes(item.status) && !item.original.is_locked && !item.original.commission_created;
+    if (item.source === "booking") return ["pending", "cancelled"].includes(item.status) && !item.original.commission_created;
     if (item.source === "website") return ["received", "under_review", "rejected"].includes(item.status) && !item.original.lead_id;
     if (item.source === "guest") return ["pending", "under_review", "contacted", "rejected"].includes(item.status) && !item.original.lead_id;
     return ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"].includes(item.status) && !item.original.converted_booking_id && !item.original.quotation_id && !item.original.lead_id;
@@ -137,7 +137,7 @@ export default function AdminCentralBookings() {
     try {
       const table = item.source === "booking" ? "bookings" : item.source === "website" ? "website_service_requests" : item.source === "guest" ? "guest_service_requests" : "booking_engine_requests";
       let query = (supabase as any).from(table).delete().eq("id", item.id);
-      if (item.source === "booking") query = query.in("status", ["pending", "cancelled"]).eq("is_locked", false).eq("commission_created", false);
+      if (item.source === "booking") query = query.in("status", ["pending", "cancelled"]).eq("commission_created", false);
       if (item.source === "website") query = query.in("status", ["received", "under_review", "rejected"]).is("lead_id", null);
       if (item.source === "guest") query = query.in("status", ["pending", "under_review", "contacted", "rejected"]).is("lead_id", null);
       if (item.source === "engine") query = query.in("status", ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"]).is("converted_booking_id", null).is("quotation_id", null).is("lead_id", null);
