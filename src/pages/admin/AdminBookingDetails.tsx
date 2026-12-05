@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,6 +18,7 @@ import {
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
   Pencil, Trash2, MessageCircle, ShieldAlert, BadgeCheck,
   Lock, Receipt, Award, Printer, Download, Phone, Mail, CreditCard,
+  PenLine, RotateCcw, Copy, RefreshCw, Clock, ExternalLink,
 } from 'lucide-react';
 
 
@@ -110,6 +111,13 @@ export default function AdminBookingDetails() {
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
+  const staffSignatureCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [staffSignerName, setStaffSignerName] = useState(profile?.full_name || '');
+  const [staffSignatureDrawn, setStaffSignatureDrawn] = useState(false);
+  const [staffSignatureDrawing, setStaffSignatureDrawing] = useState(false);
+  const [staffSignatureSaving, setStaffSignatureSaving] = useState(false);
+  const [signatureToken, setSignatureToken] = useState<any>(null);
+  const [signatureRequestCreating, setSignatureRequestCreating] = useState(false);
 
   const load = async () => {
     if (!id) return;
@@ -121,12 +129,49 @@ export default function AdminBookingDetails() {
       .maybeSingle();
     if (error) toast({ title: 'Failed to load booking', description: error.message, variant: 'destructive' });
     setBooking(data);
+    if (data) {
+      const { data: latestToken, error: tokenError } = await supabase
+        .from('signature_tokens')
+        .select('id,token,expires_at,used,completed_at,created_at')
+        .eq('booking_id', id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (tokenError) {
+        console.error('Unable to load booking signature session:', tokenError);
+        setSignatureToken(null);
+      } else {
+        setSignatureToken(latestToken);
+      }
+    } else {
+      setSignatureToken(null);
+    }
     setComment((data as any)?.discount_approval_comment || '');
     if (data) setEditDraft({ client_name: data.client_name || '', client_phone: data.client_phone || '', location: data.location || '', service_date: data.service_date || '', service_time: data.service_time || '', price: String(data.price ?? ''), size_sqm: data.size_sqm == null ? '' : String(data.size_sqm) });
     setLoading(false);
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+
+  useEffect(() => {
+    if (profile?.full_name && !staffSignerName) setStaffSignerName(profile.full_name);
+  }, [profile?.full_name, staffSignerName]);
+
+  useEffect(() => {
+    if (!booking || booking.staff_signature || booking.status !== 'completed') return;
+    const canvas = staffSignatureCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    canvas.width = Math.max(1, Math.floor(rect.width * 2));
+    canvas.height = 280;
+    context.scale(2, 2);
+    context.strokeStyle = '#172033';
+    context.lineWidth = 2;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+  }, [booking?.id, booking?.status, booking?.staff_signature]);
 
   useEffect(() => {
     if (!booking) return;
@@ -317,6 +362,170 @@ export default function AdminBookingDetails() {
     setCompletionDialogOpen(false);
     toast({ title: 'Booking completed and locked', description: 'The booking is now read-only. Any outstanding balance remains due for payment.' });
     await load();
+  };
+
+  const staffSignaturePointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  const startStaffSignature = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setStaffSignatureDrawing(true);
+    setStaffSignatureDrawn(true);
+    const context = event.currentTarget.getContext('2d');
+    if (!context) return;
+    const point = staffSignaturePointer(event);
+    context.beginPath();
+    context.moveTo(point.x, point.y);
+  };
+
+  const drawStaffSignature = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!staffSignatureDrawing) return;
+    event.preventDefault();
+    const context = event.currentTarget.getContext('2d');
+    if (!context) return;
+    const point = staffSignaturePointer(event);
+    context.lineTo(point.x, point.y);
+    context.stroke();
+  };
+
+  const clearStaffSignature = () => {
+    const canvas = staffSignatureCanvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    setStaffSignatureDrawn(false);
+  };
+
+  const saveStaffSignature = async () => {
+    if (!booking || !user || staffSignatureSaving || !staffSignatureDrawn) return;
+    if (booking.status !== 'completed') {
+      return toast({ title: 'Booking not completed', description: 'Staff sign-off is available only after the booking is marked completed.', variant: 'destructive' });
+    }
+    if (booking.staff_signature) return toast({ title: 'Staff signature already recorded', description: 'The original staff signature is locked and cannot be replaced.', variant: 'destructive' });
+    if (!staffSignerName.trim()) return toast({ title: 'Staff name required', description: 'Enter the name of the staff member signing this completion.', variant: 'destructive' });
+    const canvas = staffSignatureCanvasRef.current;
+    if (!canvas) return;
+    setStaffSignatureSaving(true);
+    const signedAt = new Date().toISOString();
+    const { data: updated, error } = await supabase
+      .from('bookings')
+      .update({
+        staff_signature: canvas.toDataURL('image/png'),
+        staff_signed_at: signedAt,
+        staff_signed_name: staffSignerName.trim().slice(0, 160),
+      } as any)
+      .eq('id', booking.id)
+      .is('staff_signature', null)
+      .select('id')
+      .maybeSingle();
+    setStaffSignatureSaving(false);
+    setStaffSignatureDrawing(false);
+    if (error) {
+      return toast({ title: 'Staff signature could not be saved', description: error.message, variant: 'destructive' });
+    }
+    if (!updated) {
+      await load();
+      return toast({ title: 'Signature already recorded', description: 'This booking already has a staff signature. The saved signature cannot be replaced.', variant: 'destructive' });
+    }
+    setBooking((current: any) => ({
+      ...current,
+      staff_signature: canvas.toDataURL('image/png'),
+      staff_signed_at: signedAt,
+      staff_signed_name: staffSignerName.trim().slice(0, 160),
+    }));
+    setStaffSignatureDrawn(false);
+    toast({ title: 'Staff sign-off saved', description: 'You can now create the customer signing request.' });
+    await load();
+  };
+
+  const createCustomerSignatureRequest = async () => {
+    if (!booking || !user || signatureRequestCreating) return;
+    if (booking.status !== 'completed' || !booking.staff_signature) {
+      return toast({ title: 'Staff sign-off required', description: 'Complete the staff signature before requesting the customer signature.', variant: 'destructive' });
+    }
+    if (booking.client_signature) {
+      return toast({ title: 'Customer already signed', description: 'This booking already has the customer signature.', variant: 'destructive' });
+    }
+    setSignatureRequestCreating(true);
+    try {
+      const now = new Date().toISOString();
+      let tokenRow = signatureToken;
+      if (!tokenRow?.token || tokenRow.used || tokenRow.completed_at || new Date(tokenRow.expires_at).getTime() <= Date.now()) {
+        const { data: activeTokens, error: lookupError } = await supabase
+          .from('signature_tokens')
+          .select('id,token,expires_at,used,completed_at,created_at')
+          .eq('booking_id', booking.id)
+          .eq('used', false)
+          .is('completed_at', null)
+          .gt('expires_at', now)
+          .order('created_at', { ascending: false })
+          .limit(1);
+        if (lookupError) throw lookupError;
+        tokenRow = activeTokens?.[0] || null;
+      }
+      if (!tokenRow) {
+        const token = crypto.randomUUID() + '-' + Date.now().toString(36);
+        const { data: created, error: createError } = await supabase
+          .from('signature_tokens')
+          .insert({
+            booking_id: booking.id,
+            token,
+            created_by: user.id,
+            client_id: booking.client_id || null,
+          })
+          .select('id,token,expires_at,used,completed_at,created_at')
+          .single();
+        if (createError) throw createError;
+        tokenRow = created;
+      }
+      setSignatureToken(tokenRow);
+      toast({ title: 'Customer signing link ready', description: 'The secure link is valid for 12 hours and can be shared with the customer.' });
+    } catch (error: any) {
+      toast({ title: 'Could not create signing request', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } finally {
+      setSignatureRequestCreating(false);
+    }
+  };
+
+  const customerSignatureUrl = signatureToken?.token
+    ? 'https://www.conceptcleaningservices.co.ke/sign?token=' + encodeURIComponent(signatureToken.token)
+    : '';
+
+  const copyCustomerSignatureUrl = async () => {
+    if (!customerSignatureUrl) return;
+    try {
+      await navigator.clipboard.writeText(customerSignatureUrl);
+      toast({ title: 'Signing link copied' });
+    } catch {
+      toast({ title: 'Copy unavailable', description: 'Select and copy the signing link manually.', variant: 'destructive' });
+    }
+  };
+
+  const shareCustomerSignatureOnWhatsApp = () => {
+    if (!customerSignatureUrl || !booking) return;
+    const rawPhone = String(booking.client_phone || '').replace(/[\\s()-]/g, '');
+    if (!rawPhone) return toast({ title: 'Customer phone number missing', variant: 'destructive' });
+    const phone = rawPhone.startsWith('+') ? rawPhone.slice(1) : rawPhone.startsWith('0') ? '254' + rawPhone.slice(1) : rawPhone.startsWith('254') ? rawPhone : '254' + rawPhone;
+    const message = [
+      'Hello ' + (booking.client_name || 'there') + ',',
+      '',
+      'Thank you for choosing Concept Cleaning Services.',
+      'Our team has completed and internally confirmed your service.',
+      'Please review your booking and sign to acknowledge service completion:',
+      customerSignatureUrl,
+      '',
+      'This secure link is valid for 12 hours and can only be completed once.',
+      'Thank you.',
+    ].join('\\n');
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
+  };
+
+  const refreshSignatureStatus = async () => {
+    await load();
+    toast({ title: 'Signing status refreshed' });
   };
 
   const openWhatsApp = () => {
@@ -536,6 +745,134 @@ export default function AdminBookingDetails() {
               </div>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Customer sign-off: staff signs in ERP; customer signs on the public website. */}
+      <Card className="border-indigo-200 shadow-sm">
+        <CardContent className="p-4 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2">
+              <div className="rounded-lg bg-indigo-50 p-2"><PenLine className="h-5 w-5 text-indigo-700" /></div>
+              <div>
+                <h2 className="font-semibold text-slate-800">Customer Sign-off</h2>
+                <p className="text-xs text-slate-500">Staff signs here in the ERP. The customer completes their confirmation on the website.</p>
+              </div>
+            </div>
+            <Button size="sm" variant="outline" onClick={refreshSignatureStatus}>
+              <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh status
+            </Button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Staff sign-off</p>
+                <Badge className={booking.staff_signature ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
+                  {booking.staff_signature ? 'Signed' : 'Pending'}
+                </Badge>
+              </div>
+              {booking.staff_signature ? (
+                <>
+                  <p className="text-sm font-medium text-slate-800">{booking.staff_signed_name || 'Staff member'}</p>
+                  <p className="text-xs text-slate-500">{booking.staff_signed_at ? format(new Date(booking.staff_signed_at), 'dd/MM/yyyy hh:mm a') : 'Time not recorded'}</p>
+                  <img src={booking.staff_signature} alt="Recorded staff signature" className="mt-2 h-12 max-w-full object-contain object-left border-t border-slate-100 pt-2" />
+                </>
+              ) : <p className="text-xs text-slate-500">The internal service confirmation has not yet been signed.</p>}
+            </div>
+            <div className="rounded-lg border border-slate-200 p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer sign-off</p>
+                <Badge className={booking.client_signature ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
+                  {booking.client_signature ? 'Signed' : 'Pending'}
+                </Badge>
+              </div>
+              {booking.client_signature ? (
+                <>
+                  <p className="text-sm font-medium text-slate-800">Customer confirmation received</p>
+                  <p className="text-xs text-slate-500">{booking.client_signed_at ? format(new Date(booking.client_signed_at), 'dd/MM/yyyy hh:mm a') : 'Time not recorded'}</p>
+                  <img src={booking.client_signature} alt="Recorded customer signature" className="mt-2 h-12 max-w-full object-contain object-left border-t border-slate-100 pt-2" />
+                </>
+              ) : <p className="text-xs text-slate-500">The customer has not signed the completion confirmation.</p>}
+              {signatureToken?.completed_at && (
+                <p className="pt-1 text-xs font-medium text-emerald-700">Feedback session completed {format(new Date(signatureToken.completed_at), 'dd/MM/yyyy hh:mm a')}</p>
+              )}
+              {booking.client_signature && signatureToken?.used && !signatureToken?.completed_at && (
+                <p className="pt-1 text-xs text-amber-700">Customer signed. Feedback is still pending or was skipped.</p>
+              )}
+            </div>
+          </div>
+
+          {!booking.staff_signature && (
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-800">Record internal staff signature</p>
+                <p className="text-xs text-slate-500">Only an administrator can record this signature. It becomes immutable after saving.</p>
+              </div>
+              {booking.status !== 'completed' ? (
+                <p className="text-sm text-amber-700">Mark this booking as completed before signing.</p>
+              ) : (
+                <>
+                  <label className="block space-y-1 text-xs font-medium text-slate-600">
+                    Staff member name
+                    <input value={staffSignerName} onChange={(event) => setStaffSignerName(event.target.value)} maxLength={160} placeholder="Enter staff member name" className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
+                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-600">Staff signature</p>
+                    <Button size="sm" variant="ghost" onClick={clearStaffSignature} disabled={staffSignatureSaving}>
+                      <RotateCcw className="h-3.5 w-3.5 mr-1" /> Clear
+                    </Button>
+                  </div>
+                  <div className="overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-white">
+                    <canvas
+                      ref={staffSignatureCanvasRef}
+                      className="block h-[140px] w-full touch-none"
+                      onPointerDown={startStaffSignature}
+                      onPointerMove={drawStaffSignature}
+                      onPointerUp={() => setStaffSignatureDrawing(false)}
+                      onPointerCancel={() => setStaffSignatureDrawing(false)}
+                    />
+                  </div>
+                  <p className="text-center text-xs text-slate-500">Sign using a mouse, stylus or finger.</p>
+                  <Button onClick={saveStaffSignature} disabled={!staffSignerName.trim() || !staffSignatureDrawn || staffSignatureSaving} className="w-full sm:w-auto">
+                    {staffSignatureSaving ? 'Saving staff signature…' : <><PenLine className="mr-2 h-4 w-4" /> Save Staff Signature</>}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+
+          {booking.staff_signature && !booking.client_signature && (
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3 space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-800">Customer signing request</p>
+                <p className="text-xs text-slate-600">The staff signature is recorded. Create or reuse the active customer link, then share it from the ERP.</p>
+              </div>
+              <Button onClick={createCustomerSignatureRequest} disabled={signatureRequestCreating || booking.status !== 'completed'} className="w-full sm:w-auto">
+                {signatureRequestCreating ? 'Preparing secure link…' : <><ExternalLink className="mr-2 h-4 w-4" /> Create / Reuse Customer Link</>}
+              </Button>
+              {customerSignatureUrl && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <Clock className="h-3.5 w-3.5" />
+                    Link expires {signatureToken?.expires_at ? format(new Date(signatureToken.expires_at), 'dd/MM/yyyy hh:mm a') : '12 hours after creation'}.
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input readOnly value={customerSignatureUrl} className="h-10 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-700" aria-label="Customer signing link" />
+                    <Button size="sm" variant="outline" onClick={copyCustomerSignatureUrl}><Copy className="mr-1 h-3.5 w-3.5" /> Copy</Button>
+                    <Button size="sm" onClick={shareCustomerSignatureOnWhatsApp}><MessageCircle className="mr-1 h-3.5 w-3.5" /> WhatsApp</Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {booking.client_signature && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+              <div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4" /> Both signatures recorded</div>
+              <p className="mt-1 text-xs">The customer has completed the website confirmation. The ERP record is up to date.</p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
