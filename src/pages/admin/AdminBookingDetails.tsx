@@ -480,6 +480,7 @@ export default function AdminBookingDetails() {
           .insert({
             booking_id: booking.id,
             token,
+            expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
             created_by: user.id,
             client_id: booking.client_id || null,
           })
@@ -489,7 +490,7 @@ export default function AdminBookingDetails() {
         tokenRow = created;
       }
       setSignatureToken(tokenRow);
-      toast({ title: 'Customer signing link ready', description: 'The secure link is valid for 12 hours and can be shared with the customer.' });
+      toast({ title: 'Customer signing link ready', description: 'The secure link is valid for 7 days and can be shared with the customer.' });
     } catch (error: any) {
       toast({ title: 'Could not create signing request', description: error?.message || 'Please try again.', variant: 'destructive' });
     } finally {
@@ -529,7 +530,7 @@ export default function AdminBookingDetails() {
       'Please review your booking and sign to acknowledge service completion:',
       customerSignatureUrl,
       '',
-      'This secure link is valid for 12 hours and can only be completed once.',
+      'This secure link is valid for 7 days and can only be completed once.',
       'Thank you.',
     ].join('\n');
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
@@ -867,7 +868,7 @@ export default function AdminBookingDetails() {
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     <Clock className="h-3.5 w-3.5" />
-                    Link expires {signatureToken?.expires_at ? format(new Date(signatureToken.expires_at), 'dd/MM/yyyy hh:mm a') : '12 hours after creation'}.
+                    Link expires {signatureToken?.expires_at ? format(new Date(signatureToken.expires_at), 'dd/MM/yyyy hh:mm a') : '7 days after creation'}.
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input readOnly value={customerSignatureUrl} className="h-10 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-700" aria-label="Customer signing link" />
