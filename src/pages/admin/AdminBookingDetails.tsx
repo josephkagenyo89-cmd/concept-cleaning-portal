@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,6 +13,7 @@ import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import { downloadCustomerBooking } from '@/lib/customerDownloads';
+import StaffSignatureDialog from '@/components/booking/StaffSignatureDialog';
 import {
   ArrowLeft, Plus, Save, FileText, CheckCircle2, MoreHorizontal, Bell,
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
@@ -109,6 +110,10 @@ export default function AdminBookingDetails() {
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [staffSignatureDialogOpen, setStaffSignatureDialogOpen] = useState(false);
+  const [signatureRequestSending, setSignatureRequestSending] = useState(false);
+  const signatureWhatsAppWindowRef = useRef<Window | null>(null);
+  const signatureRequestProcessingRef = useRef(false);
   const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
 
   const load = async () => {
@@ -319,6 +324,128 @@ export default function AdminBookingDetails() {
     await load();
   };
 
+  const normalizeSignatureWhatsAppPhone = (raw: string): string | null => {
+    let digits = String(raw || '').replace(/\\D/g, '');
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (digits.startsWith('0')) digits = '254' + digits.slice(1);
+    else if (!digits.startsWith('254') && digits.length === 9) digits = '254' + digits;
+    return /^\\d{10,15}$/.test(digits) ? digits : null;
+  };
+
+  const closeSignatureWhatsAppWindow = () => {
+    const target = signatureWhatsAppWindowRef.current;
+    if (target && !target.closed) target.close();
+    signatureWhatsAppWindowRef.current = null;
+  };
+
+  const prepareClientSignatureWhatsApp = async (targetWindow: Window) => {
+    if (!booking || !user) {
+      if (!targetWindow.closed) targetWindow.close();
+      signatureWhatsAppWindowRef.current = null;
+      return;
+    }
+
+    setSignatureRequestSending(true);
+    try {
+      const token = crypto.randomUUID() + '-' + Date.now().toString(36);
+      const { error: tokenError } = await supabase.from('signature_tokens').insert({
+        booking_id: booking.id,
+        token,
+        created_by: user.id,
+      } as any);
+      if (tokenError) throw tokenError;
+
+      const signUrl = 'https://concept-cleaning-portal.vercel.app/sign?token=' + encodeURIComponent(token);
+      const message = encodeURIComponent(
+        'Hello ' + (booking.client_name || 'Client') + ',\\n\\n' +
+        'Thank you for choosing Concept Cleaning Services.\\n\\n' +
+        'Your cleaning service has been marked as completed. Kindly review the service details, sign to acknowledge completion, and share your feedback using this secure link:\\n\\n' +
+        signUrl + '\\n\\n' +
+        'The link is valid for 12 hours. After signing, you will be invited to leave a review.\\n\\n' +
+        'Thank you.'
+      );
+      if (targetWindow.closed) throw new Error('The WhatsApp window was closed before the request could be opened.');
+      targetWindow.location.href = 'https://wa.me/' + normalizeSignatureWhatsAppPhone(booking.client_phone) + '?text=' + message;
+      signatureWhatsAppWindowRef.current = null;
+
+      // This records preparation of the request; WhatsApp still requires the administrator
+      // to review the pre-filled message and press Send.
+      await supabase.from('audit_logs').insert({
+        admin_id: user.id,
+        action: 'client_signature_request_prepared',
+        target_type: 'booking',
+        target_id: booking.id,
+        details: { channel: 'whatsapp', link_expires_in_hours: 12 },
+      });
+      toast({
+        title: 'Signature request prepared',
+        description: 'WhatsApp has opened with the client message. Review it and tap Send to deliver the signature and review link.',
+      });
+      await load();
+    } catch (err: any) {
+      if (!targetWindow.closed) targetWindow.close();
+      signatureWhatsAppWindowRef.current = null;
+      toast({
+        title: 'Could not prepare signature request',
+        description: err?.message || 'Please try again. Your staff signature, if already saved, remains recorded.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSignatureRequestSending(false);
+    }
+  };
+
+  const startClientSignatureRequest = () => {
+    if (!booking || !user) return;
+    if (booking.status !== 'completed') {
+      toast({ title: 'Booking must be completed first', description: 'Complete and lock the booking before requesting the client signature.', variant: 'destructive' });
+      return;
+    }
+    if (booking.client_signature) {
+      toast({ title: 'Client has already signed', description: 'This booking already has a client signature.' });
+      return;
+    }
+    const phone = normalizeSignatureWhatsAppPhone(booking.client_phone || '');
+    if (!phone) {
+      toast({ title: 'Valid client phone required', description: 'Add a valid WhatsApp number to the booking before requesting the signature.', variant: 'destructive' });
+      return;
+    }
+
+    // Open a tab synchronously from the click so the browser does not block the
+    // WhatsApp hand-off after the staff signature has been saved asynchronously.
+    const targetWindow = window.open('about:blank', '_blank');
+    if (!targetWindow) {
+      toast({ title: 'Allow pop-ups to continue', description: 'Please allow pop-ups for the ERP, then click Request Client Signature again.', variant: 'destructive' });
+      return;
+    }
+    signatureWhatsAppWindowRef.current = targetWindow;
+
+    if (!booking.staff_signature) {
+      setStaffSignatureDialogOpen(true);
+      return;
+    }
+    void prepareClientSignatureWhatsApp(targetWindow);
+  };
+
+  const handleStaffSignatureSaved = async () => {
+    signatureRequestProcessingRef.current = true;
+    const targetWindow = signatureWhatsAppWindowRef.current;
+    try {
+      await load();
+      if (!targetWindow || targetWindow.closed) {
+        signatureWhatsAppWindowRef.current = null;
+        toast({
+          title: 'Staff signature saved',
+          description: 'The WhatsApp tab was closed. Click Request Client Signature again to prepare the client message.',
+        });
+        return;
+      }
+      await prepareClientSignatureWhatsApp(targetWindow);
+    } finally {
+      signatureRequestProcessingRef.current = false;
+    }
+  };
+
   const openWhatsApp = () => {
     const phone = String(booking?.client_phone || '').replace(/\D/g, '');
     if (!phone) return toast({ title: 'No client phone number', variant: 'destructive' });
@@ -426,6 +553,10 @@ export default function AdminBookingDetails() {
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Booking Completed
           </Button>}
           {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed & Locked</Badge>}
+          {booking.status === 'completed' && !booking.client_signature && <Button size="sm" variant="outline" onClick={startClientSignatureRequest} disabled={signatureRequestSending || staffSignatureDialogOpen} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+            <MessageCircle className="h-3.5 w-3.5 mr-1" /> {signatureRequestSending ? 'Preparing WhatsApp…' : booking.staff_signature ? 'Request Client Signature' : 'Staff Sign & Request Signature'}
+          </Button>}
+          {booking.client_signature && <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200"><CheckCircle2 className="h-3 w-3 mr-1" /> Client Signed</Badge>}
 
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Invoice
@@ -815,6 +946,17 @@ export default function AdminBookingDetails() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <StaffSignatureDialog
+        bookingId={booking.id}
+        open={staffSignatureDialogOpen}
+        onOpenChange={(open) => {
+          setStaffSignatureDialogOpen(open);
+          if (!open && !signatureRequestProcessingRef.current) closeSignatureWhatsAppWindow();
+        }}
+        onSigned={handleStaffSignatureSaved}
+        hasClientSignature={!!booking.client_signature}
+      />
 
       <Dialog open={completionDialogOpen} onOpenChange={(open) => { if (!completing) setCompletionDialogOpen(open); }}>
         <DialogContent className="max-w-md">
