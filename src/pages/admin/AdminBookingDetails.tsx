@@ -402,20 +402,17 @@ export default function AdminBookingDetails() {
       toast({ title: 'Booking must be completed first', description: 'Complete and lock the booking before requesting the client signature.', variant: 'destructive' });
       return;
     }
-    if (booking.client_signature) {
-      toast({ title: 'Client has already signed', description: 'This booking already has a client signature.' });
-      return;
-    }
-    const phone = normalizeSignatureWhatsAppPhone(booking.client_phone || '');
-    if (!phone) {
+    const needsClientSignature = !booking.client_signature;
+    const phone = needsClientSignature ? normalizeSignatureWhatsAppPhone(booking.client_phone || '') : null;
+    if (needsClientSignature && !phone) {
       toast({ title: 'Valid client phone required', description: 'Add a valid WhatsApp number to the booking before requesting the signature.', variant: 'destructive' });
       return;
     }
 
     // Open a tab synchronously from the click so the browser does not block the
     // WhatsApp hand-off after the staff signature has been saved asynchronously.
-    const targetWindow = window.open('about:blank', '_blank');
-    if (!targetWindow) {
+    const targetWindow = needsClientSignature ? window.open('about:blank', '_blank') : null;
+    if (needsClientSignature && !targetWindow) {
       toast({ title: 'Allow pop-ups to continue', description: 'Please allow pop-ups for the ERP, then click Request Client Signature again.', variant: 'destructive' });
       return;
     }
@@ -425,7 +422,7 @@ export default function AdminBookingDetails() {
       setStaffSignatureDialogOpen(true);
       return;
     }
-    void prepareClientSignatureWhatsApp(targetWindow);
+    if (targetWindow) void prepareClientSignatureWhatsApp(targetWindow);
   };
 
   const handleStaffSignatureSaved = async () => {
@@ -433,6 +430,11 @@ export default function AdminBookingDetails() {
     const targetWindow = signatureWhatsAppWindowRef.current;
     try {
       await load();
+      if (booking.client_signature) {
+        closeSignatureWhatsAppWindow();
+        toast({ title: 'Staff signature saved', description: 'Both signatures are now recorded. The booking can proceed to certificate review.' });
+        return;
+      }
       if (!targetWindow || targetWindow.closed) {
         signatureWhatsAppWindowRef.current = null;
         toast({
@@ -554,8 +556,8 @@ export default function AdminBookingDetails() {
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Booking Completed
           </Button>}
           {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed & Locked</Badge>}
-          {booking.status === 'completed' && !booking.client_signature && <Button size="sm" variant="outline" onClick={startClientSignatureRequest} disabled={signatureRequestSending || staffSignatureDialogOpen} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-            <MessageCircle className="h-3.5 w-3.5 mr-1" /> {signatureRequestSending ? 'Preparing WhatsApp…' : booking.staff_signature ? 'Request Client Signature' : 'Staff Sign & Request Signature'}
+          {booking.status === 'completed' && (!booking.client_signature || !booking.staff_signature) && <Button size="sm" variant="outline" onClick={startClientSignatureRequest} disabled={signatureRequestSending || staffSignatureDialogOpen} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+            <MessageCircle className="h-3.5 w-3.5 mr-1" /> {signatureRequestSending ? 'Preparing WhatsApp…' : booking.client_signature ? 'Staff Sign' : booking.staff_signature ? 'Request Client Signature' : 'Staff Sign & Request Signature'}
           </Button>}
           {booking.client_signature && <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200"><CheckCircle2 className="h-3 w-3 mr-1" /> Client Signed</Badge>}
 
