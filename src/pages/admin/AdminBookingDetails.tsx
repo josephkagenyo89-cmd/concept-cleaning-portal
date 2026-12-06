@@ -13,6 +13,7 @@ import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import { downloadCustomerBooking } from '@/lib/customerDownloads';
+import { saveDocumentRecord } from '@/lib/documentSaver';
 import {
   ArrowLeft, Plus, Save, FileText, CheckCircle2, MoreHorizontal, Bell,
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
@@ -102,6 +103,9 @@ export default function AdminBookingDetails() {
   const [serviceCatalog, setServiceCatalog] = useState<any[]>([]);
   const [newServiceId, setNewServiceId] = useState('');
   const [paymentInvoice, setPaymentInvoice] = useState<any>(null);
+  const [linkedInvoice, setLinkedInvoice] = useState<any>(null);
+  const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
+  const [invoiceGenerating, setInvoiceGenerating] = useState(false);
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash' | 'bank'>('mpesa');
@@ -555,20 +559,115 @@ export default function AdminBookingDetails() {
     window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query), '_blank');
   };
 
-  const openInvoice = () => navigate('/admin/erp/invoices');
+  const openBookingInvoice = async () => {
+    if (!booking) return;
+    const { data, error } = await supabase.from('invoices').select('*')
+      .eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) return toast({ title: 'Unable to load booking invoice', description: error.message, variant: 'destructive' });
+    setLinkedInvoice(data || null);
+    setInvoiceDialogOpen(true);
+  };
+
+  const createBookingInvoice = async () => {
+    if (!booking || !user) return;
+    if (booking.discount_approval_status === 'pending') {
+      return toast({ title: 'Discount approval required', description: 'Approve or reject the requested discount before generating the invoice.', variant: 'destructive' });
+    }
+    if (booking.discount_approval_status === 'rejected') {
+      return toast({ title: 'Discount was rejected', description: 'Update the booking discount before generating an invoice.', variant: 'destructive' });
+    }
+    setInvoiceGenerating(true);
+    try {
+      const { data: existing, error: lookupError } = await supabase.from('invoices').select('*')
+        .eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing) {
+        setLinkedInvoice(existing);
+        toast({ title: 'Invoice already exists', description: existing.invoice_number + ' · ' + String(existing.payment_status).replace(/_/g, ' ') });
+        return;
+      }
+      const { data: invoiceNumberData, error: numberError } = await supabase.rpc('next_invoice_number' as any);
+      if (numberError) throw numberError;
+      const invoiceNumber = (invoiceNumberData as string) || ('CCS-INV-' + Date.now());
+      const serviceNames = lineItems.map((item: any) => item.name || item.serviceName).filter(Boolean);
+      const invoiceLines = (booking.line_items || []).map((item: any) => ({
+        name: item.name || item.serviceName || 'Cleaning service',
+        description: item.description || '',
+        quantity: Number(item.quantity || 1),
+        unitPrice: Number(item.unitPrice ?? item.unit_price ?? item.price ?? 0),
+        total: Number(item.total ?? item.amount ?? 0),
+      }));
+      const salespersonName = booking.salesperson_name || booking.created_by_name || profile?.full_name || 'Admin';
+      const salespersonRole = booking.salesperson_role || booking.created_by_role || 'admin';
+      const invoicePayload = {
+        invoice_number: invoiceNumber,
+        client_name: booking.client_name,
+        client_phone: booking.client_phone || null,
+        client_id: booking.client_id || null,
+        booking_id: booking.id,
+        service: serviceNames.join(', ') || booking.services?.name || 'Cleaning Service',
+        amount: totals.grand,
+        date: new Date().toISOString().slice(0, 10),
+        due_date: null,
+        payment_status: 'pending_approval',
+        notes: 'Generated from booking ' + bookingNo,
+        created_by: user.id,
+        line_items: invoiceLines,
+        subtotal: totals.subtotal,
+        discount_amount: totals.approved ? totals.discountAmount : 0,
+        discount_reason: booking.discount_reason || null,
+        salesperson_id: booking.salesperson_id || null,
+        salesperson_name: salespersonName,
+        salesperson_role: salespersonRole,
+      };
+      const { data: created, error: createError } = await supabase.from('invoices').insert(invoicePayload as any).select('*').single();
+      if (createError) throw createError;
+      await saveDocumentRecord({
+        documentType: 'invoice',
+        documentNumber: invoiceNumber,
+        dateCreated: format(new Date(), 'PPP'),
+        createdBy: salespersonName,
+        createdByRole: salespersonRole,
+        clientName: booking.client_name,
+        clientPhone: booking.client_phone || undefined,
+        clientLocation: booking.location || undefined,
+        lineItems: invoiceLines.map((item: any) => ({ name: item.name, description: item.description || undefined, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total })),
+        totalAmount: totals.grand,
+        subtotal: totals.subtotal,
+        discountAmount: invoicePayload.discount_amount,
+        discountReason: booking.discount_reason || undefined,
+        paymentStatus: 'Pending Approval',
+        notes: invoicePayload.notes,
+        createdById: user.id,
+        bookingId: booking.id,
+        clientId: booking.client_id || undefined,
+        status: 'draft',
+      });
+      setLinkedInvoice(created);
+      toast({ title: 'Invoice generated', description: invoiceNumber + ' has been submitted for approval. Payment can be recorded once approved.' });
+    } catch (error: any) {
+      toast({ title: 'Invoice generation failed', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } finally {
+      setInvoiceGenerating(false);
+    }
+  };
+
+  const openInvoice = () => openBookingInvoice();
 
   const openRecordPayment = async () => {
     if (!booking) return;
     const { data: invoice, error } = await supabase.from('invoices').select('id,invoice_number,amount,payment_status,booking_id').eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (error) return toast({ title: 'Unable to check booking invoice', description: error.message, variant: 'destructive' });
     if (!invoice) {
-      toast({ title: 'No invoice linked to this booking', description: 'Create or generate the booking invoice before recording a payment.', variant: 'destructive' });
-      navigate('/admin/erp/invoices');
+      setLinkedInvoice(null);
+      setInvoiceDialogOpen(true);
+      toast({ title: 'Generate the booking invoice first', description: 'The invoice will remain in its normal approval workflow.' });
       return;
     }
     if (!['approved', 'partial'].includes(invoice.payment_status)) {
       toast({ title: 'Invoice is not ready for payment', description: invoice.payment_status === 'pending_approval' ? 'The invoice must be approved first in the Approval Centre.' : 'Invoice status: ' + invoice.payment_status, variant: 'destructive' });
-      if (invoice.payment_status === 'pending_approval') navigate('/admin/approval-centre');
+      setLinkedInvoice(invoice);
+      setInvoiceDialogOpen(true);
       return;
     }
     const { data: history, error: historyError } = await supabase.from('invoice_payments').select('id,amount,payment_method,payment_reference,payment_date,approval_status,created_at').eq('invoice_id', invoice.id).order('created_at', { ascending: false });
@@ -1188,6 +1287,37 @@ export default function AdminBookingDetails() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={invoiceDialogOpen} onOpenChange={setInvoiceDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Booking Invoice</DialogTitle></DialogHeader>
+          {linkedInvoice ? (
+            <div className="space-y-3 text-sm">
+              <div className="rounded-md border bg-muted/40 p-3 space-y-1">
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Invoice</span><strong>{linkedInvoice.invoice_number}</strong></div>
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Amount</span><strong>KES {fmt(Number(linkedInvoice.amount || 0))}</strong></div>
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Status</span><StatusPill status={linkedInvoice.payment_status || 'pending_approval'} /></div>
+              </div>
+              {linkedInvoice.payment_status === 'pending_approval' && <p className="text-xs text-muted-foreground">This invoice is awaiting the existing accounting approval. Payment can be recorded here after it is approved; the approval workflow remains unchanged.</p>}
+              {['approved', 'partial'].includes(linkedInvoice.payment_status) && <Button className="w-full" onClick={() => { setInvoiceDialogOpen(false); openRecordPayment(); }}>Record Payment</Button>}
+              {linkedInvoice.payment_status === 'paid' && <p className="text-xs text-emerald-700">This invoice is fully paid.</p>}
+            </div>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <div className="rounded-md border bg-muted/40 p-3 space-y-1">
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Booking</span><strong>{bookingNo}</strong></div>
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Client</span><strong>{booking.client_name}</strong></div>
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Invoice total</span><strong>KES {fmt(totals.grand)}</strong></div>
+              </div>
+              <p className="text-xs text-muted-foreground">The invoice will be linked to this booking and submitted through the same independent accounting approval process. It will not mark any payment as received.</p>
+              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0}>
+                {invoiceGenerating ? 'Generating invoice…' : 'Generate Booking Invoice'}
+              </Button>
+            </div>
+          )}
+          <DialogFooter><Button variant="outline" onClick={() => setInvoiceDialogOpen(false)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={completionDialogOpen} onOpenChange={(open) => { if (!completing) setCompletionDialogOpen(open); }}>
         <DialogContent className="max-w-md">
