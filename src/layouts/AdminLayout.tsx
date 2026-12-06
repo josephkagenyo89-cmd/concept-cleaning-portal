@@ -3,7 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
-  LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck,
+  LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck, Package,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
   Settings2, Award, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown,
