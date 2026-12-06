@@ -71,7 +71,7 @@ export default function AdminCentralBookings() {
     setLoading(true);
     setError("");
     const [bookingResult, websiteResult, guestResult, engineResult] = await Promise.all([
-      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,status,created_at,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
+      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,amount_paid,status,created_at,archived_at,archive_reason,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("guest_service_requests").select("id,request_reference,request_type,service_name,customer_name,customer_phone,location,preferred_date,preferred_time,estimated_amount,status,created_at,lead_id").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("booking_engine_requests").select("id,request_number,status,requested_date,requested_time,service_location,customer_notes,original_customer_request,created_at,submitted_at,converted_booking_id,quotation_id,lead_id,customer:clients(full_name,phone),booking_engine_request_items(quantity,services(name,category))").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
@@ -108,7 +108,23 @@ export default function AdminCentralBookings() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return items.filter((item) => {
-      const sourceMatch = view === "all" || (view === "attention" ? item.attention === 0 : item.source === view);
+      const isArchived = item.source === "booking" && !!item.original.archived_at;
+      const total = Number(item.original.price || 0);
+      const paid = Number(item.original.amount_paid || 0);
+      const paymentCategory = paid >= total && total > 0 ? "paid" : paid > 0 ? "partial" : "unpaid";
+      const sourceMatch = view === "all"
+        ? !isArchived
+        : view === "attention"
+          ? !isArchived && item.attention === 0
+          : view === "archived"
+            ? isArchived
+            : view === "completed_paid"
+              ? item.source === "booking" && !isArchived && item.status === "completed" && paymentCategory === "paid"
+              : view === "completed_partial"
+                ? item.source === "booking" && !isArchived && item.status === "completed" && paymentCategory === "partial"
+                : view === "completed_unpaid"
+                  ? item.source === "booking" && !isArchived && item.status === "completed" && paymentCategory === "unpaid"
+                  : item.source === view;
       const searchable = [item.reference, item.name, item.phone, item.location, item.service, item.status].filter(Boolean).join(" ").toLowerCase();
       return sourceMatch && (!term || searchable.includes(term));
     });
@@ -176,7 +192,11 @@ export default function AdminCentralBookings() {
         <Select value={view} onValueChange={setView}>
           <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All records</SelectItem>
+            <SelectItem value="all">All active records</SelectItem>
+            <SelectItem value="completed_paid">Completed · Paid</SelectItem>
+            <SelectItem value="completed_partial">Completed · Partially Paid</SelectItem>
+            <SelectItem value="completed_unpaid">Completed · Unpaid</SelectItem>
+            <SelectItem value="archived">Archived bookings</SelectItem>
             <SelectItem value="attention">Needs attention first</SelectItem>
             <SelectItem value="booking">Operational bookings</SelectItem>
             <SelectItem value="website">Website requests</SelectItem>
