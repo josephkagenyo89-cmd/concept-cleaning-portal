@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { CalendarDays, ExternalLink, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, ExternalLink, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -66,6 +66,7 @@ export default function AdminCentralBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [archivingKey, setArchivingKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -141,6 +142,52 @@ export default function AdminCentralBookings() {
     if (item.source === "website") return ["received", "under_review", "rejected"].includes(item.status) && !item.original.lead_id;
     if (item.source === "guest") return ["pending", "under_review", "contacted", "rejected"].includes(item.status) && !item.original.lead_id;
     return ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"].includes(item.status) && !item.original.converted_booking_id && !item.original.quotation_id && !item.original.lead_id;
+  };
+
+  const archiveBooking = async (item: QueueItem) => {
+    if (item.source !== "booking" || item.original.archived_at) return;
+    const confirmed = window.confirm("Archive " + item.reference + " for " + (item.name || "this customer") + "? The booking and all linked records will be preserved and can be restored later.");
+    if (!confirmed) return;
+    setArchivingKey(item.id);
+    setError("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Your admin session could not be verified. Please sign in again.");
+      const { data, error: archiveError } = await (supabase as any).from("bookings").update({
+        archived_at: new Date().toISOString(),
+        archive_reason: "Manually archived by administrator",
+        archived_by_user_id: authData.user.id,
+      }).eq("id", item.id).is("archived_at", null).select("id").maybeSingle();
+      if (archiveError) throw archiveError;
+      if (!data) throw new Error("This booking is already archived or has changed. Refresh and try again.");
+      await load();
+    } catch (err: any) {
+      setError("Could not archive " + item.reference + ": " + (err?.message || "Unknown error"));
+    } finally {
+      setArchivingKey(null);
+    }
+  };
+
+  const restoreBooking = async (item: QueueItem) => {
+    if (item.source !== "booking" || !item.original.archived_at) return;
+    const confirmed = window.confirm("Restore " + item.reference + " to active bookings? Its booking ID and linked records will remain unchanged.");
+    if (!confirmed) return;
+    setArchivingKey(item.id);
+    setError("");
+    try {
+      const { data, error: restoreError } = await (supabase as any).from("bookings").update({
+        archived_at: null,
+        archive_reason: null,
+      }).eq("id", item.id).not("archived_at", "is", null).select("id").maybeSingle();
+      if (restoreError) throw restoreError;
+      if (!data) throw new Error("This booking is no longer archived. Refresh and try again.");
+      await load();
+    } catch (err: any) {
+      setError("Could not restore " + item.reference + ": " + (err?.message || "Unknown error"));
+    } finally {
+      setArchivingKey(null);
+    }
   };
 
   const deleteItem = async (item: QueueItem) => {
@@ -228,7 +275,7 @@ export default function AdminCentralBookings() {
                     </div>
                     {item.source === "website" && String(item.original.instructions || "").toUpperCase().includes("SYSTEM TEST ONLY") && <Badge variant="destructive">TEST RECORD — DO NOT CONTACT</Badge>}
                   </div>
-                  <div className="flex shrink-0 gap-2"><Button size="sm" onClick={() => openItem(item)}><ExternalLink className="mr-2 h-4 w-4" />View Details</Button>{canDelete(item) && <Button size="sm" variant="destructive" onClick={() => deleteItem(item)} disabled={deletingKey === item.source + ":" + item.id}><Trash2 className="mr-2 h-4 w-4" />{deletingKey === item.source + ":" + item.id ? "Deleting…" : "Delete"}</Button>}</div>
+                  <div className="flex shrink-0 flex-wrap gap-2"><Button size="sm" onClick={() => openItem(item)}><ExternalLink className="mr-2 h-4 w-4" />View Details</Button>{item.source === "booking" && (item.original.archived_at ? <Button size="sm" variant="outline" onClick={() => restoreBooking(item)} disabled={archivingKey === item.id}><ArchiveRestore className="mr-2 h-4 w-4" />{archivingKey === item.id ? "Restoring…" : "Restore"}</Button> : <Button size="sm" variant="outline" onClick={() => archiveBooking(item)} disabled={archivingKey === item.id}><Archive className="mr-2 h-4 w-4" />{archivingKey === item.id ? "Archiving…" : "Archive"}</Button>)}{item.source !== "booking" && canDelete(item) && <Button size="sm" variant="destructive" onClick={() => deleteItem(item)} disabled={deletingKey === item.source + ":" + item.id}><Trash2 className="mr-2 h-4 w-4" />{deletingKey === item.source + ":" + item.id ? "Deleting…" : "Delete"}</Button>}</div>
                 </div>
               </CardContent>
             </Card>
