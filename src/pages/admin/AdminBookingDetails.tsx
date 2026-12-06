@@ -14,6 +14,8 @@ import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import { downloadCustomerBooking } from '@/lib/customerDownloads';
 import { saveDocumentRecord } from '@/lib/documentSaver';
+import { downloadDocumentPdf } from '@/lib/documentPdf';
+import { generateServiceCertificate, downloadCertificate, CertificateRecord } from '@/lib/serviceCertificates';
 import {
   ArrowLeft, Plus, Save, FileText, CheckCircle2, MoreHorizontal, Bell,
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
@@ -106,6 +108,11 @@ export default function AdminBookingDetails() {
   const [linkedInvoice, setLinkedInvoice] = useState<any>(null);
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
   const [invoiceGenerating, setInvoiceGenerating] = useState(false);
+  const [documentsDialogOpen, setDocumentsDialogOpen] = useState(false);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+  const [bookingReceipts, setBookingReceipts] = useState<any[]>([]);
+  const [bookingCertificates, setBookingCertificates] = useState<CertificateRecord[]>([]);
+  const [certificateGenerating, setCertificateGenerating] = useState(false);
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash' | 'bank'>('mpesa');
@@ -696,8 +703,67 @@ export default function AdminBookingDetails() {
     await load();
   };
   const openQuotation = () => navigate('/admin/quotations');
-  const openReceipt = () => navigate('/admin/documents');
-  const openCertificate = () => navigate('/admin/certificates');
+  const openBookingDocuments = async () => {
+    if (!booking) return;
+    setDocumentsLoading(true);
+    setDocumentsDialogOpen(true);
+    const [receiptResult, certificateResult] = await Promise.all([
+      supabase.from('documents').select('*').eq('booking_id', booking.id).eq('document_type', 'receipt').order('created_at', { ascending: false }),
+      (supabase as any).from('service_certificates').select('*').eq('booking_id', booking.id).order('created_at', { ascending: false }),
+    ]);
+    setDocumentsLoading(false);
+    if (receiptResult.error) toast({ title: 'Could not load receipts', description: receiptResult.error.message, variant: 'destructive' });
+    else setBookingReceipts(receiptResult.data || []);
+    if (certificateResult.error) toast({ title: 'Could not load certificates', description: certificateResult.error.message, variant: 'destructive' });
+    else setBookingCertificates((certificateResult.data || []) as CertificateRecord[]);
+  };
+
+  const downloadBookingReceipt = (doc: any) => {
+    const items = Array.isArray(doc.line_items) && doc.line_items.length
+      ? doc.line_items.map((item: any) => ({
+          name: item.name || item.serviceName || 'Service',
+          description: item.description || undefined,
+          quantity: item.quantity || 1,
+          unitPrice: Number(item.unitPrice ?? item.unit_price ?? 0),
+          total: Number(item.total ?? doc.amount ?? 0),
+        }))
+      : [{ name: doc.service_name || 'Cleaning service', quantity: doc.quantity || 1, unitPrice: Number(doc.unit_price || doc.amount || 0), total: Number(doc.amount || 0) }];
+    downloadDocumentPdf({
+      documentType: 'receipt',
+      documentNumber: doc.document_number,
+      dateCreated: format(new Date(doc.created_at), 'PPP'),
+      createdBy: doc.created_by_name || profile?.full_name || 'Admin',
+      createdByRole: doc.created_by_role || 'admin',
+      clientName: doc.client_name || booking.client_name,
+      clientPhone: doc.client_phone || booking.client_phone || undefined,
+      clientLocation: doc.client_location || booking.location || undefined,
+      lineItems: items,
+      totalAmount: Number(doc.amount || 0),
+      paymentStatus: doc.payment_status || 'Paid',
+    });
+  };
+
+  const generateBookingCertificate = async () => {
+    if (!booking || !user) return;
+    setCertificateGenerating(true);
+    const result = await generateServiceCertificate({
+      bookingId: booking.id,
+      generatedById: user.id,
+      generatedByName: profile?.full_name || 'Administrator',
+      generatedByRole: profile?.role || 'admin',
+    });
+    setCertificateGenerating(false);
+    if (!result.ok || !result.certificate) {
+      toast({ title: 'Certificate not generated', description: result.reason || 'Check payment and sign-off requirements.', variant: 'destructive' });
+      return;
+    }
+    setBookingCertificates((current) => [result.certificate!, ...current]);
+    downloadCertificate(result.certificate);
+    toast({ title: 'Service certificate generated', description: result.certificate.certificate_number });
+  };
+
+  const openReceipt = () => openBookingDocuments();
+  const openCertificate = () => openBookingDocuments();
   if (loading) {
     return <div className="p-6 text-sm text-muted-foreground">Loading booking…</div>;
   }
@@ -1287,6 +1353,40 @@ export default function AdminBookingDetails() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={documentsDialogOpen} onOpenChange={setDocumentsDialogOpen}>
+        <DialogContent className="max-w-xl max-h-[85dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Booking Documents</DialogTitle></DialogHeader>
+          {documentsLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading booking documents…</p> : (
+            <div className="space-y-4">
+              <section className="space-y-2">
+                <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Payment Receipts</h3><Badge variant="outline">{bookingReceipts.length}</Badge></div>
+                {bookingReceipts.length === 0 ? <p className="rounded-md border p-3 text-xs text-muted-foreground">No receipt is available yet. A receipt should appear here after the related payment has been approved.</p> : bookingReceipts.map((doc: any) => (
+                  <div key={doc.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
+                    <div className="min-w-0"><p className="text-sm font-medium">{doc.document_number}</p><p className="text-xs text-muted-foreground">KES {fmt(Number(doc.amount || 0))} · {doc.created_at ? format(new Date(doc.created_at), 'dd MMM yyyy') : '—'}</p></div>
+                    <Button size="sm" variant="outline" onClick={() => downloadBookingReceipt(doc)}><Download className="mr-1 h-3.5 w-3.5" />PDF</Button>
+                  </div>
+                ))}
+              </section>
+              <Separator />
+              <section className="space-y-2">
+                <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Service Certificates</h3><Badge variant="outline">{bookingCertificates.length}</Badge></div>
+                {bookingCertificates.length === 0 ? <p className="rounded-md border p-3 text-xs text-muted-foreground">No service certificate has been issued for this booking.</p> : bookingCertificates.map((cert) => (
+                  <div key={cert.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
+                    <div className="min-w-0"><p className="text-sm font-medium">{cert.certificate_number}</p><p className="text-xs text-muted-foreground">{cert.date_created ? format(new Date(cert.date_created), 'dd MMM yyyy') : '—'}</p></div>
+                    <Button size="sm" variant="outline" onClick={() => downloadCertificate(cert)}><Download className="mr-1 h-3.5 w-3.5" />PDF</Button>
+                  </div>
+                ))}
+                <Button className="w-full" onClick={generateBookingCertificate} disabled={certificateGenerating || booking.status !== 'completed' || Number(booking.amount_paid || 0) < totals.grand}>
+                  {certificateGenerating ? 'Generating certificate…' : 'Generate Service Certificate'}
+                </Button>
+                <p className="text-[11px] text-muted-foreground">Certificate generation continues to require completed service, approved full payment and the existing staff/customer sign-off checks.</p>
+              </section>
+            </div>
+          )}
+          <DialogFooter><Button variant="outline" onClick={() => setDocumentsDialogOpen(false)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={invoiceDialogOpen} onOpenChange={setInvoiceDialogOpen}>
         <DialogContent className="max-w-lg">
