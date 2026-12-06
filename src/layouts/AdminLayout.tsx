@@ -91,6 +91,8 @@ const moduleGroups = [
       { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
       { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
       { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
+      { to: '/admin/website/shop-products', icon: Package, label: 'Shop Products & Inventory' },
+      { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders' },
       { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Services & Packages' },
       { to: '/admin/website/content', icon: Globe, label: 'Website Content' },
     ],
