@@ -36,6 +36,7 @@ const moduleGroups = [
     prefix: '/admin',
     items: [
       { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
+      { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
       { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
       { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
