@@ -45,6 +45,7 @@ const moduleGroups = [
       { to: '/admin/agents', icon: Users, label: 'Agents' },
       { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
       { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
+      { to: '/admin/rewards', icon: Award, label: 'Customer Rewards' },
       { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
       { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
     ],
@@ -82,6 +83,7 @@ const moduleGroups = [
       { to: '/admin/accounting/accounting-periods', label: 'Accounting Periods' },
       { to: '/admin/accounting/accounting-settings', label: 'Accounting Settings' },
       { to: '/admin/accounting/approvals', label: 'Accounting Approvals' },
+      { to: '/admin/procurement', label: 'Procurement & Suppliers' },
     ],
   },
   {
