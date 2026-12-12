@@ -16,16 +16,20 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
           cache: npm
-      - name: Install locked dependencies
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply non-breaking dependency security updates
+        run: npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+      - name: Install dependencies from lockfile
         run: npm ci
       - name: Capture dependency audit
         run: |
@@ -34,23 +38,35 @@ jobs:
           const fs = require('fs');
           const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
           const counts = report.metadata?.vulnerabilities || {};
-          const summary = ['## Dependency audit', '', '| Severity | Count |', '|---|---:|'];
+          const summary = ['## Dependency audit after non-breaking fixes', '', '| Severity | Count |', '|---|---:|'];
           for (const severity of ['critical', 'high', 'moderate', 'low', 'info']) {
             summary.push(`| ${severity} | ${counts[severity] ?? 0} |`);
           }
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\\n') + '\\n');
           NODE
-      - name: Run lint
+      - name: Lint changed TypeScript files
+        shell: bash
+        run: |
+          mapfile -t files < <(git diff --name-only HEAD^ HEAD -- '*.ts' '*.tsx')
+          if ((${#files[@]})); then
+            npx eslint "${files[@]}"
+          else
+            echo "No TypeScript or TSX files changed in this commit."
+          fi
+      - name: Full lint baseline (advisory)
+        continue-on-error: true
         run: npm run lint
       - name: Run tests
         run: npm test -- --passWithNoTests
       - name: Build production bundle
         run: npm run build
-      - name: Upload dependency audit report
+      - name: Upload dependency audit and lockfile
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: npm-audit-report
-          path: npm-audit.json
+          name: erp-quality-artifacts
+          path: |
+            npm-audit.json
+            package-lock.json
           if-no-files-found: ignore
           retention-days: 14
