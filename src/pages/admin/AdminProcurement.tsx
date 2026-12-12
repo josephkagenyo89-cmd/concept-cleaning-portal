@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { generateLpoNumber } from "@/lib/numbering";
+import { generateLpoNumber } from "@/lib/procurementNumbering";
 
 const AdminProcurement = () => {
   const [lpos, setLpos] = useState<any[]>([]);
