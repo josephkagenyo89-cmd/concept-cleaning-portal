@@ -82,12 +82,16 @@ jobs:
           PR_BRANCH: ${{ github.head_ref }}
         run: |
           if ! git diff --quiet -- package-lock.json; then
+            cp package-lock.json /tmp/generated-package-lock.json
+            AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" fetch origin "$PR_BRANCH"
+            git checkout -B "$PR_BRANCH" FETCH_HEAD
+            cp /tmp/generated-package-lock.json package-lock.json
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
             git commit -m "chore: refresh dependency lockfile"
-            AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin "HEAD:$PR_BRANCH"
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin "$PR_BRANCH"
           else
             echo "Dependency lockfile is already synchronized."
           fi
