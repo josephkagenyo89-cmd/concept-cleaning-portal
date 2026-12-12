@@ -8,35 +8,56 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { generateLpoNumber } from "@/lib/procurementNumbering";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  parseProcurementLpos,
+  parseProcurementSuppliers,
+  type ProcurementApprovalStatus,
+  type ProcurementLpo,
+  type ProcurementLpoForm,
+  type ProcurementLpoItem,
+  type ProcurementSupplier,
+  type ProcurementSupplierForm,
+} from "@/lib/procurementTypes";
 
 const AdminProcurement = () => {
   const { user } = useAuth();
-  const [lpos, setLpos] = useState<any[]>([]);
-  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [lpos, setLpos] = useState<ProcurementLpo[]>([]);
+  const [suppliers, setSuppliers] = useState<ProcurementSupplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [showLpoForm, setShowLpoForm] = useState(false);
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [tab, setTab] = useState<"lpos" | "suppliers">("lpos");
-  const [lpoForm, setLpoForm] = useState({ supplier_id: "", items: [{ description: "", qty: 1, unit_price: 0 }], notes: "" });
-  const [supplierForm, setSupplierForm] = useState({ name: "", phone: "", email: "", address: "" });
+  const [lpoForm, setLpoForm] = useState<ProcurementLpoForm>({ supplier_id: "", items: [{ description: "", qty: 1, unit_price: 0 }], notes: "" });
+  const [supplierForm, setSupplierForm] = useState<ProcurementSupplierForm>({ name: "", phone: "", email: "", address: "" });
 
   const load = async () => {
     const [l, s] = await Promise.all([
       supabase.from("lpos" as any).select("*, suppliers(name)").order("created_at", { ascending: false }),
       supabase.from("suppliers" as any).select("*").order("name"),
     ]);
-    setLpos(l.data ?? []);
-    setSuppliers(s.data ?? []);
-    setLoading(false);
+    if (l.error || s.error) {
+      toast.error(l.error?.message || s.error?.message || "Unable to load procurement records.");
+      setLoading(false);
+      return;
+    }
+    try {
+      setLpos(parseProcurementLpos(l.data));
+      setSuppliers(parseProcurementSuppliers(s.data));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Procurement records could not be read.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
 
   const addItem = () => setLpoForm({ ...lpoForm, items: [...lpoForm.items, { description: "", qty: 1, unit_price: 0 }] });
   const removeItem = (i: number) => setLpoForm({ ...lpoForm, items: lpoForm.items.filter((_, idx) => idx !== i) });
-  const updateItem = (i: number, field: string, value: any) => {
-    const items = [...lpoForm.items];
-    (items[i] as any)[field] = value;
+  const updateItem = (i: number, field: keyof ProcurementLpoItem, value: string | number) => {
+    const items = lpoForm.items.map((item, index) =>
+      index === i ? { ...item, [field]: value } : item
+    );
     setLpoForm({ ...lpoForm, items });
   };
 
@@ -45,6 +66,10 @@ const AdminProcurement = () => {
   const saveLpo = async () => {
     if (!lpoForm.supplier_id) { toast.error("Select a supplier"); return; }
     const lpoNum = await generateLpoNumber();
+    if (lpoForm.items.some((item) => !item.description.trim() || !Number.isFinite(item.qty) || item.qty <= 0 || !Number.isFinite(item.unit_price) || item.unit_price < 0)) {
+      toast.error("Enter a description, a quantity greater than zero and a valid unit price for every item.");
+      return;
+    }
     const { error } = await supabase.from("lpos" as any).insert({
       lpo_number: lpoNum,
       supplier_id: lpoForm.supplier_id,
@@ -69,8 +94,12 @@ const AdminProcurement = () => {
     load();
   };
 
-  const updateApproval = async (id: string, status: string) => {
-    const update: any = { approval_status: status };
+  const updateApproval = async (id: string, status: ProcurementApprovalStatus) => {
+    const update: { approval_status: ProcurementApprovalStatus; approved_by: string | null; approved_at: string | null } = {
+      approval_status: status,
+      approved_by: null,
+      approved_at: null,
+    };
     if (status === "approved") {
       update.approved_by = user?.id ?? null;
       update.approved_at = new Date().toISOString();
@@ -78,8 +107,12 @@ const AdminProcurement = () => {
       update.approved_by = null;
       update.approved_at = null;
     }
-    await supabase.from("lpos" as any).update(update).eq("id", id);
-    setLpos(lpos.map((l) => (l.id === id ? { ...l, ...update } : l)));
+    const { error } = await supabase.from("lpos" as any).update(update).eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setLpos((current) => current.map((l) => (l.id === id ? { ...l, approval_status: status } : l)));
     toast.success(`LPO ${status}`);
   };
 
@@ -183,7 +216,7 @@ const AdminProcurement = () => {
                 {lpos.map((l) => (
                   <tr key={l.id}>
                     <td className="p-3 font-mono text-xs">{l.lpo_number}</td>
-                    <td className="p-3">{(l.suppliers as any)?.name ?? "—"}</td>
+                    <td className="p-3">{l.suppliers?.name ?? "—"}</td>
                     <td className="p-3 font-semibold">KES {Number(l.total_amount).toLocaleString()}</td>
                     <td className="p-3">
                       <Select value={l.approval_status} onValueChange={(v) => updateApproval(l.id, v)}>
