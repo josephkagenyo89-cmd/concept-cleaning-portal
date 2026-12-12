@@ -1,0 +1,97 @@
+name: Quality checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Apply non-breaking dependency security updates
+        run: timeout 180s npm audit fix --package-lock-only --ignore-scripts --no-fund --fetch-retries=0 --fetch-timeout=60000 || echo 'Audit fix timed out or could not resolve all advisories; full audit is retained below.'
+      - name: Install dependencies from lockfile
+        run: npm ci
+      - name: Capture dependency audit
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=commonjs <<'NODE'
+          const fs = require('fs');
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities || {};
+          const summary = ['## Dependency audit after non-breaking fixes', '', '| Severity | Count |', '|---|---:|'];
+          for (const severity of ['critical', 'high', 'moderate', 'low', 'info']) {
+            summary.push(`| ${severity} | ${counts[severity] ?? 0} |`);
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\\n') + '\\n');
+          NODE
+      - name: Lint changed TypeScript files
+        shell: bash
+        run: |
+          mapfile -t files < <(git diff --name-only HEAD^ HEAD -- '*.ts' '*.tsx')
+          if ((${#files[@]})); then
+            npx eslint "${files[@]}"
+          else
+            echo "No TypeScript or TSX files changed in this commit."
+          fi
+      - name: Full lint baseline (advisory)
+        continue-on-error: true
+        run: npm run lint
+      - name: Run tests
+        run: npm test -- --passWithNoTests
+      - name: Build production bundle
+        run: npm run build
+      - name: Upload dependency audit and lockfile
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: erp-quality-artifacts
+          path: |
+            npm-audit.json
+            package-lock.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Commit regenerated lockfile to this maintenance PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'chore/quality-gates'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            cp package-lock.json /tmp/generated-package-lock.json
+            AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" fetch origin "$PR_BRANCH"
+            git checkout -B "$PR_BRANCH" FETCH_HEAD
+            cp /tmp/generated-package-lock.json package-lock.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: refresh dependency lockfile"
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin "$PR_BRANCH"
+          else
+            echo "Dependency lockfile is already synchronized."
+          fi
