@@ -95,6 +95,14 @@ export default function AdminJobOperations() {
     const current = (assignmentMap.get(booking.id) || [])
       .sort((a, b) => (a.assignment_role === "primary" ? -1 : 1) - (b.assignment_role === "primary" ? -1 : 1))
       .map((row) => row.employee_id);
+    // Preserve an existing single-assignee link when upgrading older booking records.
+    if (!current.length && (booking.assigned_to_user_id || booking.assigned_to_name)) {
+      const legacyEmployee = employees.find((employee) =>
+        (booking.assigned_to_user_id && employee.user_id === booking.assigned_to_user_id) ||
+        (booking.assigned_to_name && displayName(employee) === booking.assigned_to_name)
+      );
+      if (legacyEmployee) current.push(legacyEmployee.id);
+    }
     setSelectedEmployeeIds(current);
   };
 
