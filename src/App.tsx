@@ -59,6 +59,7 @@ const AdminQuotations = lazy(() => import("@/pages/admin/AdminQuotations"));
 const AdminDocuments = lazy(() => import("@/pages/admin/AdminDocuments"));
 const AdminClients = lazy(() => import("@/pages/admin/AdminClients"));
 const AdminLeads = lazy(() => import("@/pages/admin/AdminLeads"));
+const AdminCrmTasks = lazy(() => import("@/pages/admin/AdminCrmTasks"));
 const AdminLeadProfile = lazy(() => import("@/pages/admin/AdminLeadProfile"));
 const AdminClientProfile = lazy(() => import("@/pages/admin/AdminClientProfile"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
@@ -124,6 +125,7 @@ function AdminGate() {
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />
         <Route path="leads" element={<AdminLeads />} />
+        <Route path="crm-tasks" element={<AdminCrmTasks />} />
         <Route path="website-requests" element={<Navigate to="/admin/bookings" replace />} />
         <Route path="guest-requests" element={<Navigate to="/admin/bookings" replace />} />
         <Route path="customer-account-verification" element={<AdminCustomerAccountVerification />} />
