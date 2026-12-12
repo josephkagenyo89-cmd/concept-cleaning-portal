@@ -25,8 +25,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
-        run: npm ci
+      - name: Regenerate dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Apply non-breaking dependency security updates
         run: npm audit fix --package-lock-only --ignore-scripts --no-fund || true
       - name: Install dependencies from lockfile
