@@ -90,6 +90,7 @@ const moduleGroups = [
     icon: Globe,
     prefix: '/admin/website',
     items: [
+      { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Portfolio & Project Gallery' },
       { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
       { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
       { to: '/admin/website/shop-products', icon: Package, label: 'Shop Products & Inventory' },
