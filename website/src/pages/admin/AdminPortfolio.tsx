@@ -198,7 +198,7 @@ const AdminPortfolio = () => {
       location: item.location_label ?? "",
       before_image_url: item.before_image_url ?? "",
       after_image_url: item.after_image_url ?? "",
-      featured: item.sort_order === 1,
+      featured: item.sort_order < 0,
     });
     setEditingId(item.id);
     setShowForm(true);
@@ -213,7 +213,7 @@ const AdminPortfolio = () => {
   };
 
   const toggleFeatured = async (item: any) => {
-    const nextOrder = item.sort_order === 1 ? 0 : 1;
+    const nextOrder = item.sort_order < 0 ? 0 : -1;
     const { error } = await supabase.from("portfolio_posts").update({ sort_order: nextOrder }).eq("id", item.id);
     if (error) { toast.error("Could not update featured status."); return; }
     setItems((current) => current.map((post) => post.id === item.id ? { ...post, sort_order: nextOrder } : post));
@@ -285,8 +285,8 @@ const AdminPortfolio = () => {
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <Button variant="ghost" size="sm" onClick={() => void toggleFeatured(item)} title={item.sort_order === 1 ? "Unfeature" : "Feature"}>
-                {item.sort_order === 1 ? <Star className="w-4 h-4 text-amber-500 fill-amber-500" /> : <StarOff className="w-4 h-4" />}
+              <Button variant="ghost" size="sm" onClick={() => void toggleFeatured(item)} title={item.sort_order < 0 ? "Unfeature" : "Feature"}>
+                {item.sort_order < 0 ? <Star className="w-4 h-4 text-amber-500 fill-amber-500" /> : <StarOff className="w-4 h-4" />}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => handleEdit(item)} className="text-xs">Edit</Button>
               <Button variant="ghost" size="sm" onClick={() => void handleDelete(item.id)} className="text-destructive"><Trash2 className="w-4 h-4" /></Button>
