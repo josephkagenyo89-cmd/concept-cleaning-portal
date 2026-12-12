@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -102,6 +102,13 @@ export default function AdminLayout() {
   const { signOut, isAdmin, isSuperAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const [workspace, setWorkspace] = useState<'erp' | 'website'>(
+    location.pathname.startsWith('/admin/website') ? 'website' : 'erp'
+  );
+  useEffect(() => {
+    setWorkspace(location.pathname.startsWith('/admin/website') ? 'website' : 'erp');
+  }, [location.pathname]);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   useEffect(() => {
     const activeGroup = moduleGroups.find((group) =>
@@ -160,7 +167,35 @@ export default function AdminLayout() {
           </div>
         </div>
 
+        {/* Workspace switch: ERP operations and website administration share this authenticated ERP session. */}
+        <div className="px-3 py-3 border-b border-sidebar-border">
+          <p className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-[0.15em] text-sidebar-foreground/60">Management workspace</p>
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-sidebar-accent/60 p-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={workspace === 'erp' ? 'default' : 'ghost'}
+              className="h-9 gap-1.5 px-2 text-xs"
+              aria-pressed={workspace === 'erp'}
+              onClick={() => { setWorkspace('erp'); navigate('/admin'); setSidebarOpen(false); }}
+            >
+              <Building2 className="h-3.5 w-3.5" /> ERP
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={workspace === 'website' ? 'default' : 'ghost'}
+              className="h-9 gap-1.5 px-2 text-xs"
+              aria-pressed={workspace === 'website'}
+              onClick={() => { setWorkspace('website'); navigate('/admin/website/content'); setSidebarOpen(false); }}
+            >
+              <Globe className="h-3.5 w-3.5" /> Website
+            </Button>
+          </div>
+        </div>
+
         <nav className="flex-1 flex flex-col gap-0.5 px-3 py-3 mt-14 md:mt-0 overflow-y-auto">
+          {workspace === 'erp' && <>
           <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Main</p>
           {navItems.map(({ to, icon: Icon, label, end }) => (
             <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
@@ -170,7 +205,7 @@ export default function AdminLayout() {
             </NavLink>
           ))}
 
-          {isSuperAdmin && (
+          {isSuperAdmin && workspace === 'erp' && (
             <NavLink to="/admin/system-monitoring" onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                 isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
@@ -178,8 +213,9 @@ export default function AdminLayout() {
             </NavLink>
           )}
 
-          <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Modules</p>
-          {moduleGroups.map(({ key, label, icon: Icon, prefix, items }) => {
+          </>}
+          <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">{workspace === 'website' ? 'Website Modules' : 'ERP Modules'}</p>
+          {moduleGroups.filter(({ key }) => workspace === 'website' ? key === 'website' : key !== 'website').map(({ key, label, icon: Icon, prefix, items }) => {
             const expanded = Boolean(expandedGroups[key]);
             const active = items.some((item) =>
               location.pathname === item.to || location.pathname.startsWith(item.to + '/')
