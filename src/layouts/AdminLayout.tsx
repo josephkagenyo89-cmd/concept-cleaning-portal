@@ -52,6 +52,16 @@ const moduleGroups = [
     ],
   },
   {
+    key: 'operations',
+    label: 'Operations',
+    icon: ClipboardCheck,
+    prefix: '/admin/operations',
+    items: [
+      { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
+      { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
+    ],
+  },
+  {
     key: 'hr',
     label: 'HR',
     icon: Briefcase,
