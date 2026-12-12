@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck, Package,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Award, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown,
+  Settings2, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Gift,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -36,6 +36,7 @@ const moduleGroups = [
     prefix: '/admin',
     items: [
       { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
+      { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
       { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
       { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
@@ -45,6 +46,9 @@ const moduleGroups = [
       { to: '/admin/agents', icon: Users, label: 'Agents' },
       { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
       { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
+      { to: '/admin/customer-rewards', icon: Gift, label: 'Customer Rewards' },
+      { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
+      { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
     ],
   },
   {
@@ -80,6 +84,7 @@ const moduleGroups = [
       { to: '/admin/accounting/accounting-periods', label: 'Accounting Periods' },
       { to: '/admin/accounting/accounting-settings', label: 'Accounting Settings' },
       { to: '/admin/accounting/approvals', label: 'Accounting Approvals' },
+      { to: '/admin/procurement', label: 'Procurement & Suppliers' },
     ],
   },
   {
@@ -88,11 +93,10 @@ const moduleGroups = [
     icon: Globe,
     prefix: '/admin/website',
     items: [
-      { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
+      { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Portfolio & Project Gallery' },
       { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
       { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
       { to: '/admin/website/shop-products', icon: Package, label: 'Shop Products & Inventory' },
-      { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders' },
       { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Services & Packages' },
       { to: '/admin/website/content', icon: Globe, label: 'Website Content' },
     ],

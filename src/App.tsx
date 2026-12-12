@@ -30,6 +30,7 @@ const AdminCustomerAccountVerification = lazy(() => import("@/pages/admin/AdminC
 const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
 const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
 const WebsiteContentAdmin = lazy(() => import("@/pages/admin/WebsiteContentAdmin"));
+const WebsitePortfolioAdmin = lazy(() => import("@/pages/admin/WebsitePortfolioAdmin"));
 const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
 const WebsiteShopProducts = lazy(() => import("@/pages/admin/WebsiteShopProducts"));
 const WebsiteShopOrders = lazy(() => import("@/pages/admin/WebsiteShopOrders"));
@@ -40,6 +41,8 @@ const AdminAgents = lazy(() => import("@/pages/admin/AdminAgents"));
 const AdminCommissions = lazy(() => import("@/pages/admin/AdminCommissions"));
 const AdminPayouts = lazy(() => import("@/pages/admin/AdminPayouts"));
 const AdminServices = lazy(() => import("@/pages/admin/AdminServices"));
+const AdminProcurement = lazy(() => import("@/pages/admin/AdminProcurement"));
+const AdminCustomerRewards = lazy(() => import("@/pages/admin/AdminCustomerRewards"));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
 const SystemMonitoring = lazy(() => import("@/pages/admin/SystemMonitoring"));
 const AdminNotices = lazy(() => import("@/pages/admin/AdminNotices"));
@@ -56,6 +59,7 @@ const AdminQuotations = lazy(() => import("@/pages/admin/AdminQuotations"));
 const AdminDocuments = lazy(() => import("@/pages/admin/AdminDocuments"));
 const AdminClients = lazy(() => import("@/pages/admin/AdminClients"));
 const AdminLeads = lazy(() => import("@/pages/admin/AdminLeads"));
+const AdminCrmTasks = lazy(() => import("@/pages/admin/AdminCrmTasks"));
 const AdminLeadProfile = lazy(() => import("@/pages/admin/AdminLeadProfile"));
 const AdminClientProfile = lazy(() => import("@/pages/admin/AdminClientProfile"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
@@ -115,10 +119,13 @@ function AdminGate() {
         <Route path="commissions" element={<AdminCommissions />} />
         <Route path="payouts" element={<AdminPayouts />} />
         <Route path="services" element={<AdminServices />} />
+        <Route path="procurement" element={<AdminProcurement />} />
+        <Route path="customer-rewards" element={<AdminCustomerRewards />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="system-monitoring" element={<SuperAdminGate />} />
         <Route path="leads/:id" element={<AdminLeadProfile />} />
         <Route path="leads" element={<AdminLeads />} />
+        <Route path="crm-tasks" element={<AdminCrmTasks />} />
         <Route path="website-requests" element={<Navigate to="/admin/bookings" replace />} />
         <Route path="guest-requests" element={<Navigate to="/admin/bookings" replace />} />
         <Route path="customer-account-verification" element={<AdminCustomerAccountVerification />} />
@@ -128,6 +135,7 @@ function AdminGate() {
         <Route path="website/shop-orders" element={<WebsiteShopOrders />} />
         <Route path="website/catalogue" element={<WebsiteCatalogueAdmin />} />
         <Route path="website/content" element={<WebsiteContentAdmin />} />
+        <Route path="website/portfolio" element={<WebsitePortfolioAdmin />} />
         <Route path="clients" element={<AdminClients />} />
         <Route path="clients/:id" element={<AdminClientProfile />} />
         <Route path="notices" element={<AdminNotices />} />
