@@ -219,7 +219,11 @@ const AdminProcurement = () => {
                     <td className="p-3">{l.suppliers?.name ?? "—"}</td>
                     <td className="p-3 font-semibold">KES {Number(l.total_amount).toLocaleString()}</td>
                     <td className="p-3">
-                      <Select value={l.approval_status} onValueChange={(v) => updateApproval(l.id, v)}>
+                      <Select value={l.approval_status} onValueChange={(v) => {
+                        if (v === "pending" || v === "approved" || v === "rejected") {
+                          updateApproval(l.id, v);
+                        }
+                      }}>
                         <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {["pending", "approved", "rejected"].map((s) => <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>)}
