@@ -20,8 +20,8 @@ const AdminProcurement = () => {
 
   const load = async () => {
     const [l, s] = await Promise.all([
-      supabase.from("lpos").select("*, suppliers(name)").order("created_at", { ascending: false }),
-      supabase.from("suppliers").select("*").order("name"),
+      supabase.from("lpos" as any).select("*, suppliers(name)").order("created_at", { ascending: false }),
+      supabase.from("suppliers" as any).select("*").order("name"),
     ]);
     setLpos(l.data ?? []);
     setSuppliers(s.data ?? []);
@@ -43,7 +43,7 @@ const AdminProcurement = () => {
   const saveLpo = async () => {
     if (!lpoForm.supplier_id) { toast.error("Select a supplier"); return; }
     const lpoNum = await generateLpoNumber();
-    const { error } = await supabase.from("lpos").insert({
+    const { error } = await supabase.from("lpos" as any).insert({
       lpo_number: lpoNum,
       supplier_id: lpoForm.supplier_id,
       items: lpoForm.items,
@@ -59,7 +59,7 @@ const AdminProcurement = () => {
 
   const saveSupplier = async () => {
     if (!supplierForm.name) { toast.error("Name required"); return; }
-    const { error } = await supabase.from("suppliers").insert(supplierForm);
+    const { error } = await supabase.from("suppliers" as any).insert(supplierForm);
     if (error) { toast.error(error.message); return; }
     toast.success("Supplier added");
     setShowSupplierForm(false);
@@ -76,7 +76,7 @@ const AdminProcurement = () => {
       update.approved_by = null;
       update.approved_at = null;
     }
-    await supabase.from("lpos").update(update).eq("id", id);
+    await supabase.from("lpos" as any).update(update).eq("id", id);
     setLpos(lpos.map((l) => (l.id === id ? { ...l, ...update } : l)));
     toast.success(`LPO ${status}`);
   };
@@ -120,7 +120,7 @@ const AdminProcurement = () => {
                   <p className="text-xs text-muted-foreground">{s.phone} · {s.email}</p>
                 </div>
                 <Button variant="ghost" size="sm" className="text-destructive" onClick={async () => {
-                  await supabase.from("suppliers").delete().eq("id", s.id);
+                  await supabase.from("suppliers" as any).delete().eq("id", s.id);
                   load();
                   toast.success("Deleted");
                 }}><Trash2 className="w-4 h-4" /></Button>
@@ -193,7 +193,7 @@ const AdminProcurement = () => {
                     </td>
                     <td className="p-3">
                       <Button variant="ghost" size="sm" className="text-destructive" onClick={async () => {
-                        await supabase.from("lpos").delete().eq("id", l.id);
+                        await supabase.from("lpos" as any).delete().eq("id", l.id);
                         load();
                       }}><Trash2 className="w-4 h-4" /></Button>
                     </td>
