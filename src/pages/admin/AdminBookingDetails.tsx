@@ -21,7 +21,7 @@ import {
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
   Pencil, Trash2, MessageCircle, ShieldAlert, BadgeCheck,
   Lock, Receipt, Award, Printer, Download, Phone, Mail, CreditCard,
-  PenLine, RotateCcw, Copy, RefreshCw, Clock, ExternalLink,
+  PenLine, RotateCcw, Copy, RefreshCw, Clock, ExternalLink, Users,
 } from 'lucide-react';
 
 
@@ -96,6 +96,7 @@ export default function AdminBookingDetails() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const [booking, setBooking] = useState<any>(null);
+  const [bookingTeam, setBookingTeam] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
   const [comment, setComment] = useState('');
@@ -142,6 +143,17 @@ export default function AdminBookingDetails() {
     if (error) toast({ title: 'Failed to load booking', description: error.message, variant: 'destructive' });
     setBooking(data);
     if (data) {
+      const { data: teamRows, error: teamError } = await (supabase as any)
+        .from('booking_employee_assignments')
+        .select('id, assignment_role, employees(full_name, first_name, last_name, employee_code, phone)')
+        .eq('booking_id', id)
+        .order('assignment_role', { ascending: true });
+      if (teamError) {
+        console.error('Unable to load booking field team:', teamError);
+        setBookingTeam([]);
+      } else {
+        setBookingTeam(teamRows || []);
+      }
       const { data: latestToken, error: tokenError } = await supabase
         .from('signature_tokens')
         .select('id,token,expires_at,used,completed_at,created_at')
@@ -156,6 +168,7 @@ export default function AdminBookingDetails() {
         setSignatureToken(latestToken);
       }
     } else {
+      setBookingTeam([]);
       setSignatureToken(null);
     }
     setComment((data as any)?.discount_approval_comment || '');
@@ -1117,6 +1130,33 @@ export default function AdminBookingDetails() {
           <Field label="Contact" value={booking.site_contact_name || booking.client_name || '—'} />
           <Field label="Contact Phone" value={booking.site_contact_phone || booking.client_phone || '—'} />
           <Button size="sm" variant="outline" onClick={openLocation} className="w-full mt-2 border-blue-200 text-blue-700 hover:bg-blue-50">View Location</Button>
+        </SectionCard>
+
+        <SectionCard icon={Users} title="Assigned Field Team">
+          {bookingTeam.length ? (
+            <div className="space-y-2">
+              {bookingTeam.map((row: any) => {
+                const employee = row.employees || {};
+                const name = employee.full_name || [employee.first_name, employee.last_name].filter(Boolean).join(' ');
+                return (
+                  <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border p-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{name || 'Employee'}</p>
+                      <p className="text-xs text-muted-foreground">{employee.employee_code || ''}{employee.phone ? ' · ' + employee.phone : ''}</p>
+                    </div>
+                    <Badge variant={row.assignment_role === 'primary' ? 'default' : 'secondary'}>
+                      {row.assignment_role === 'primary' ? 'Lead' : 'Support'}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">{booking.assigned_to_name || 'No field team assigned yet.'}</p>
+          )}
+          <Button asChild size="sm" variant="outline" className="w-full mt-2">
+            <Link to="/admin/operations">Open Job Operations</Link>
+          </Button>
         </SectionCard>
 
         <SectionCard icon={CalIcon} title="Booking Information">
