@@ -57,9 +57,8 @@ jobs:
           else
             echo "No TypeScript or TSX files changed in this commit."
           fi
-      - name: Full lint baseline (advisory)
-        continue-on-error: true
-        run: npm run lint
+      - name: Enforce lint debt baseline
+        run: npm run lint:baseline
       - name: Run tests
         run: npm test -- --passWithNoTests
       - name: Build production bundle

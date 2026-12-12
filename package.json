@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint:baseline": "node scripts/check-lint-baseline.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.5.7",
