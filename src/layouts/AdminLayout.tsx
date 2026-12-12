@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck, Package,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown,
+  Settings2, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Gift,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -45,6 +45,7 @@ const moduleGroups = [
       { to: '/admin/agents', icon: Users, label: 'Agents' },
       { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
       { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
+      { to: '/admin/customer-rewards', icon: Gift, label: 'Customer Rewards' },
       { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
       { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
     ],
