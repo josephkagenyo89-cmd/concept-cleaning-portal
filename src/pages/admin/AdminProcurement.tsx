@@ -71,7 +71,7 @@ const AdminProcurement = () => {
 
   const updateApproval = async (id: string, status: string) => {
     const update: any = { approval_status: status };
-    if (status === "Approved") {
+    if (status === "approved") {
       update.approved_by = user?.id ?? null;
       update.approved_at = new Date().toISOString();
     } else {
