@@ -66,6 +66,9 @@ async function compressToWebP(file: File): Promise<File> {
     }
 
     if (!best) throw new Error("Image compression failed.");
+    if (best.size > TARGET_IMAGE_BYTES) {
+      throw new Error("This photo could not be reduced to 30 KB. Please choose a smaller or less detailed image.");
+    }
     return new File([best], `${slugify(file.name.replace(/\.[^.]+$/, "")) || "portfolio-image"}.webp`, {
       type: "image/webp", lastModified: Date.now(),
     });
