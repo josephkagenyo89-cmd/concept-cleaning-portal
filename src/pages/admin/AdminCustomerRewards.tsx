@@ -56,8 +56,6 @@ export default function AdminCustomerRewards() {
     if (status === "issued") {
       update.issued_by = user?.id ?? null;
       update.issued_at = now;
-      update.approved_by = item.status === "approved" ? undefined : user?.id ?? null;
-      update.approved_at = item.status === "approved" ? undefined : now;
     }
     if (status === "rejected" || status === "cancelled") {
       update.approved_by = null;
