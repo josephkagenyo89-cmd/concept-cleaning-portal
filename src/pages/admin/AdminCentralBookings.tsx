@@ -10,6 +10,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 
 type QueueSource = "booking" | "website" | "guest" | "engine";
+type QueueItemRecord = {
+  archived_at?: string | null;
+  price?: number | null;
+  amount_paid?: number | null;
+  commission_created?: boolean | null;
+  instructions?: string | null;
+  lead_id?: string | null;
+  converted_booking_id?: string | null;
+  quotation_id?: string | null;
+};
+
 type QueueItem = {
   id: string;
   source: QueueSource;
@@ -23,7 +34,7 @@ type QueueItem = {
   createdAt: string;
   attention: number;
   attentionLabel: string;
-  original: any;
+  original: QueueItemRecord;
 };
 
 const priorityFor = (source: QueueSource, status: string) => {
