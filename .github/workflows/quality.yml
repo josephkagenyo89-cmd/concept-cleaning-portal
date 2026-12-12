@@ -32,7 +32,7 @@ jobs:
       - name: Regenerate dependency lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Apply non-breaking dependency security updates
-        run: npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+        run: timeout 180s npm audit fix --package-lock-only --ignore-scripts --no-fund --fetch-retries=0 --fetch-timeout=60000 || echo 'Audit fix timed out or could not resolve all advisories; full audit is retained below.'
       - name: Install dependencies from lockfile
         run: npm ci
       - name: Capture dependency audit
