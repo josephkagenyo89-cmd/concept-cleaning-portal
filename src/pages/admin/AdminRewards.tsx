@@ -6,7 +6,7 @@ import { MessageCircle, Gift } from "lucide-react";
 import { toast } from "sonner";
 const whatsappLink = (message: string) => `https://wa.me/254796563741?text=${encodeURIComponent(message)}`;
 const rewardWhatsappMessage = (name: string, items: string[]) =>
-  `Hello ${name}, thank you for choosing Concept Cleaning Services 🎉\\n\\nYou have received the following FREE cleaning products:\\n\\n${items.map((item) => `✅ ${item}`).join("\\n")}\\n\\nWe appreciate your support!`;
+  `Hello ${name}, thank you for choosing Concept Cleaning Services 🎉\n\nYou have received the following FREE cleaning products:\n\n${items.map((item) => `✅ ${item}`).join("\n")}\n\nWe appreciate your support!`;
 
 const AdminRewards = () => {
   const [rewards, setRewards] = useState<any[]>([]);
@@ -25,7 +25,7 @@ const AdminRewards = () => {
   }, []);
 
   const updateStatus = async (id: string, status: string) => {
-    await supabase.from("rewards").update({ status }).eq("id", id);
+    await supabase.from("rewards" as any).update({ status }).eq("id", id);
     setRewards((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
     toast.success(`Reward marked as ${status}`);
   };
