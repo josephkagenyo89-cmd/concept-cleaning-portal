@@ -611,60 +611,63 @@ export type Database = {
       }
       portfolio_posts: {
         Row: {
-          after_image_url: string | null
-          before_image_url: string | null
-          booking_id: string | null
-          category: string
-          client_id: string | null
-          created_at: string
-          description: string | null
-          featured: boolean
           id: string
-          location: string | null
           title: string
+          slug: string
+          summary: string | null
+          content: string | null
+          category: string | null
+          location_label: string | null
+          cover_image_url: string | null
+          before_image_url: string | null
+          after_image_url: string | null
+          gallery_image_urls: string[]
+          is_published: boolean
+          published_at: string | null
+          sort_order: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
         }
         Insert: {
-          after_image_url?: string | null
-          before_image_url?: string | null
-          booking_id?: string | null
-          category: string
-          client_id?: string | null
-          created_at?: string
-          description?: string | null
-          featured?: boolean
           id?: string
-          location?: string | null
           title: string
+          slug: string
+          summary?: string | null
+          content?: string | null
+          category?: string | null
+          location_label?: string | null
+          cover_image_url?: string | null
+          before_image_url?: string | null
+          after_image_url?: string | null
+          gallery_image_urls?: string[]
+          is_published?: boolean
+          published_at?: string | null
+          sort_order?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
         }
         Update: {
-          after_image_url?: string | null
-          before_image_url?: string | null
-          booking_id?: string | null
-          category?: string
-          client_id?: string | null
-          created_at?: string
-          description?: string | null
-          featured?: boolean
           id?: string
-          location?: string | null
           title?: string
+          slug?: string
+          summary?: string | null
+          content?: string | null
+          category?: string | null
+          location_label?: string | null
+          cover_image_url?: string | null
+          before_image_url?: string | null
+          after_image_url?: string | null
+          gallery_image_urls?: string[]
+          is_published?: boolean
+          published_at?: string | null
+          sort_order?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "portfolio_posts_booking_id_fkey"
-            columns: ["booking_id"]
-            isOneToOne: false
-            referencedRelation: "bookings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "portfolio_posts_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       products: {
         Row: {
