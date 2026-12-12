@@ -7,8 +7,10 @@ import { Plus, Trash2, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { generateLpoNumber } from "@/lib/procurementNumbering";
+import { useAuth } from "@/contexts/AuthContext";
 
 const AdminProcurement = () => {
+  const { user } = useAuth();
   const [lpos, setLpos] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,7 +72,7 @@ const AdminProcurement = () => {
   const updateApproval = async (id: string, status: string) => {
     const update: any = { approval_status: status };
     if (status === "Approved") {
-      update.approved_by = "Admin";
+      update.approved_by = user?.id ?? null;
       update.approved_at = new Date().toISOString();
     } else {
       update.approved_by = null;
@@ -187,7 +189,7 @@ const AdminProcurement = () => {
                       <Select value={l.approval_status} onValueChange={(v) => updateApproval(l.id, v)}>
                         <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          {["Pending", "Approved", "Rejected"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                          {["pending", "approved", "rejected"].map((s) => <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </td>
