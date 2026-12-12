@@ -45,7 +45,6 @@ const moduleGroups = [
       { to: '/admin/agents', icon: Users, label: 'Agents' },
       { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
       { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
-      { to: '/admin/rewards', icon: Award, label: 'Customer Rewards' },
       { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
       { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
     ],
