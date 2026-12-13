@@ -53,7 +53,7 @@ export default function HrAttendanceLeaveTab({ employee }: { employee: Employee 
   const load = async () => {
     const [a, l, b] = await Promise.all([
       (supabase as any).from('hr_attendance_records').select('*').eq('employee_id', employee.id).order('work_date', { ascending: false }).limit(45),
-      (supabase as any).from('hr_leave_requests').select('*').eq('employee_id', employee.id).order('created_at', { ascending: false }).limit(50),
+      (supabase as any).from('hr_leave_requests').select('*').eq('employee_id', employee.id).order('created_at', { ascending: false }),
       (supabase as any).from('hr_leave_balances').select('*').eq('employee_id', employee.id).eq('leave_year', year).maybeSingle(),
     ]);
     if (a.error) toast.error(a.error.message);
