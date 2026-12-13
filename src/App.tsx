@@ -25,6 +25,7 @@ const AgentWallet = lazy(() => import("@/pages/agent/AgentWallet"));
 const AgentProfile = lazy(() => import("@/pages/agent/AgentProfile"));
 const AgentMessages = lazy(() => import("@/pages/agent/AgentMessages"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
+const WebsiteAdminAttention = lazy(() => import("@/pages/admin/WebsiteAdminAttention"));
 const AdminJobOperations = lazy(() => import("@/pages/admin/AdminJobOperations"));
 const AdminApprovalCentre = lazy(() => import("@/pages/admin/AdminApprovalCentre"));
 const AdminCustomerAccountVerification = lazy(() => import("@/pages/admin/AdminCustomerAccountVerification"));
@@ -140,7 +141,7 @@ function AdminGate() {
         <Route path="website/portfolio" element={<WebsitePortfolioAdmin />} />
         {/* Original website-admin workspace, now hosted inside the ERP shell.
             These routes reuse the canonical ERP pages and the same Supabase records. */}
-        <Route path="website/dashboard" element={<AdminOverview />} />
+        <Route path="website/dashboard" element={<WebsiteAdminAttention />} />
         <Route path="website/bookings" element={<AdminBookings />} />
         <Route path="website/bookings/new" element={<AdminBookService />} />
         <Route path="website/bookings/request/:source/:id" element={<AdminBookingRequestDetails />} />
