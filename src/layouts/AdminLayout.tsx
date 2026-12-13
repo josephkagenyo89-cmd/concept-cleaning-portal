@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, Users, Wallet, CreditCard, ClipboardCheck, Package,
   Settings, BarChart3, LogOut, Sparkles, Menu, X, Megaphone, MessageSquare,
   Receipt, DollarSign, FileText, PieChart, Landmark, Plus, ClipboardList, FolderOpen, UserCheck,
-  Settings2, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Gift,
+  Settings2, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Gift, Hash,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
@@ -18,6 +18,7 @@ import { requestBrowserNotificationPermission } from '@/lib/customerNotification
 const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
   { to: '/admin/approval-centre', icon: ClipboardCheck, label: 'Approval Centre' },
+  { to: '/admin/numbering', icon: Hash, label: 'Numbering & Lookup' },
   { to: '/admin/services', icon: Settings, label: 'Services' },
   { to: '/admin/feedback', icon: Star, label: 'Feedback' },
   { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },

@@ -25,6 +25,7 @@ const AgentWallet = lazy(() => import("@/pages/agent/AgentWallet"));
 const AgentProfile = lazy(() => import("@/pages/agent/AgentProfile"));
 const AgentMessages = lazy(() => import("@/pages/agent/AgentMessages"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
+const AdminReferenceLookup = lazy(() => import("@/pages/admin/AdminReferenceLookup"));
 const WebsiteAdminAttention = lazy(() => import("@/pages/admin/WebsiteAdminAttention"));
 const AdminJobOperations = lazy(() => import("@/pages/admin/AdminJobOperations"));
 const AdminApprovalCentre = lazy(() => import("@/pages/admin/AdminApprovalCentre"));
@@ -107,6 +108,7 @@ function AdminGate() {
       <Route path="/" element={<AdminLayout />}>
         <Route index element={<AdminOverview />} />
         <Route path="approval-centre" element={<AdminApprovalCentre />} />
+        <Route path="numbering" element={<AdminReferenceLookup />} />
         <Route path="bookings" element={<AdminBookings />} />
         <Route path="operations" element={<AdminJobOperations />} />
         <Route path="bookings/new" element={<AdminBookService />} />
