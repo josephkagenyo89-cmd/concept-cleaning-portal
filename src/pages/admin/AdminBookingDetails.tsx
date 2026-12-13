@@ -131,6 +131,9 @@ export default function AdminBookingDetails() {
   const [signatureToken, setSignatureToken] = useState<any>(null);
   const [signatureRequestCreating, setSignatureRequestCreating] = useState(false);
   const [signoffDialog, setSignoffDialog] = useState<'staff-signature' | 'staff-details' | 'customer-details' | 'customer-link' | null>(null);
+  const [signatureBypassOpen, setSignatureBypassOpen] = useState(false);
+  const [signatureBypassReason, setSignatureBypassReason] = useState('');
+  const [signatureBypassSaving, setSignatureBypassSaving] = useState(false);
 
   const load = async () => {
     if (!id) return;
@@ -462,6 +465,25 @@ export default function AdminBookingDetails() {
     }));
     setStaffSignatureDrawn(false);
     toast({ title: 'Staff sign-off saved', description: 'You can now create the customer signing request.' });
+    await load();
+  };
+
+  const recordClientSignatureBypass = async () => {
+    if (!booking || !user || signatureBypassSaving) return;
+    const reason = signatureBypassReason.trim();
+    if (!reason) return toast({ title: 'Reason required', description: 'Enter why the customer signature is being waived.', variant: 'destructive' });
+    if (reason.length > 1000) return toast({ title: 'Reason too long', description: 'Keep the reason within 1,000 characters.', variant: 'destructive' });
+    setSignatureBypassSaving(true);
+    const { error } = await (supabase as any).from('bookings').update({
+      client_signature_bypassed: true,
+      client_signature_bypass_reason: reason,
+      updated_at: new Date().toISOString(),
+    }).eq('id', booking.id).eq('client_signature_bypassed', false);
+    setSignatureBypassSaving(false);
+    if (error) return toast({ title: 'Signature waiver failed', description: error.message, variant: 'destructive' });
+    setSignatureBypassOpen(false);
+    setSignatureBypassReason('');
+    toast({ title: 'Customer signature waived', description: 'The administrator, reason and timestamp have been recorded.' });
     await load();
   };
 
@@ -975,20 +997,32 @@ export default function AdminBookingDetails() {
                   {booking.client_signature ? 'Signed' : 'Pending'}
                 </Badge>
               </div>
-              <p className="text-xs text-slate-500">{booking.client_signature ? 'Customer confirmation received' : 'Awaiting customer confirmation on the website'}</p>
-              <Button size="sm" variant="outline" className="w-full" disabled={!booking.staff_signature && !booking.client_signature} onClick={() => setSignoffDialog('customer-details')}>
+              <p className="text-xs text-slate-500">{booking.client_signature ? 'Customer confirmation received' : booking.client_signature_bypassed ? 'Customer signature waived by an administrator' : 'Awaiting customer confirmation on the website'}</p>
+              <Button size="sm" variant="outline" className="w-full" disabled={!booking.staff_signature && !booking.client_signature && !booking.client_signature_bypassed} onClick={() => setSignoffDialog('customer-details')}>
                 <ShieldCheck className="h-4 w-4 mr-2" /> View customer sign-off
               </Button>
             </div>
           </div>
 
-          {booking.staff_signature && !booking.client_signature && (
+          {booking.staff_signature && !booking.client_signature && !booking.client_signature_bypassed && (
             <Button size="sm" className="w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto" onClick={() => setSignoffDialog('customer-link')}>
               <ExternalLink className="h-4 w-4 mr-2" /> Customer signing link
             </Button>
           )}
+          {!booking.client_signature && !booking.client_signature_bypassed && ['admin', 'super_admin'].includes(String(profile?.role || '').toLowerCase()) && (
+            <Button size="sm" variant="outline" className="w-full border-amber-300 text-amber-800 hover:bg-amber-50 sm:w-auto" onClick={() => setSignatureBypassOpen(true)}>
+              <ShieldAlert className="h-4 w-4 mr-2" /> Bypass client signature
+            </Button>
+          )}
           {booking.client_signature && (
-            <p className="flex items-center gap-2 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Both signatures are recorded.</p>
+            <p className="flex items-center gap-2 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Customer signature recorded.</p>
+          )}
+          {!booking.client_signature && booking.client_signature_bypassed && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+              <p className="font-semibold">Client signature waived by administrator</p>
+              <p>{booking.client_signature_bypass_reason}</p>
+              <p className="text-amber-800">{booking.client_signature_bypassed_by_name || 'Administrator'} · {booking.client_signature_bypassed_at ? format(new Date(booking.client_signature_bypassed_at), 'dd MMM yyyy · h:mm a') : 'Timestamp recorded in audit'}</p>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -1056,6 +1090,12 @@ export default function AdminBookingDetails() {
               {signatureToken?.completed_at && <p className="rounded-md bg-emerald-50 p-3 text-xs font-medium text-emerald-700">Feedback session closed {format(new Date(signatureToken.completed_at), 'dd MMM yyyy · h:mm a')}</p>}
               {signatureToken?.used && !signatureToken?.completed_at && <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-700">Customer signed. Feedback is still pending.</p>}
             </div>
+          ) : booking.client_signature_bypassed ? (
+            <div className="space-y-2 text-sm">
+              <Badge className="bg-amber-100 text-amber-800">Waived by administrator</Badge>
+              <p className="text-xs text-slate-600">{booking.client_signature_bypass_reason}</p>
+              <p className="text-xs text-slate-500">{booking.client_signature_bypassed_by_name || 'Administrator'} · {booking.client_signature_bypassed_at ? format(new Date(booking.client_signature_bypassed_at), 'dd MMM yyyy · h:mm a') : ''}</p>
+            </div>
           ) : (
             <div className="space-y-2 text-sm">
               <Badge className="bg-amber-100 text-amber-800">Awaiting customer</Badge>
@@ -1064,6 +1104,25 @@ export default function AdminBookingDetails() {
             </div>
           )}
           <DialogFooter><Button className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={signatureBypassOpen} onOpenChange={setSignatureBypassOpen}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md">
+          <DialogHeader><DialogTitle>Waive customer signature</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">This records an administrative waiver. It does not create or imitate a customer signature. The administrator and timestamp are captured automatically.</p>
+            <label className="block space-y-1 text-sm font-medium text-slate-700">
+              Reason for bypass
+              <Textarea value={signatureBypassReason} onChange={(event) => setSignatureBypassReason(event.target.value)} placeholder="Explain why the client could not sign or why the signature is being waived." maxLength={1000} rows={4} />
+            </label>
+          </div>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" onClick={() => setSignatureBypassOpen(false)} disabled={signatureBypassSaving}>Cancel</Button>
+            <Button onClick={recordClientSignatureBypass} disabled={!signatureBypassReason.trim() || signatureBypassSaving}>
+              {signatureBypassSaving ? 'Recording waiver…' : 'Confirm bypass'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
