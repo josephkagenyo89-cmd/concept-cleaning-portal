@@ -69,6 +69,8 @@ begin
 end;
 $$;
 
+revoke all on function public.sync_erp_record_reference() from public, anon, authenticated;
+
 create or replace function public.lookup_erp_record_by_reference(_reference_number text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
