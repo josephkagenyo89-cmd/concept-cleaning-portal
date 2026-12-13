@@ -138,9 +138,9 @@ export async function generateServiceCertificate(opts: GenerateOptions): Promise
   if (!['completed', 'fully_confirmed'].includes(b.status)) {
     return { ok: false, reason: 'Booking must be completed or fully confirmed before issuing a certificate.' };
   }
-  const bypassed = !b.client_signature && !!opts.bypassClientSignature;
-  if (!b.client_signature && !opts.bypassClientSignature) {
-    return { ok: false, reason: 'Client signature is missing.' };
+  const bypassed = !b.client_signature && (b.client_signature_bypassed === true || !!opts.bypassClientSignature);
+  if (!b.client_signature && !bypassed) {
+    return { ok: false, reason: 'Client signature is missing. An Admin or Super Admin must record a waiver with a reason before issuing the certificate.' };
   }
   if (!b.staff_signature) return { ok: false, reason: 'Staff signature is missing.' };
 
@@ -219,10 +219,10 @@ export async function generateServiceCertificate(opts: GenerateOptions): Promise
     invoice_number: invoiceNumber,
     client_signature: b.client_signature || null,
     signature_bypassed: bypassed,
-    signature_bypass_reason: bypassed ? (opts.bypassReason || 'Client signature waived by administrator') : null,
-    signature_bypassed_by: bypassed ? opts.generatedById : null,
-    signature_bypassed_by_name: bypassed ? opts.generatedByName : null,
-    signature_bypassed_at: bypassed ? new Date().toISOString() : null,
+    signature_bypass_reason: bypassed ? (b.client_signature_bypass_reason || opts.bypassReason || 'Client signature waived by administrator') : null,
+    signature_bypassed_by: bypassed ? (b.client_signature_bypassed_by || opts.generatedById) : null,
+    signature_bypassed_by_name: bypassed ? (b.client_signature_bypassed_by_name || opts.generatedByName) : null,
+    signature_bypassed_at: bypassed ? (b.client_signature_bypassed_at || new Date().toISOString()) : null,
     staff_signature: b.staff_signature,
     staff_signed_name: b.staff_signed_name,
     client_signed_at: b.client_signed_at,
