@@ -6,6 +6,7 @@ const items = [
   { to: '/admin/hr/employees', label: 'Employees' },
   { to: '/admin/hr/departments', label: 'Departments' },
   { to: '/admin/hr/positions', label: 'Positions' },
+  { to: '/admin/hr/recruitment', label: 'Recruitment' },
   { to: '/admin/hr/payroll', label: 'Payroll' },
 ];
 
