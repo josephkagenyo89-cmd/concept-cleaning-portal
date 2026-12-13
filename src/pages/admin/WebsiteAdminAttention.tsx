@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   ArrowRight, CalendarDays, ExternalLink, Eye, Globe, MessageSquare,
-  Monitor, MonitorSmartphone, PackageCheck, RefreshCw, ShieldCheck,
+  Monitor, MonitorSmartphone, RefreshCw, ShieldCheck,
   Smartphone, ShoppingBag, UserCheck, Users,
 } from 'lucide-react';
 
@@ -130,8 +130,8 @@ export default function WebsiteAdminAttention() {
         supabase.from('commercial_enquiries').select('id', { count: 'exact' }).gte('created_at', since),
         supabase.from('website_service_requests').select('id', { count: 'exact', head: true })
           .not('status', 'in', '(completed,cancelled,rejected)'),
-        supabase.from('shop_orders').select('id', { count: 'exact', head: true })
-          .not('status', 'in', '(completed,cancelled,fulfilled,rejected)'),
+        supabase.from('shop_orders' as never).select('id', { count: 'exact', head: true })
+          .not('order_status', 'in', '(completed,cancelled)') as never,
         supabase.from('customer_account_link_requests').select('id', { count: 'exact', head: true })
           .eq('status', 'pending'),
       ]);
