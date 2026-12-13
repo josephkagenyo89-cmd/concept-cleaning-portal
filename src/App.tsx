@@ -138,6 +138,30 @@ function AdminGate() {
         <Route path="website/catalogue" element={<WebsiteCatalogueAdmin />} />
         <Route path="website/content" element={<WebsiteContentAdmin />} />
         <Route path="website/portfolio" element={<WebsitePortfolioAdmin />} />
+        {/* Original website-admin workspace, now hosted inside the ERP shell.
+            These routes reuse the canonical ERP pages and the same Supabase records. */}
+        <Route path="website/dashboard" element={<AdminOverview />} />
+        <Route path="website/bookings" element={<AdminBookings />} />
+        <Route path="website/bookings/new" element={<AdminBookService />} />
+        <Route path="website/bookings/request/:source/:id" element={<AdminBookingRequestDetails />} />
+        <Route path="website/bookings/:id" element={<AdminBookingDetails />} />
+        <Route path="website/services" element={<AdminServices />} />
+        <Route path="website/invoices" element={<ErpInvoices />} />
+        <Route path="website/clients" element={<AdminClients />} />
+        <Route path="website/procurement" element={<AdminProcurement />} />
+        <Route path="website/accounting" element={<Navigate to="/admin/website/accounting/overview" replace />} />
+        <Route path="website/accounting/:section" element={<AccountingFinance />} />
+        <Route path="website/hr" element={<HrDashboard />} />
+        <Route path="website/hr/employees" element={<HrEmployees />} />
+        <Route path="website/hr/employees/:id" element={<HrEmployee360 />} />
+        <Route path="website/hr/departments" element={<HrDepartments />} />
+        <Route path="website/hr/positions" element={<HrPositions />} />
+        <Route path="website/hr/payroll" element={<HrPayroll />} />
+        <Route path="website/hr/payroll/:id" element={<HrPayrollRun />} />
+        <Route path="website/rewards" element={<AdminCustomerRewards />} />
+        <Route path="website/products" element={<WebsiteShopProducts />} />
+        <Route path="website/orders" element={<WebsiteShopOrders />} />
+        <Route path="website/settings" element={<AdminSettings />} />
         <Route path="clients" element={<AdminClients />} />
         <Route path="clients/:id" element={<AdminClientProfile />} />
         <Route path="notices" element={<AdminNotices />} />
