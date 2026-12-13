@@ -223,27 +223,8 @@ export default function AdminLayout() {
         </div>
 
         <nav className="flex-1 flex flex-col gap-0.5 px-3 py-3 mt-0 overflow-y-auto">
-          {workspace === 'erp' && <>
-          <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Main</p>
-          {navItems.map(({ to, icon: Icon, label, end }) => (
-            <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-              <Icon className="h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
-            </NavLink>
-          ))}
-
-          {isSuperAdmin && workspace === 'erp' && (
-            <NavLink to="/admin/system-monitoring" onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-              <Activity className="h-4 w-4 shrink-0" /><span className="truncate">System Monitoring</span>
-            </NavLink>
-          )}
-
-          </>}
-          <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">{workspace === 'website' ? 'Website Modules' : 'ERP Modules'}</p>
-          {moduleGroups.filter(({ key }) => workspace === 'website' ? key === 'website' : key !== 'website').map(({ key, label, icon: Icon, prefix, items }) => {
+          <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">{workspace === 'website' ? 'Website Modules' : 'ERP Modules'}</p>
+          {moduleGroups.filter(({ key }) => workspace === 'website' ? key === 'website' : key !== 'website').map(({ key, label, icon: Icon, items }) => {
             const expanded = Boolean(expandedGroups[key]);
             const active = items.some((item) =>
               location.pathname === item.to || location.pathname.startsWith(item.to + '/')
@@ -273,6 +254,26 @@ export default function AdminLayout() {
               </div>
             );
           })}
+
+          {workspace === 'erp' && (
+            <>
+              <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Other ERP</p>
+              {navItems.map(({ to, icon: Icon, label, end }) => (
+                <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                    isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+                  <Icon className="h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+              {isSuperAdmin && (
+                <NavLink to="/admin/system-monitoring" onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                    isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+                  <Activity className="h-4 w-4 shrink-0" /><span className="truncate">System Monitoring</span>
+                </NavLink>
+              )}
+            </>
+          )}
         </nav>
 
         {/* Support card */}
