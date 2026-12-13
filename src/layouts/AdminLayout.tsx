@@ -102,13 +102,27 @@ const moduleGroups = [
     label: 'Website Management',
     icon: Globe,
     prefix: '/admin/website',
+    // These entries bring the original website-admin workspace into the ERP.
+    // Operational screens reuse the ERP's canonical pages and shared records.
     items: [
-      { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Portfolio & Project Gallery' },
-      { to: '/admin/website/blog', icon: Newspaper, label: 'Website Blog' },
-      { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
-      { to: '/admin/website/shop-products', icon: Package, label: 'Shop Products & Inventory' },
-      { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Services & Packages' },
+      { to: '/admin/website/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+      { to: '/admin/website/bookings', icon: BookOpen, label: 'Bookings' },
+      { to: '/admin/website/services', icon: Settings, label: 'Services & Pricing' },
+      { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Portfolio' },
+      { to: '/admin/website/invoices', icon: Receipt, label: 'Invoices' },
+      { to: '/admin/website/clients', icon: Users, label: 'Clients' },
+      { to: '/admin/website/procurement', icon: ClipboardList, label: 'Procurement' },
+      { to: '/admin/website/accounting', icon: Calculator, label: 'Accounting' },
+      { to: '/admin/website/hr', icon: Briefcase, label: 'HR / Staff' },
+      { to: '/admin/website/rewards', icon: Gift, label: 'Rewards' },
+      { to: '/admin/website/products', icon: Package, label: 'Products' },
+      { to: '/admin/website/orders', icon: ClipboardList, label: 'Orders' },
+      { to: '/admin/website/blog', icon: Newspaper, label: 'Blog' },
+      { to: '/admin/website/settings', icon: Settings2, label: 'Settings' },
+      // Website-specific tools already present in the ERP are retained.
       { to: '/admin/website/content', icon: Globe, label: 'Website Content' },
+      { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
+      { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Packages & Catalogue' },
     ],
   },
 ];
