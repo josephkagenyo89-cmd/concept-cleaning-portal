@@ -8,6 +8,7 @@ const items = [
   { to: '/admin/hr/positions', label: 'Positions' },
   { to: '/admin/hr/recruitment', label: 'Recruitment' },
   { to: '/admin/hr/payroll', label: 'Payroll' },
+  { to: '/admin/hr/reports', label: 'Reports' },
 ];
 
 export default function HrSubNav({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
