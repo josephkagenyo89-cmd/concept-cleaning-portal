@@ -18,9 +18,7 @@ import { requestBrowserNotificationPermission } from '@/lib/customerNotification
 const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
   { to: '/admin/approval-centre', icon: ClipboardCheck, label: 'Approval Centre' },
-  { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
   { to: '/admin/services', icon: Settings, label: 'Services' },
-  { to: '/admin/pest', icon: Bug, label: 'Pest Control' },
   { to: '/admin/feedback', icon: Star, label: 'Feedback' },
   { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },
   { to: '/admin/notices', icon: Megaphone, label: 'Notices' },
@@ -36,6 +34,8 @@ const moduleGroups = [
     prefix: '/admin',
     items: [
       { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
+      { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
+      { to: '/admin/pest', icon: Bug, label: 'Pest Control' }
       { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
       { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
@@ -50,30 +50,7 @@ const moduleGroups = [
       { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
       { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
     ],
-  },
-  {
-    key: 'operations',
-    label: 'Operations',
-    icon: ClipboardCheck,
-    prefix: '/admin/operations',
-    items: [
-      { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
-      { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
-    ],
-  },
-  {
-    key: 'hr',
-    label: 'HR',
-    icon: Briefcase,
-    prefix: '/admin/hr',
-    items: [
-      { to: '/admin/hr', icon: Briefcase, label: 'HR Dashboard', end: true },
-      { to: '/admin/hr/employees', icon: Users, label: 'Employees' },
-      { to: '/admin/hr/departments', icon: Building2, label: 'Departments' },
-      { to: '/admin/hr/positions', icon: IdCard, label: 'Positions' },
-      { to: '/admin/hr/payroll', icon: Wallet, label: 'Payroll' },
-    ],
-  },
+  },,
   {
     key: 'accounting',
     label: 'Accounting',
@@ -96,7 +73,30 @@ const moduleGroups = [
       { to: '/admin/accounting/approvals', label: 'Accounting Approvals' },
       { to: '/admin/procurement', label: 'Procurement & Suppliers' },
     ],
-  },
+  },,
+  {
+    key: 'hr',
+    label: 'HR',
+    icon: Briefcase,
+    prefix: '/admin/hr',
+    items: [
+      { to: '/admin/hr', icon: Briefcase, label: 'HR Dashboard', end: true },
+      { to: '/admin/hr/employees', icon: Users, label: 'Employees' },
+      { to: '/admin/hr/departments', icon: Building2, label: 'Departments' },
+      { to: '/admin/hr/positions', icon: IdCard, label: 'Positions' },
+      { to: '/admin/hr/payroll', icon: Wallet, label: 'Payroll' },
+    ],
+  },,
+  {
+    key: 'operations',
+    label: 'Operations',
+    icon: ClipboardCheck,
+    prefix: '/admin/operations',
+    items: [
+      { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
+      { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
+    ],
+  },,
   {
     key: 'website',
     label: 'Website Management',
