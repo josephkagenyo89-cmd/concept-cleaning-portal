@@ -993,8 +993,8 @@ export default function AdminBookingDetails() {
             <div className="rounded-lg border border-slate-200 p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-600">Customer sign-off</span>
-                <Badge className={booking.client_signature ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
-                  {booking.client_signature ? 'Signed' : 'Pending'}
+                <Badge className={booking.client_signature ? 'bg-emerald-100 text-emerald-800' : booking.client_signature_bypassed ? 'bg-amber-100 text-amber-900' : 'bg-amber-100 text-amber-800'}>
+                  {booking.client_signature ? 'Signed' : booking.client_signature_bypassed ? 'Waived' : 'Pending'}
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">{booking.client_signature ? 'Customer confirmation received' : booking.client_signature_bypassed ? 'Customer signature waived by an administrator' : 'Awaiting customer confirmation on the website'}</p>
