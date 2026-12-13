@@ -55,7 +55,7 @@ export default function AdminOverview() {
     outstandingInvoices: 0,
   });
 
-  const greetingName = profile?.full_name?.trim()?.split(/\\s+/)[0] || 'there';
+  const greetingName = profile?.full_name?.trim()?.split(/\s+/)[0] || 'there';
   const roleLabel = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Administrator' : 'Team member';
 
   const load = useCallback(async (refresh = false) => {
