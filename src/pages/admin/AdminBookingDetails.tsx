@@ -124,13 +124,18 @@ export default function AdminBookingDetails() {
   const [completing, setCompleting] = useState(false);
   const [editDraft, setEditDraft] = useState({ client_name: '', client_phone: '', location: '', service_date: '', service_time: '', price: '', size_sqm: '' });
   const staffSignatureCanvasRef = useRef<HTMLCanvasElement>(null);
+  const customerSignatureCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [customerSignatureDrawn, setCustomerSignatureDrawn] = useState(false);
+  const [customerSignatureDrawing, setCustomerSignatureDrawing] = useState(false);
+  const [customerSignatureSaving, setCustomerSignatureSaving] = useState(false);
+  const [customerSignatureConsent, setCustomerSignatureConsent] = useState(false);
   const [staffSignerName, setStaffSignerName] = useState(profile?.full_name || '');
   const [staffSignatureDrawn, setStaffSignatureDrawn] = useState(false);
   const [staffSignatureDrawing, setStaffSignatureDrawing] = useState(false);
   const [staffSignatureSaving, setStaffSignatureSaving] = useState(false);
   const [signatureToken, setSignatureToken] = useState<any>(null);
   const [signatureRequestCreating, setSignatureRequestCreating] = useState(false);
-  const [signoffDialog, setSignoffDialog] = useState<'staff-signature' | 'staff-details' | 'customer-details' | 'customer-link' | null>(null);
+  const [signoffDialog, setSignoffDialog] = useState<'staff-signature' | 'staff-details' | 'customer-signature' | 'customer-details' | 'customer-link' | null>(null);
   const [signatureBypassOpen, setSignatureBypassOpen] = useState(false);
   const [signatureBypassReason, setSignatureBypassReason] = useState('');
   const [signatureBypassSaving, setSignatureBypassSaving] = useState(false);
@@ -184,6 +189,24 @@ export default function AdminBookingDetails() {
   useEffect(() => {
     if (profile?.full_name && !staffSignerName) setStaffSignerName(profile.full_name);
   }, [profile?.full_name, staffSignerName]);
+
+  useEffect(() => {
+    if (!booking || booking.client_signature || booking.client_signature_bypassed || booking.status !== 'completed' || signoffDialog !== 'customer-signature') return;
+    const canvas = customerSignatureCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    canvas.width = Math.max(1, Math.floor(rect.width * 2));
+    canvas.height = 320;
+    context.scale(2, 2);
+    context.strokeStyle = '#172033';
+    context.lineWidth = 2.2;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    setCustomerSignatureDrawn(false);
+    setCustomerSignatureConsent(false);
+  }, [booking?.id, booking?.status, booking?.client_signature, booking?.client_signature_bypassed, signoffDialog]);
 
   useEffect(() => {
     if (!booking || booking.staff_signature || booking.status !== 'completed' || signoffDialog !== 'staff-signature') return;
@@ -465,6 +488,59 @@ export default function AdminBookingDetails() {
     }));
     setStaffSignatureDrawn(false);
     toast({ title: 'Staff sign-off saved', description: 'You can now create the customer signing request.' });
+    await load();
+  };
+
+  const startCustomerSignature = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (booking?.client_signature || booking?.client_signature_bypassed || booking?.status !== 'completed') return;
+    event.preventDefault();
+    const canvas = customerSignatureCanvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    canvas.setPointerCapture?.(event.pointerId);
+    const rect = canvas.getBoundingClientRect();
+    context.beginPath();
+    context.moveTo(event.clientX - rect.left, event.clientY - rect.top);
+    setCustomerSignatureDrawing(true);
+    setCustomerSignatureDrawn(true);
+  };
+
+  const drawCustomerSignature = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!customerSignatureDrawing) return;
+    event.preventDefault();
+    const canvas = customerSignatureCanvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    const rect = canvas.getBoundingClientRect();
+    context.lineTo(event.clientX - rect.left, event.clientY - rect.top);
+    context.stroke();
+  };
+
+  const clearCustomerSignature = () => {
+    const canvas = customerSignatureCanvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    setCustomerSignatureDrawn(false);
+    setCustomerSignatureConsent(false);
+  };
+
+  const saveCustomerSignature = async () => {
+    if (!booking || !user || !customerSignatureDrawn || !customerSignatureConsent || customerSignatureSaving) return;
+    if (booking.status !== 'completed') return toast({ title: 'Booking not completed', description: 'Complete the booking before recording customer sign-off.', variant: 'destructive' });
+    if (booking.client_signature || booking.client_signature_bypassed) return toast({ title: 'Customer sign-off already recorded', description: 'This booking already has a signature or an approved waiver.', variant: 'destructive' });
+    const canvas = customerSignatureCanvasRef.current;
+    if (!canvas) return;
+    setCustomerSignatureSaving(true);
+    const { error } = await (supabase as any).rpc('admin_record_client_signature', {
+      p_booking_id: booking.id,
+      p_signature: canvas.toDataURL('image/png'),
+    });
+    setCustomerSignatureSaving(false);
+    setCustomerSignatureDrawing(false);
+    if (error) return toast({ title: 'Customer signature could not be saved', description: error.message, variant: 'destructive' });
+    setSignoffDialog(null);
+    toast({ title: 'Customer signature saved', description: 'The client sign-off has been recorded on this booking.' });
     await load();
   };
 
@@ -1004,6 +1080,11 @@ export default function AdminBookingDetails() {
             </div>
           </div>
 
+          {!booking.client_signature && !booking.client_signature_bypassed && booking.status === 'completed' && ['admin', 'super_admin'].includes(String(profile?.role || '').toLowerCase()) && (
+            <Button size="sm" className="w-full bg-indigo-600 hover:bg-indigo-700 sm:w-auto" onClick={() => setSignoffDialog('customer-signature')}>
+              <PenLine className="h-4 w-4 mr-2" /> Client signs on this phone
+            </Button>
+          )}
           {booking.staff_signature && !booking.client_signature && !booking.client_signature_bypassed && (
             <Button size="sm" className="w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto" onClick={() => setSignoffDialog('customer-link')}>
               <ExternalLink className="h-4 w-4 mr-2" /> Customer signing link
@@ -1075,6 +1156,51 @@ export default function AdminBookingDetails() {
             {booking.staff_signature && <img src={booking.staff_signature} alt="Recorded staff signature" className="max-h-40 w-full object-contain rounded-md border bg-white p-3" />}
           </div>
           <DialogFooter><Button className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={signoffDialog === 'customer-signature'} onOpenChange={(open) => { if (!customerSignatureSaving) setSignoffDialog(open ? 'customer-signature' : null); }}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-xl max-h-[92dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Client signs on this phone</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-lg border bg-slate-50 p-3 text-sm">
+              <p className="text-xs text-slate-500">Client signing in person</p>
+              <p className="font-semibold text-slate-900">{booking.client_name}</p>
+              <p className="text-xs text-slate-500 mt-1">{bookingNo}</p>
+            </div>
+            <p className="text-sm text-slate-600">Hand the phone to the client. Ask them to read the confirmation, then sign in the box below using a finger or stylus.</p>
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+              <p className="text-sm font-medium text-indigo-950">Client confirmation</p>
+              <p className="mt-1 text-xs leading-5 text-indigo-900">I confirm that the service recorded for this booking has been completed and acknowledge the service completion.</p>
+            </div>
+            <div className="overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-white">
+              <canvas
+                ref={customerSignatureCanvasRef}
+                className="block h-[190px] w-full touch-none"
+                onPointerDown={startCustomerSignature}
+                onPointerMove={drawCustomerSignature}
+                onPointerUp={() => setCustomerSignatureDrawing(false)}
+                onPointerCancel={() => setCustomerSignatureDrawing(false)}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">Sign above using your finger or stylus.</p>
+              <Button type="button" size="sm" variant="outline" onClick={clearCustomerSignature} disabled={customerSignatureSaving}>Clear signature</Button>
+            </div>
+            <label className="flex items-start gap-2 rounded-lg border p-3 text-sm leading-5">
+              <input type="checkbox" checked={customerSignatureConsent} onChange={(event) => setCustomerSignatureConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+              <span>I have read the confirmation and agree that this is my signature acknowledging completion of the service.</span>
+            </label>
+            <p className="text-[11px] text-slate-500">The signature is saved as the client's sign-off. It is not an administrator signature or a waiver.</p>
+          </div>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setSignoffDialog(null)} disabled={customerSignatureSaving}>Cancel</Button>
+            <Button className="w-full sm:w-auto" onClick={saveCustomerSignature} disabled={!customerSignatureDrawn || !customerSignatureConsent || customerSignatureSaving}>
+              {customerSignatureSaving ? 'Saving client signature…' : 'Save client signature'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
