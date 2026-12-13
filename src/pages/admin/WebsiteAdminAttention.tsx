@@ -130,8 +130,8 @@ export default function WebsiteAdminAttention() {
         supabase.from('commercial_enquiries').select('id', { count: 'exact' }).gte('created_at', since),
         supabase.from('website_service_requests').select('id', { count: 'exact', head: true })
           .not('status', 'in', '(completed,cancelled,rejected)'),
-        supabase.from('shop_orders' as never).select('id', { count: 'exact', head: true })
-          .not('order_status', 'in', '(completed,cancelled)') as never,
+        supabase.from('shop_orders' as any).select('id', { count: 'exact', head: true })
+          .not('order_status', 'in', '(completed,cancelled)'),
         supabase.from('customer_account_link_requests').select('id', { count: 'exact', head: true })
           .eq('status', 'pending'),
       ]);
@@ -170,7 +170,7 @@ export default function WebsiteAdminAttention() {
       }
       setVisitors([...latestVisitors.values()].slice(0, 8));
 
-      const queueErrors = [openRequestsResult, openOrdersResult, verificationResult].filter((result) => result.error);
+      const queueErrors = [requestsResult, enquiriesResult, openRequestsResult, openOrdersResult, verificationResult].filter((result) => result.error);
       if (queueErrors.length) {
         setLoadError('Some website attention queues could not be loaded. Check access or database permissions, then refresh.');
       }
