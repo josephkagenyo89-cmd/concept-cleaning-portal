@@ -122,6 +122,7 @@ const moduleGroups = [
       { to: '/admin/hr/employees', icon: Users, label: 'Employees' },
       { to: '/admin/hr/departments', icon: Building2, label: 'Departments' },
       { to: '/admin/hr/positions', icon: IdCard, label: 'Positions' },
+      { to: '/admin/hr/recruitment', icon: Users, label: 'Recruitment' },
       { to: '/admin/hr/payroll', icon: Wallet, label: 'Payroll' },
     ],
   },
