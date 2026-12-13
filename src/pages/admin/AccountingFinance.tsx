@@ -103,7 +103,6 @@ function BankReconciliationPanel({ userId }: { userId?: string }) {
   const editable=!!active&&['draft','rejected'].includes(active.status);
   const unmatched=lines.filter(l=>l.status==='unmatched').length;
   const reload=useCallback(async()=>{
-    setLoading(true);
     const [b,p,r]=await Promise.all([db('accounting_bank_accounts').select('*').eq('is_active',true).order('bank_name'),db('accounting_periods').select('*').order('starts_on',{ascending:false}),db('accounting_bank_reconciliations').select('*').order('created_at',{ascending:false})]);
     if(b.error||p.error||r.error) toast.error(b.error?.message||p.error?.message||r.error?.message||'Could not load reconciliations');
     setBanks(b.data||[]);setPeriods(p.data||[]);setRecs(r.data||[]);
