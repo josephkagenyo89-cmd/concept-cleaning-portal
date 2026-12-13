@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.admin_record_client_signature(
 )
 RETURNS uuid
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 DECLARE
