@@ -128,7 +128,7 @@ function BankReconciliationPanel({ userId }: { userId?: string }) {
     if(!b||!p||!Number.isFinite(opening)||!Number.isFinite(closing)) return toast.error('Select an account and period, then enter both statement balances.');
     if(b.opening_balance_date&&b.opening_balance_date>p.starts_on) return toast.error('The bank opening-balance date is after this period starts.');
     setBusy(true);
-    let q=db('journal_lines').select('debit,credit,journal_entries!inner(entry_date,status)').eq('account_id',b.account_id).eq('journal_entries.status','posted').lte('journal_entries.entry_date',p.ends_on);
+    const q=db('journal_lines').select('debit,credit,journal_entries!inner(entry_date,status)').eq('account_id',b.account_id).eq('journal_entries.status','posted').lte('journal_entries.entry_date',p.ends_on);
     const movement=b.opening_balance_date?await q.gt('journal_entries.entry_date',b.opening_balance_date):await q.gte('journal_entries.entry_date',p.starts_on);
     if(movement.error){setBusy(false);return toast.error(movement.error.message);}
     const book=money(b.opening_balance)+(movement.data||[]).reduce((n,x)=>n+money(x.debit)-money(x.credit),0);
