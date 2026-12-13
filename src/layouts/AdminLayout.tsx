@@ -166,7 +166,7 @@ export default function AdminLayout() {
 
       {/* Sidebar */}
       <aside className={cn(
-        'fixed inset-y-0 left-0 z-40 w-64 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform md:translate-x-0 md:static flex flex-col',
+        'fixed top-14 bottom-0 left-0 z-40 w-64 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform md:inset-y-0 md:translate-x-0 md:static flex flex-col',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       )}>
         {/* Brand */}
@@ -208,7 +208,7 @@ export default function AdminLayout() {
           </div>
         </div>
 
-        <nav className="flex-1 flex flex-col gap-0.5 px-3 py-3 mt-14 md:mt-0 overflow-y-auto">
+        <nav className="flex-1 flex flex-col gap-0.5 px-3 py-3 mt-0 overflow-y-auto">
           {workspace === 'erp' && <>
           <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Main</p>
           {navItems.map(({ to, icon: Icon, label, end }) => (
