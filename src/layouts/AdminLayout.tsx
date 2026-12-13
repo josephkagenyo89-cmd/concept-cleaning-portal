@@ -35,7 +35,7 @@ const moduleGroups = [
     items: [
       { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
       { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
-      { to: '/admin/pest', icon: Bug, label: 'Pest Control' }
+      { to: '/admin/pest', icon: Bug, label: 'Pest Control' },
       { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
       { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
@@ -50,7 +50,7 @@ const moduleGroups = [
       { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
       { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
     ],
-  },,
+  },
   {
     key: 'accounting',
     label: 'Accounting',
@@ -73,7 +73,7 @@ const moduleGroups = [
       { to: '/admin/accounting/approvals', label: 'Accounting Approvals' },
       { to: '/admin/procurement', label: 'Procurement & Suppliers' },
     ],
-  },,
+  },
   {
     key: 'hr',
     label: 'HR',
@@ -86,7 +86,7 @@ const moduleGroups = [
       { to: '/admin/hr/positions', icon: IdCard, label: 'Positions' },
       { to: '/admin/hr/payroll', icon: Wallet, label: 'Payroll' },
     ],
-  },,
+  },
   {
     key: 'operations',
     label: 'Operations',
@@ -96,7 +96,7 @@ const moduleGroups = [
       { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
       { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
     ],
-  },,
+  },
   {
     key: 'website',
     label: 'Website Management',
