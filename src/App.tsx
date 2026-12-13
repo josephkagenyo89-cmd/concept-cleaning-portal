@@ -79,6 +79,7 @@ const HrEmployees = lazy(() => import("@/pages/admin/hr/HrEmployees"));
 const HrEmployee360 = lazy(() => import("@/pages/admin/hr/HrEmployee360"));
 const HrDepartments = lazy(() => import("@/pages/admin/hr/HrDepartments"));
 const HrPositions = lazy(() => import("@/pages/admin/hr/HrPositions"));
+const HrRecruitment = lazy(() => import("@/pages/admin/hr/HrRecruitment"));
 const HrPayroll = lazy(() => import("@/pages/admin/hr/HrPayroll"));
 const HrPayrollRun = lazy(() => import("@/pages/admin/hr/HrPayrollRun"));
 
@@ -160,6 +161,7 @@ function AdminGate() {
         <Route path="website/hr/employees/:id" element={<HrEmployee360 />} />
         <Route path="website/hr/departments" element={<HrDepartments />} />
         <Route path="website/hr/positions" element={<HrPositions />} />
+        <Route path="website/hr/recruitment" element={<HrRecruitment />} />
         <Route path="website/hr/payroll" element={<HrPayroll />} />
         <Route path="website/hr/payroll/:id" element={<HrPayrollRun />} />
         <Route path="website/rewards" element={<AdminCustomerRewards />} />
@@ -181,6 +183,7 @@ function AdminGate() {
         <Route path="hr/employees/:id" element={<HrEmployee360 />} />
         <Route path="hr/departments" element={<HrDepartments />} />
         <Route path="hr/positions" element={<HrPositions />} />
+        <Route path="hr/recruitment" element={<HrRecruitment />} />
         <Route path="hr/payroll" element={<HrPayroll />} />
         <Route path="hr/payroll/:id" element={<HrPayrollRun />} />
         <Route path="erp" element={<ErpDashboard />} />
