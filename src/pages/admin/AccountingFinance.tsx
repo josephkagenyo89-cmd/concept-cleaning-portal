@@ -110,15 +110,18 @@ function BankReconciliationPanel({ userId }: { userId?: string }) {
     setSelected(old=>old&&(r.data||[]).some(x=>x.id===old)?old:((r.data||[])[0]?.id||''));setLoading(false);
   },[]);
   useEffect(()=>{reload();},[reload]);
+  const activeReconId=active?.id||'';
+  const activePeriodId=active?.period_id||'';
+  const activeBankAccountId=bank?.account_id||'';
   const loadLines=useCallback(async()=>{
-    if(!active||!bank){setLines([]);setLedger([]);return;}
+    if(!activeReconId||!activeBankAccountId){setLines([]);setLedger([]);return;}
     const [a,j]=await Promise.all([
-      db('accounting_bank_statement_lines').select('*').eq('reconciliation_id',active.id).order('transaction_date'),
-      db('journal_lines').select('id,debit,credit,journal_entries!inner(entry_number,entry_date,status,period_id)').eq('account_id',bank.account_id).eq('journal_entries.status','posted').eq('journal_entries.period_id',active.period_id)
+      db('accounting_bank_statement_lines').select('*').eq('reconciliation_id',activeReconId).order('transaction_date'),
+      db('journal_lines').select('id,debit,credit,journal_entries!inner(entry_number,entry_date,status,period_id)').eq('account_id',activeBankAccountId).eq('journal_entries.status','posted').eq('journal_entries.period_id',activePeriodId)
     ]);
     if(a.error||j.error) toast.error(a.error?.message||j.error?.message||'Could not load matching entries');
     setLines(a.data||[]);setLedger(j.data||[]);
-  },[active?.id,active?.period_id,bank?.account_id]);
+  },[activeReconId,activePeriodId,activeBankAccountId]);
   useEffect(()=>{loadLines();},[loadLines]);
   const create=async()=>{
     const b=banks.find(x=>x.id===form.bank_account_id),p=periods.find(x=>x.id===form.period_id);
