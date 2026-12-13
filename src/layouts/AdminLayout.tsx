@@ -120,7 +120,7 @@ const moduleGroups = [
       { to: '/admin/website/blog', icon: Newspaper, label: 'Blog' },
       { to: '/admin/website/settings', icon: Settings2, label: 'Settings' },
       // Website-specific tools already present in the ERP are retained.
-      { to: '/admin/website/content', icon: Globe, label: 'Website Content' },
+      { to: '/admin/website/performance', icon: Activity, label: 'Website Performance' },
       { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
       { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Packages & Catalogue' },
     ],
@@ -215,7 +215,7 @@ export default function AdminLayout() {
               variant={workspace === 'website' ? 'default' : 'ghost'}
               className="h-9 gap-1.5 px-2 text-xs"
               aria-pressed={workspace === 'website'}
-              onClick={() => { setWorkspace('website'); navigate('/admin/website/content'); setSidebarOpen(false); }}
+              onClick={() => { setWorkspace('website'); navigate('/admin/website/performance'); setSidebarOpen(false); }}
             >
               <Globe className="h-3.5 w-3.5" /> Website
             </Button>
