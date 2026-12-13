@@ -32,6 +32,10 @@ if (currentTotal > maxAllowed) {
   console.error("Lint debt increased. Files with increases:");
   for (const [file, count] of increases) {
     console.error(`  ${file}: ${baseline.files[file] ?? 0} -> ${count}`);
+    const report = reports.find((item) => item.filePath.replaceAll("\\\\", "/").replace(process.cwd().replaceAll("\\\\", "/") + "/", "") === file);
+    for (const issue of (report?.messages || []).filter((item) => item.severity === 2).slice(0, 5)) {
+      console.error(`    line ${issue.line ?? "?"}: ${issue.ruleId ?? "eslint"} — ${issue.message}`);
+    }
   }
   process.exit(1);
 }
