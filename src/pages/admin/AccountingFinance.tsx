@@ -155,7 +155,7 @@ function BankReconciliationPanel({ userId }: { userId?: string }) {
     if(error)return toast.error(error.message);loadLines();
   };
   const autoMatch=async()=>{
-    const used=new Set(lines.filter(x=>x.status==='matched').map(x=>x.matched_journal_line_id)),jobs:Promise<any>[]=[];
+    const used=new Set(lines.filter(x=>x.status==='matched').map(x=>x.matched_journal_line_id)),jobs:ReturnType<typeof db>[]=[];
     for(const row of lines.filter(x=>x.status==='unmatched')){
       const candidate=ledger.find(x=>!used.has(x.id)&&Math.abs((row.direction==='credit'?money(x.debit):money(x.credit))-money(row.amount))<0.005);
       if(candidate){used.add(candidate.id);jobs.push(db('accounting_bank_statement_lines').update({matched_journal_line_id:candidate.id,status:'matched'}).eq('id',row.id));}
