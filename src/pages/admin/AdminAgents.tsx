@@ -64,6 +64,7 @@ export default function AdminAgents() {
                 <div className="flex items-start justify-between mb-2">
                   <div>
                     <p className="font-semibold">{a.full_name}</p>
+                    <p className="text-xs font-mono text-primary mt-0.5">Agent ID: {a.agent_code || 'Code pending'}</p>
                     <p className="text-xs text-muted-foreground">{a.phone} · {a.town_estate}</p>
                     <p className="text-xs text-muted-foreground">M-Pesa: {a.mpesa_number}</p>
                   </div>
