@@ -91,6 +91,117 @@ function Empty({ children = 'No records found for this selection.' }: { children
   return <div className="p-8 text-center text-sm text-muted-foreground">{children}</div>;
 }
 
+
+function BankReconciliationPanel({ userId }: { userId?: string }) {
+  const [banks,setBanks]=useState<Row[]>([]),[periods,setPeriods]=useState<Row[]>([]),[recs,setRecs]=useState<Row[]>([]);
+  const [selected,setSelected]=useState(''),[lines,setLines]=useState<Row[]>([]),[ledger,setLedger]=useState<Row[]>([]);
+  const [form,setForm]=useState({bank_account_id:'',period_id:'',statement_opening_balance:'',statement_closing_balance:'',notes:''});
+  const [line,setLine]=useState({transaction_date:today,description:'',reference:'',amount:'',direction:'credit'});
+  const [createOpen,setCreateOpen]=useState(false),[lineOpen,setLineOpen]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+  const active=recs.find(r=>r.id===selected)||null, bank=active?banks.find(b=>b.id===active.bank_account_id):null;
+  const period=active?periods.find(p=>p.id===active.period_id):null;
+  const editable=!!active&&['draft','rejected'].includes(active.status);
+  const unmatched=lines.filter(l=>l.status==='unmatched').length;
+  const reload=useCallback(async()=>{
+    setLoading(true);
+    const [b,p,r]=await Promise.all([db('accounting_bank_accounts').select('*').eq('is_active',true).order('bank_name'),db('accounting_periods').select('*').order('starts_on',{ascending:false}),db('accounting_bank_reconciliations').select('*').order('created_at',{ascending:false})]);
+    if(b.error||p.error||r.error) toast.error(b.error?.message||p.error?.message||r.error?.message||'Could not load reconciliations');
+    setBanks(b.data||[]);setPeriods(p.data||[]);setRecs(r.data||[]);
+    setSelected(old=>old&&(r.data||[]).some(x=>x.id===old)?old:((r.data||[])[0]?.id||''));setLoading(false);
+  },[]);
+  useEffect(()=>{reload();},[reload]);
+  const loadLines=useCallback(async()=>{
+    if(!active||!bank){setLines([]);setLedger([]);return;}
+    const [a,j]=await Promise.all([
+      db('accounting_bank_statement_lines').select('*').eq('reconciliation_id',active.id).order('transaction_date'),
+      db('journal_lines').select('id,debit,credit,journal_entries!inner(entry_number,entry_date,status,period_id)').eq('account_id',bank.account_id).eq('journal_entries.status','posted').eq('journal_entries.period_id',active.period_id)
+    ]);
+    if(a.error||j.error) toast.error(a.error?.message||j.error?.message||'Could not load matching entries');
+    setLines(a.data||[]);setLedger(j.data||[]);
+  },[active?.id,active?.period_id,bank?.account_id]);
+  useEffect(()=>{loadLines();},[loadLines]);
+  const create=async()=>{
+    const b=banks.find(x=>x.id===form.bank_account_id),p=periods.find(x=>x.id===form.period_id);
+    const opening=Number(form.statement_opening_balance),closing=Number(form.statement_closing_balance);
+    if(!b||!p||!Number.isFinite(opening)||!Number.isFinite(closing)) return toast.error('Select an account and period, then enter both statement balances.');
+    if(b.opening_balance_date&&b.opening_balance_date>p.starts_on) return toast.error('The bank opening-balance date is after this period starts.');
+    setBusy(true);
+    let q=db('journal_lines').select('debit,credit,journal_entries!inner(entry_date,status)').eq('account_id',b.account_id).eq('journal_entries.status','posted').lte('journal_entries.entry_date',p.ends_on);
+    const movement=b.opening_balance_date?await q.gt('journal_entries.entry_date',b.opening_balance_date):await q.gte('journal_entries.entry_date',p.starts_on);
+    if(movement.error){setBusy(false);return toast.error(movement.error.message);}
+    const book=money(b.opening_balance)+(movement.data||[]).reduce((n,x)=>n+money(x.debit)-money(x.credit),0);
+    const {data,error}=await db('accounting_bank_reconciliations').insert({bank_account_id:b.id,period_id:p.id,statement_opening_balance:opening,statement_closing_balance:closing,book_closing_balance:Number(book.toFixed(2)),difference:Number((closing-book).toFixed(2)),notes:form.notes.trim()||null,status:'draft',created_by:userId||null}).select('*').single();
+    setBusy(false);if(error)return toast.error(error.message);
+    toast.success('Reconciliation draft created. Add statement lines and match posted ledger entries.');
+    setCreateOpen(false);setForm({bank_account_id:'',period_id:'',statement_opening_balance:'',statement_closing_balance:'',notes:''});
+    await reload();if(data?.id)setSelected(data.id);
+  };
+  const addLine=async()=>{
+    const amount=Number(line.amount);
+    if(!active||!editable||!line.description.trim()||!Number.isFinite(amount)||amount<=0)return toast.error('Enter a description and a positive amount.');
+    const {error}=await db('accounting_bank_statement_lines').insert({reconciliation_id:active.id,transaction_date:line.transaction_date,description:line.description.trim(),reference:line.reference.trim()||null,amount:Number(amount.toFixed(2)),direction:line.direction,status:'unmatched'});
+    if(error)return toast.error(error.message);
+    setLineOpen(false);setLine({transaction_date:today,description:'',reference:'',amount:'',direction:'credit'});loadLines();
+  };
+  const match=async(statement:Row,journalId:string)=>{
+    const candidate=ledger.find(x=>x.id===journalId);if(!candidate)return;
+    const amount=statement.direction==='credit'?money(candidate.debit):money(candidate.credit);
+    if(Math.abs(amount-money(statement.amount))>=0.005)return toast.error('The ledger amount or direction does not match.');
+    if(lines.some(x=>x.id!==statement.id&&x.status==='matched'&&x.matched_journal_line_id===journalId))return toast.error('This ledger entry is already matched.');
+    const {error}=await db('accounting_bank_statement_lines').update({matched_journal_line_id:journalId,status:'matched'}).eq('id',statement.id);
+    if(error)return toast.error(error.message);loadLines();
+  };
+  const autoMatch=async()=>{
+    const used=new Set(lines.filter(x=>x.status==='matched').map(x=>x.matched_journal_line_id)),jobs:Promise<any>[]=[];
+    for(const row of lines.filter(x=>x.status==='unmatched')){
+      const candidate=ledger.find(x=>!used.has(x.id)&&Math.abs((row.direction==='credit'?money(x.debit):money(x.credit))-money(row.amount))<0.005);
+      if(candidate){used.add(candidate.id);jobs.push(db('accounting_bank_statement_lines').update({matched_journal_line_id:candidate.id,status:'matched'}).eq('id',row.id));}
+    }
+    if(!jobs.length)return toast.info('No exact amount-and-direction matches found.');
+    const results=await Promise.all(jobs),failed=results.find(x=>x.error);if(failed)return toast.error(failed.error.message);
+    toast.success(String(jobs.length)+' statement line(s) matched');loadLines();
+  };
+  const exclude=async(row:Row)=>{
+    const {error}=await db('accounting_bank_statement_lines').update({matched_journal_line_id:null,status:'excluded'}).eq('id',row.id);
+    if(error)return toast.error(error.message);loadLines();
+  };
+  const submit=async()=>{
+    if(!active||unmatched>0)return toast.error('Match or exclude every statement line first.');
+    if(Math.abs(money(active.difference))>=0.005)return toast.error('The statement and book closing balances do not agree.');
+    const {error}=await db('accounting_bank_reconciliations').update({status:'pending_approval'}).eq('id',active.id).in('status',['draft','rejected']);
+    if(error)return toast.error(error.message);toast.success('Submitted for independent approval');reload();
+  };
+  const used=new Set(lines.filter(x=>x.status==='matched').map(x=>x.matched_journal_line_id));
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Bank reconciliation</h3><p className="text-xs text-muted-foreground">Match bank statement transactions to posted ledger entries and submit for independent approval.</p></div><Button onClick={()=>setCreateOpen(true)} disabled={!banks.length||!periods.length}><Plus className="mr-2 h-4 w-4"/>New reconciliation</Button></div>
+    {!banks.length&&<Alert><AlertDescription>Add a bank account above before starting a reconciliation.</AlertDescription></Alert>}
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <Card><CardHeader><CardTitle className="text-base">Reconciliation history</CardTitle></CardHeader><CardContent className="space-y-2">{loading?<Empty>Loading…</Empty>:recs.map(r=><button type="button" key={r.id} onClick={()=>setSelected(r.id)} className={'w-full rounded-lg border p-3 text-left '+(selected===r.id?'border-primary bg-primary/5':'hover:bg-muted/50')}><div className="flex justify-between gap-2"><span className="font-medium">{banks.find(b=>b.id===r.bank_account_id)?.bank_name||'Bank'} · {periods.find(p=>p.id===r.period_id)?.name||'Period'}</span><Badge variant={r.status==='approved'?'default':r.status==='rejected'?'destructive':'secondary'}>{r.status.replace(/_/g,' ')}</Badge></div><p className="mt-1 text-xs text-muted-foreground">Statement {kes(r.statement_closing_balance)} · Difference {kes(r.difference)}</p></button>)}{!loading&&!recs.length&&<Empty>No reconciliations created.</Empty>}</CardContent></Card>
+      <div className="min-w-0 space-y-3">{active&&bank&&<>
+        <div className="grid gap-3 sm:grid-cols-3"><Stat label="Statement closing" value={kes(active.statement_closing_balance)} icon={Landmark}/><Stat label="Book closing" value={kes(active.book_closing_balance)} icon={BookOpen}/><Stat label="Difference" value={kes(active.difference)} icon={ShieldCheck}/></div>
+        <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle className="text-base">{bank.bank_name} · {period?.name}</CardTitle><p className="text-xs text-muted-foreground">Matched {lines.filter(x=>x.status==='matched').length} · Unmatched {unmatched} · Excluded {lines.filter(x=>x.status==='excluded').length}</p></div><Badge variant={active.status==='approved'?'default':active.status==='rejected'?'destructive':'secondary'}>{active.status.replace(/_/g,' ')}</Badge></div></CardHeader><CardContent className="space-y-3">
+          {editable&&<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setLineOpen(true)}><Plus className="mr-1 h-4 w-4"/>Add statement line</Button><Button size="sm" variant="outline" onClick={autoMatch} disabled={!unmatched||!ledger.length}>Auto-match exact amounts</Button><Button size="sm" onClick={submit} disabled={unmatched>0||Math.abs(money(active.difference))>=0.005}>Submit for approval</Button></div>}
+          <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Description / Ref</TableHead><TableHead>Direction</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Ledger match</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{lines.map(row=><TableRow key={row.id}><TableCell>{dateLabel(row.transaction_date)}</TableCell><TableCell>{row.description}<div className="text-xs text-muted-foreground">{row.reference||'—'}</div></TableCell><TableCell className="capitalize">{row.direction}</TableCell><TableCell className="text-right">{kes(row.amount)}</TableCell><TableCell className="min-w-52">{editable&&row.status==='unmatched'?<Select value={row.matched_journal_line_id||''} onValueChange={v=>match(row,v)}><SelectTrigger><SelectValue placeholder="Select ledger match"/></SelectTrigger><SelectContent>{ledger.filter(x=>!used.has(x.id)&&Math.abs((row.direction==='credit'?money(x.debit):money(x.credit))-money(row.amount))<0.005).map(x=><SelectItem key={x.id} value={x.id}>{dateLabel(x.journal_entries?.entry_date)} · JE-{x.journal_entries?.entry_number}</SelectItem>)}</SelectContent></Select>:row.matched_journal_line_id?<span className="font-mono text-xs">{row.matched_journal_line_id.slice(0,8)}</span>:'—'}</TableCell><TableCell><div className="flex items-center gap-1"><Badge variant={row.status==='matched'?'default':row.status==='excluded'?'outline':'secondary'}>{row.status}</Badge>{editable&&row.status==='unmatched'&&<Button size="sm" variant="ghost" onClick={()=>exclude(row)}>Exclude</Button>}</div></TableCell></TableRow>)}{!lines.length&&<TableRow><TableCell colSpan={6}><Empty>No statement lines added yet.</Empty></TableCell></TableRow>}</TableBody></Table></div>
+          <Alert><AlertDescription>Statement credits match ledger debits; statement debits match ledger credits. Only posted journals in this accounting period are eligible. Excluded lines remain in the audit record.</AlertDescription></Alert>
+        </CardContent></Card>
+      </>}</div>
+    </div>
+    <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent><DialogHeader><DialogTitle>Start bank reconciliation</DialogTitle></DialogHeader><div className="space-y-3">
+      <div><Label>Bank account</Label><Select value={form.bank_account_id} onValueChange={v=>setForm(f=>({...f,bank_account_id:v}))}><SelectTrigger><SelectValue placeholder="Select bank account"/></SelectTrigger><SelectContent>{banks.map(b=><SelectItem key={b.id} value={b.id}>{b.bank_name} · {b.account_name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>Accounting period</Label><Select value={form.period_id} onValueChange={v=>setForm(f=>({...f,period_id:v}))}><SelectTrigger><SelectValue placeholder="Select period"/></SelectTrigger><SelectContent>{periods.map(p=><SelectItem key={p.id} value={p.id}>{p.name} ({dateLabel(p.starts_on)} – {dateLabel(p.ends_on)})</SelectItem>)}</SelectContent></Select></div>
+      <div className="grid grid-cols-2 gap-2"><div><Label>Statement opening balance</Label><Input type="number" step="0.01" value={form.statement_opening_balance} onChange={e=>setForm(f=>({...f,statement_opening_balance:e.target.value}))}/></div><div><Label>Statement closing balance</Label><Input type="number" step="0.01" value={form.statement_closing_balance} onChange={e=>setForm(f=>({...f,statement_closing_balance:e.target.value}))}/></div></div>
+      <div><Label>Notes</Label><Textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))}/></div>
+      <Alert><AlertDescription>Book closing is calculated from the bank account opening balance and posted journal activity. No historical transactions are changed.</AlertDescription></Alert>
+    </div><DialogFooter><Button variant="outline" onClick={()=>setCreateOpen(false)}>Cancel</Button><Button onClick={create} disabled={busy}>{busy?'Calculating…':'Create draft'}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={lineOpen} onOpenChange={setLineOpen}><DialogContent><DialogHeader><DialogTitle>Add bank statement line</DialogTitle></DialogHeader><div className="space-y-3">
+      <div><Label>Date</Label><Input type="date" value={line.transaction_date} onChange={e=>setLine(f=>({...f,transaction_date:e.target.value}))}/></div>
+      <div><Label>Description</Label><Input value={line.description} onChange={e=>setLine(f=>({...f,description:e.target.value}))}/></div>
+      <div><Label>Bank reference</Label><Input value={line.reference} onChange={e=>setLine(f=>({...f,reference:e.target.value}))}/></div>
+      <div className="grid grid-cols-2 gap-2"><div><Label>Amount (KES)</Label><Input type="number" min="0.01" step="0.01" value={line.amount} onChange={e=>setLine(f=>({...f,amount:e.target.value}))}/></div><div><Label>Direction</Label><Select value={line.direction} onValueChange={v=>setLine(f=>({...f,direction:v}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="credit">Credit (money in)</SelectItem><SelectItem value="debit">Debit (money out)</SelectItem></SelectContent></Select></div></div>
+    </div><DialogFooter><Button variant="outline" onClick={()=>setLineOpen(false)}>Cancel</Button><Button onClick={addLine}>Add line</Button></DialogFooter></DialogContent></Dialog>
+  </div>;
+}
+
 export default function AccountingFinance() {
   const { section = 'overview' } = useParams();
   const navigate = useNavigate();
@@ -725,6 +836,7 @@ export default function AccountingFinance() {
           <Card><CardHeader><CardTitle className="text-base">Bank accounts</CardTitle></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Ledger</TableHead><TableHead>Bank</TableHead><TableHead>Account Name</TableHead><TableHead>Masked Number</TableHead><TableHead className="text-right">Opening Balance</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{(data.banks || []).map((b: Row) => <TableRow key={b.id}><TableCell>{b.accounting_accounts?.code} · {b.accounting_accounts?.name}</TableCell><TableCell>{b.bank_name}</TableCell><TableCell>{b.account_name}</TableCell><TableCell className="font-mono">{b.account_number_masked || '—'}</TableCell><TableCell className="text-right">{kes(b.opening_balance)}</TableCell><TableCell>{b.is_active ? 'Active' : 'Inactive'}</TableCell></TableRow>)}{!(data.banks || []).length && <TableRow><TableCell colSpan={6}><Empty>No bank accounts configured yet.</Empty></TableCell></TableRow>}</TableBody></Table></div></CardContent></Card>
           <Card><CardHeader><CardTitle className="text-base">Petty cash funds</CardTitle></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Fund</TableHead><TableHead>Custodian</TableHead><TableHead className="text-right">Opening</TableHead><TableHead className="text-right">Current Balance</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{(data.balances || []).map((b: Row) => <TableRow key={b.fund_id}><TableCell>{b.name}</TableCell><TableCell>{(data.funds || []).find((f: Row) => f.id === b.fund_id)?.custodian_id || '—'}</TableCell><TableCell className="text-right">{kes((data.funds || []).find((f: Row) => f.id === b.fund_id)?.opening_balance)}</TableCell><TableCell className="text-right font-semibold">{kes(b.current_balance)}</TableCell><TableCell>{b.is_active ? 'Active' : 'Inactive'}</TableCell></TableRow>)}</TableBody></Table></div></CardContent></Card>
           <Card><CardHeader><CardTitle className="text-base">Recent petty-cash activity</CardTitle></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{(data.transactions || []).map((t: Row) => <TableRow key={t.id}><TableCell>{dateLabel(t.transaction_date)}</TableCell><TableCell className="capitalize">{t.transaction_type.replace(/_/g, ' ')}</TableCell><TableCell>{t.description}</TableCell><TableCell className="text-right">{kes(t.amount)}</TableCell><TableCell><Badge variant={t.status === 'approved' ? 'default' : t.status === 'rejected' ? 'destructive' : 'secondary'}>{t.status}</Badge></TableCell></TableRow>)}</TableBody></Table></div></CardContent></Card>
+          <BankReconciliationPanel userId={user?.id} />
         </>
       )}
 
