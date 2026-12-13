@@ -31,7 +31,7 @@ const AdminApprovalCentre = lazy(() => import("@/pages/admin/AdminApprovalCentre
 const AdminCustomerAccountVerification = lazy(() => import("@/pages/admin/AdminCustomerAccountVerification"));
 const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
 const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
-const WebsiteContentAdmin = lazy(() => import("@/pages/admin/WebsiteContentAdmin"));
+const WebsitePerformanceAdmin = lazy(() => import("@/pages/admin/WebsitePerformanceAdmin"));
 const WebsitePortfolioAdmin = lazy(() => import("@/pages/admin/WebsitePortfolioAdmin"));
 const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
 const WebsiteShopProducts = lazy(() => import("@/pages/admin/WebsiteShopProducts"));
@@ -137,7 +137,8 @@ function AdminGate() {
         <Route path="website/shop-products" element={<WebsiteShopProducts />} />
         <Route path="website/shop-orders" element={<WebsiteShopOrders />} />
         <Route path="website/catalogue" element={<WebsiteCatalogueAdmin />} />
-        <Route path="website/content" element={<WebsiteContentAdmin />} />
+        <Route path="website/performance" element={<WebsitePerformanceAdmin />} />
+        <Route path="website/content" element={<Navigate to="/admin/website/performance" replace />} />
         <Route path="website/portfolio" element={<WebsitePortfolioAdmin />} />
         {/* Original website-admin workspace, now hosted inside the ERP shell.
             These routes reuse the canonical ERP pages and the same Supabase records. */}
