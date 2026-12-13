@@ -5178,6 +5178,11 @@ export type Database = {
       }
     }
     Functions: {
+      lookup_erp_record_by_reference: {
+        Args: { _reference_number: string }
+        Returns: Json
+      }
+
       accept_booking_engine_quotation: {
         Args: { _request_id: string }
         Returns: Json
