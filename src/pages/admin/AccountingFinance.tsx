@@ -114,7 +114,7 @@ function BankReconciliationPanel({ userId }: { userId?: string }) {
   const activePeriodId=active?.period_id||'';
   const activeBankAccountId=bank?.account_id||'';
   const loadLines=useCallback(async()=>{
-    if(!activeReconId||!activeBankAccountId){setLines([]);setLedger([]);return;}
+    if(!activeReconId||!activeBankAccountId)return;
     const [a,j]=await Promise.all([
       db('accounting_bank_statement_lines').select('*').eq('reconciliation_id',activeReconId).order('transaction_date'),
       db('journal_lines').select('id,debit,credit,journal_entries!inner(entry_number,entry_date,status,period_id)').eq('account_id',activeBankAccountId).eq('journal_entries.status','posted').eq('journal_entries.period_id',activePeriodId)
