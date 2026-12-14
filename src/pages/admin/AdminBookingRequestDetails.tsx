@@ -141,6 +141,26 @@ export default function AdminBookingRequestDetails() {
         </CardContent>
       </Card>
 
+      {isWebsite && record.bundle_snapshot?.title && <Card>
+        <CardHeader><CardTitle className="text-base">Selected package and inclusions</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold">{record.bundle_snapshot.title}</p>
+            <Badge variant="outline">{record.bundle_snapshot.currency || "KES"} {Number(record.bundle_snapshot.starting_price ?? 0).toLocaleString("en-KE")} starting price</Badge>
+          </div>
+          {(record.bundle_snapshot.items ?? []).map((item, index) => (
+            <div key={item.id || index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+              <div>
+                <p className="font-medium">{item.label || item.catalogue_name || "Package service"} × {item.quantity ?? 1}</p>
+                {item.size_label && <p className="text-xs text-muted-foreground">{item.size_label}</p>}
+              </div>
+              {item.complimentary
+                ? <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">COMPLIMENTARY · KES 0</Badge>
+                : <span className="text-muted-foreground">KES {Number(item.line_total ?? 0).toLocaleString("en-KE")}</span>}
+            </div>
+          ))}
+        </CardContent>
+      </Card>}
       {isWebsite && (record.instructions || (record.selected_assets || []).length > 0) && <Card><CardHeader><CardTitle className="text-base">Customer instructions and selected assets</CardTitle></CardHeader><CardContent className="space-y-3">{record.instructions && <p className="whitespace-pre-wrap text-sm">{record.instructions}</p>}{(record.selected_assets || []).length > 0 && <div className="flex flex-wrap gap-2">{record.selected_assets.map((asset, index) => <Badge key={index} variant="outline">{typeof asset === "string" ? asset : asset?.name || asset?.label || "Selected asset"}</Badge>)}</div>}</CardContent></Card>}
       {!isWebsite && record.customer_notes && <Card><CardHeader><CardTitle className="text-base">Customer message</CardTitle></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm">{record.customer_notes}</p></CardContent></Card>}
       {isEngine && record.original_customer_request && <Card><CardHeader><CardTitle className="text-base">Original customer request</CardTitle></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm">{record.original_customer_request}</p></CardContent></Card>}

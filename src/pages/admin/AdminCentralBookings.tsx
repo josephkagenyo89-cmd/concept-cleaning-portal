@@ -16,6 +16,7 @@ type QueueItemRecord = {
   amount_paid?: number | null;
   commission_created?: boolean | null;
   instructions?: string | null;
+  bundle_snapshot?: any;
   lead_id?: string | null;
   converted_booking_id?: string | null;
   quotation_id?: string | null;
@@ -84,7 +85,7 @@ export default function AdminCentralBookings() {
     setError("");
     const [bookingResult, websiteResult, guestResult, engineResult] = await Promise.all([
       supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,amount_paid,status,created_at,archived_at,archive_reason,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
-      (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
+      (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,bundle_offer_id,bundle_snapshot,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("guest_service_requests").select("id,request_reference,request_type,service_name,customer_name,customer_phone,location,preferred_date,preferred_time,estimated_amount,status,created_at,lead_id").order("created_at", { ascending: false }).limit(500),
       (supabase as any).from("booking_engine_requests").select("id,request_number,status,requested_date,requested_time,service_location,customer_notes,original_customer_request,created_at,submitted_at,converted_booking_id,quotation_id,lead_id,customer:clients(full_name,phone),booking_engine_request_items(quantity,services(name,category))").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
     ]);
@@ -98,7 +99,8 @@ export default function AdminCentralBookings() {
     });
     const website: QueueItem[] = (websiteResult.data || []).map((row: any) => {
       const priority = priorityFor("website", row.status);
-      const service = (row.website_service_request_items || []).map((item: any) => item.service_name + (Number(item.quantity) > 1 ? " × " + item.quantity : "")).join(", ") || "Website service request";
+      const serviceLines = (row.website_service_request_items || []).map((item: any) => item.service_name + (Number(item.quantity) > 1 ? " × " + item.quantity : "")).join(", ");
+      const service = [row.bundle_snapshot?.title ? "Package: " + row.bundle_snapshot.title : null, serviceLines].filter(Boolean).join(" · ") || "Website service request";
       return { id: row.id, source: "website", reference: row.request_reference, name: row.customer_name, phone: row.customer_phone, location: row.service_location, service, date: row.preferred_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
     });
     const guests: QueueItem[] = (guestResult.data || []).map((row: any) => {
@@ -281,7 +283,15 @@ export default function AdminCentralBookings() {
                     </div>
                     <div className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
                       <div><p className="font-medium">{item.name || "Customer name not provided"}</p><p className="text-muted-foreground">{item.phone || "No phone supplied"}</p></div>
-                      <div><p className="font-medium">{item.service}</p><p className="text-muted-foreground">{item.location || "Location not supplied"}</p></div>
+                      <div>
+                        <p className="font-medium">{item.service}</p>
+                        {item.source === "website" && (item.original.bundle_snapshot?.items ?? []).some((line: any) => line.complimentary) && (
+                          <p className="text-xs font-medium text-emerald-700">
+                            Complimentary: {(item.original.bundle_snapshot.items ?? []).filter((line: any) => line.complimentary).map((line: any) => line.label || line.catalogue_name).join(", ")} · KES 0
+                          </p>
+                        )}
+                        <p className="text-muted-foreground">{item.location || "Location not supplied"}</p>
+                      </div>
                       <div><p className="flex items-center gap-1 text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{dateLabel(item.date)}</p><p className="text-xs text-muted-foreground">Received {item.createdAt ? format(new Date(item.createdAt), "dd MMM yyyy · h:mm a") : "—"}</p></div>
                     </div>
                     {item.source === "website" && String(item.original.instructions || "").toUpperCase().includes("SYSTEM TEST ONLY") && <Badge variant="destructive">TEST RECORD — DO NOT CONTACT</Badge>}
