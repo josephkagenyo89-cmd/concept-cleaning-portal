@@ -119,7 +119,7 @@ export default function Login() {
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <div className="flex items-center justify-center mb-4">
-            <Sparkles className="h-8 w-8 text-primary" />
+            <img src="/icon-512.png" alt="Concept Cleaning Services" className="h-20 w-20 object-contain" />
           </div>
           <CardTitle className="text-2xl text-center">Login</CardTitle>
           <CardDescription className="text-center">
