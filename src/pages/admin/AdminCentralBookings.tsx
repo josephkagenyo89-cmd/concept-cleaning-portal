@@ -75,6 +75,8 @@ export default function AdminCentralBookings() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [search, setSearch] = useState("");
   const [view, setView] = useState("all");
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
@@ -110,10 +112,10 @@ export default function AdminCentralBookings() {
     const engine: QueueItem[] = (engineResult.data || []).map((row: any) => {
       const priority = priorityFor("engine", row.status);
       const service = (row.booking_engine_request_items || []).map((item: any) => item.services?.name || "Service").join(", ") || "Booking engine request";
-      return { id: row.id, source: "engine", reference: row.request_number, name: row.customer?.full_name || "Customer", phone: row.customer?.phone || "", location: row.service_location || "", service, date: row.requested_date, status: row.status, createdAt: row.submitted_at || row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
+      return { id: row.id, source: "engine", reference: row.request_number, name: row.customer?.full_name || "Customer", phone: row.customer?.phone || "", location: row.service_location || "", service, date: row.requested_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
     });
 
-    setItems([...bookings, ...website, ...guests, ...engine].sort((a, b) => a.attention - b.attention || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    setItems([...bookings, ...website, ...guests, ...engine].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
     setLoading(false);
   }, []);
 
@@ -144,6 +146,9 @@ export default function AdminCentralBookings() {
     });
   }, [items, search, view]);
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const attentionCount = items.filter((item) => item.attention === 0).length;
   const openItem = (item: QueueItem) => {
     if (item.source === "booking") navigate("/admin/bookings/" + item.id);
@@ -248,8 +253,8 @@ export default function AdminCentralBookings() {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reference, customer, phone, service or location…" className="pl-9" /></div>
-        <Select value={view} onValueChange={setView}>
+        <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search reference, customer, phone, service or location…" className="pl-9" /></div>
+        <Select value={view} onValueChange={(value) => { setView(value); setPage(1); }}>
           <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All active records</SelectItem>
@@ -270,7 +275,7 @@ export default function AdminCentralBookings() {
       {loading ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">Loading central bookings…</CardContent></Card> :
         filtered.length === 0 ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No records match this view.</CardContent></Card> :
         <div className="space-y-3">
-          {filtered.map((item) => (
+          {visibleItems.map((item) => (
             <Card key={item.source + ":" + item.id} className={item.attention === 0 ? "border-amber-200" : ""}>
               <CardContent className="p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -304,6 +309,14 @@ export default function AdminCentralBookings() {
           ))}
         </div>
       }
+      {filtered.length > 0 && <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} records · 5 per page</p>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={currentPage === 1}>Previous</Button>
+          <span className="min-w-16 text-center text-sm">Page {currentPage} of {pageCount}</span>
+          <Button size="sm" variant="outline" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={currentPage >= pageCount}>Next</Button>
+        </div>
+      </div>}
       <p className="text-xs text-muted-foreground">Incoming requests remain requests until processed. They are not automatically converted into operational bookings.</p>
     </div>
   );
