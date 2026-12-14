@@ -162,6 +162,7 @@ const moduleGroups = [
       { to: '/admin/website/performance', icon: Activity, label: 'Website Performance' },
       { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
       { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Packages & Catalogue' },
+      { to: '/admin/website/package-savings', icon: Gift, label: 'Package Values & Savings' },
     ],
   },
 ];

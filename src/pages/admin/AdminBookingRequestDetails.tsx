@@ -142,11 +142,11 @@ export default function AdminBookingRequestDetails() {
       </Card>
 
       {isWebsite && record.bundle_snapshot?.title && <Card>
-        <CardHeader><CardTitle className="text-base">Selected package and inclusions</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Selected package and savings</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold">{record.bundle_snapshot.title}</p>
-            <Badge variant="outline">{record.bundle_snapshot.currency || "KES"} {Number(record.bundle_snapshot.starting_price ?? 0).toLocaleString("en-KE")} starting price</Badge>
+            <div><p className="font-semibold">{record.bundle_snapshot.title}</p><p className="text-xs text-muted-foreground">Normal value KES {Number(record.bundle_snapshot.normal_value ?? 0).toLocaleString("en-KE")}</p></div>
+            <Badge variant="outline">{record.bundle_snapshot.currency || "KES"} {Number(record.bundle_snapshot.package_price ?? record.bundle_snapshot.starting_price ?? 0).toLocaleString("en-KE")} package price</Badge>
           </div>
           {(record.bundle_snapshot.items ?? []).map((item, index) => (
             <div key={item.id || index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
@@ -155,10 +155,15 @@ export default function AdminBookingRequestDetails() {
                 {item.size_label && <p className="text-xs text-muted-foreground">{item.size_label}</p>}
               </div>
               {item.complimentary
-                ? <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">COMPLIMENTARY · KES 0</Badge>
-                : <span className="text-muted-foreground">KES {Number(item.line_total ?? 0).toLocaleString("en-KE")}</span>}
+                ? <div className="text-right"><Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">COMPLIMENTARY · KES 0</Badge><p className="mt-1 text-xs text-emerald-700">Normal value KES {Number(item.normal_value ?? 0).toLocaleString("en-KE")}</p></div>
+                : <div className="text-right"><span className="text-muted-foreground">KES {Number(item.line_total ?? 0).toLocaleString("en-KE")}</span><p className="mt-1 text-xs text-muted-foreground">Normal value KES {Number(item.normal_value ?? item.line_total ?? 0).toLocaleString("en-KE")}</p></div>}
             </div>
           ))}
+          <div className="rounded-lg bg-emerald-50 p-4 text-emerald-900 space-y-1">
+            <div className="flex justify-between text-sm"><span>Normal value</span><strong>KES {Number(record.bundle_snapshot.normal_value ?? 0).toLocaleString("en-KE")}</strong></div>
+            <div className="flex justify-between text-sm"><span>Package price</span><strong>KES {Number(record.bundle_snapshot.package_price ?? record.bundle_snapshot.starting_price ?? 0).toLocaleString("en-KE")}</strong></div>
+            <div className="flex justify-between border-t border-emerald-200 pt-2"><span className="font-bold">Customer saves</span><strong className="text-lg">KES {Number(record.bundle_snapshot.savings ?? 0).toLocaleString("en-KE")}</strong></div>
+          </div>
         </CardContent>
       </Card>}
       {isWebsite && (record.instructions || (record.selected_assets || []).length > 0) && <Card><CardHeader><CardTitle className="text-base">Customer instructions and selected assets</CardTitle></CardHeader><CardContent className="space-y-3">{record.instructions && <p className="whitespace-pre-wrap text-sm">{record.instructions}</p>}{(record.selected_assets || []).length > 0 && <div className="flex flex-wrap gap-2">{record.selected_assets.map((asset, index) => <Badge key={index} variant="outline">{typeof asset === "string" ? asset : asset?.name || asset?.label || "Selected asset"}</Badge>)}</div>}</CardContent></Card>}

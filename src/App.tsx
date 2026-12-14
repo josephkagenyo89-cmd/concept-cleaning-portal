@@ -32,6 +32,7 @@ const AdminApprovalCentre = lazy(() => import("@/pages/admin/AdminApprovalCentre
 const AdminCustomerAccountVerification = lazy(() => import("@/pages/admin/AdminCustomerAccountVerification"));
 const WebsiteBlogAdmin = lazy(() => import("@/pages/admin/WebsiteBlogAdmin"));
 const WebsiteCatalogueAdmin = lazy(() => import("@/pages/admin/WebsiteCatalogueAdmin"));
+const AdminPackageSavings = lazy(() => import("@/pages/admin/AdminPackageSavings"));
 const WebsitePerformanceAdmin = lazy(() => import("@/pages/admin/WebsitePerformanceAdmin"));
 const WebsitePortfolioAdmin = lazy(() => import("@/pages/admin/WebsitePortfolioAdmin"));
 const WebsiteDeliveryZones = lazy(() => import("@/pages/admin/WebsiteDeliveryZones"));
@@ -141,6 +142,7 @@ function AdminGate() {
         <Route path="website/shop-products" element={<WebsiteShopProducts />} />
         <Route path="website/shop-orders" element={<WebsiteShopOrders />} />
         <Route path="website/catalogue" element={<WebsiteCatalogueAdmin />} />
+        <Route path="website/package-savings" element={<AdminPackageSavings />} />
         <Route path="website/performance" element={<WebsitePerformanceAdmin />} />
         <Route path="website/content" element={<Navigate to="/admin/website/performance" replace />} />
         <Route path="website/portfolio" element={<WebsitePortfolioAdmin />} />

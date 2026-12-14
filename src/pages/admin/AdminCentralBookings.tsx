@@ -290,6 +290,7 @@ export default function AdminCentralBookings() {
                             Complimentary: {(item.original.bundle_snapshot.items ?? []).filter((line: any) => line.complimentary).map((line: any) => line.label || line.catalogue_name).join(", ")} · KES 0
                           </p>
                         )}
+                        {item.source === "website" && Number(item.original.bundle_snapshot?.savings ?? 0) > 0 && <p className="text-xs font-bold text-emerald-700">Customer saves KES {Number(item.original.bundle_snapshot.savings).toLocaleString("en-KE")}</p>}
                         <p className="text-muted-foreground">{item.location || "Location not supplied"}</p>
                       </div>
                       <div><p className="flex items-center gap-1 text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{dateLabel(item.date)}</p><p className="text-xs text-muted-foreground">Received {item.createdAt ? format(new Date(item.createdAt), "dd MMM yyyy · h:mm a") : "—"}</p></div>
