@@ -45,7 +45,7 @@ export async function buildAccountingPdf(input: AccountingPdfInput): Promise<Blo
     return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
   };
   const brand = rgb(primary);
-  const logo = settings.general.logo_url ? await imageDataUrl(settings.general.logo_url) : null;
+  const logo = await imageDataUrl(settings.general.logo_url || '/icon-512.png');
   const generatedAt = new Date().toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' });
   const company = settings.general.company_name || 'Concept Cleaning Services';
   const currency = settings.system.currency || 'KES';
