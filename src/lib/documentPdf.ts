@@ -197,7 +197,7 @@ function drawHeader(doc: jsPDF, w: number, data: DocumentData): number {
   const logoY = 12;
   if (logo) {
     try {
-      const ext = logo.toLowerCase().includes('.png') ? 'PNG' : 'JPEG';
+      const ext = logo.startsWith('data:image/png') || logo.toLowerCase().includes('.png') ? 'PNG' : 'JPEG';
       doc.addImage(logo, ext, logoX, logoY, logoSize, logoSize);
     } catch { /* ignore */ }
   } else {
