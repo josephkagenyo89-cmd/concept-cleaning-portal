@@ -195,7 +195,26 @@ export default function AdminLayout() {
 
   // Preload system settings into PDF generator + cache on admin entry
   useEffect(() => {
-    loadAllSettings(true).then(setPdfSettings).catch(() => {});
+    let active = true;
+    loadAllSettings(true).then(async (settings) => {
+      let logoUrl = settings.general.logo_url;
+      if (!logoUrl) {
+        try {
+          const response = await fetch('/icon-512.png');
+          if (response.ok) {
+            const blob = await response.blob();
+            logoUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Logo conversion failed'));
+              reader.onerror = () => reject(new Error('Logo conversion failed'));
+              reader.readAsDataURL(blob);
+            });
+          }
+        } catch { /* keep document generation available without an optional logo */ }
+      }
+      if (active) setPdfSettings({ ...settings, general: { ...settings.general, logo_url: logoUrl } });
+    }).catch(() => {});
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -212,9 +231,7 @@ export default function AdminLayout() {
       {/* Mobile header */}
       <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between border-b bg-sidebar text-sidebar-foreground px-4 py-3 md:hidden">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-md bg-primary/15 ring-1 ring-primary/40 flex items-center justify-center">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
-          </div>
+          <img src="/icon-192.png" alt="Concept Cleaning Services" className="h-9 w-9 rounded-md object-contain bg-white p-0.5" />
           <div className="leading-tight">
             <div className="text-sm font-bold tracking-wide">CONCEPT</div>
             <div className="text-[10px] uppercase tracking-[0.15em] opacity-80">Cleaning Services</div>
@@ -232,9 +249,7 @@ export default function AdminLayout() {
       )}>
         {/* Brand */}
         <div className="hidden md:flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
-          <div className="h-10 w-10 rounded-lg bg-primary/15 ring-1 ring-primary/40 flex items-center justify-center shrink-0">
-            <Sparkles className="h-5 w-5 text-primary-foreground" />
-          </div>
+          <img src="/icon-192.png" alt="Concept Cleaning Services" className="h-11 w-11 rounded-lg object-contain bg-white p-0.5 shrink-0" />
           <div className="leading-tight">
             <div className="text-base font-extrabold tracking-wide">CONCEPT</div>
             <div className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/70">Cleaning Services</div>
