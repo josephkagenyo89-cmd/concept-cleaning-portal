@@ -775,12 +775,15 @@ export default function AdminBookingDetails() {
     if (!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)) {
       return toast({ title: 'Booking not ready for payment', description: 'Complete the service and record staff sign-off first.', variant: 'destructive' });
     }
+    if (booking.discount_approval_status === 'pending') {
+      return toast({ title: 'Discount approval pending', description: 'Resolve the discount approval before issuing the invoice or recording payment.', variant: 'destructive' });
+    }
     const { data: invoice, error } = await supabase.from('invoices').select('id,invoice_number,amount,payment_status,booking_id').eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (error) return toast({ title: 'Unable to check booking invoice', description: error.message, variant: 'destructive' });
     if (!invoice) {
       return toast({ title: 'Invoice is being prepared', description: 'The booking invoice is generated automatically after staff sign-off. Refresh the booking in a moment.' });
     }
-    const outstanding = Math.max(0, Number(booking.price || invoice.amount || 0) - Number(booking.amount_paid || 0));
+    const outstanding = Math.max(0, Number(totals.grand || invoice.amount || 0) - Number(booking.amount_paid || 0));
     if (outstanding <= 0 || invoice.payment_status === 'paid') {
       return toast({ title: 'Booking already paid', description: 'The balance is settled. Open Receipt to view the issued receipt.' });
     }
@@ -1409,7 +1412,7 @@ export default function AdminBookingDetails() {
             <p className="text-xs text-slate-500 mb-1">Payment Status</p>
             <StatusPill status={Number(booking.amount_paid || 0) >= totals.grand && totals.grand > 0 ? 'paid' : Number(booking.amount_paid || 0) > 0 ? 'partial' : 'unpaid'} />
           </div>
-          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || Number(booking.amount_paid || 0) >= totals.grand}>
+          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || booking.discount_approval_status === 'pending' || Number(booking.amount_paid || 0) >= totals.grand}>
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {Number(booking.amount_paid || 0) >= totals.grand ? 'Paid' : 'Mark Paid'}
           </Button>
         </SectionCard>
@@ -1510,7 +1513,7 @@ export default function AdminBookingDetails() {
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Invoice total</span><strong>KES {fmt(totals.grand)}</strong></div>
               </div>
               <p className="text-xs text-muted-foreground">The invoice is generated as unpaid. No separate invoice approval is required, and the Paid action records payment and issues the receipt.</p>
-              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0 || !booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)}>
+              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0 || !booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || booking.discount_approval_status === 'pending'}>
                 {invoiceGenerating ? 'Generating invoice…' : 'Generate Booking Invoice'}
               </Button>
             </div>
