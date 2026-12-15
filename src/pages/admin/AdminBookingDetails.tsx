@@ -115,10 +115,8 @@ export default function AdminBookingDetails() {
   const [bookingCertificates, setBookingCertificates] = useState<CertificateRecord[]>([]);
   const [certificateGenerating, setCertificateGenerating] = useState(false);
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
-  const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash' | 'bank'>('mpesa');
   const [paymentReference, setPaymentReference] = useState('');
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -798,10 +796,8 @@ export default function AdminBookingDetails() {
       approval_status: 'recorded',
     }] : []);
     setPaymentInvoice({ ...invoice, outstanding });
-    setPaymentAmount(String(outstanding));
     setPaymentMethod('mpesa');
     setPaymentReference('');
-    setPaymentDate(new Date().toISOString().slice(0, 10));
   };
 
   const submitBookingPayment = async () => {
@@ -1437,7 +1433,7 @@ export default function AdminBookingDetails() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-semibold text-slate-600 uppercase">Payment History</h4>
-                    <Button size="sm" variant="outline" onClick={openRecordPayment} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+                    <Button size="sm" variant="outline" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || Number(booking.amount_paid || 0) >= totals.grand} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
                       <CheckCircle2 className="h-3 w-3 mr-1" /> Mark Paid
                     </Button>
                   </div>
@@ -1506,7 +1502,7 @@ export default function AdminBookingDetails() {
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Invoice total</span><strong>KES {fmt(totals.grand)}</strong></div>
               </div>
               <p className="text-xs text-muted-foreground">The invoice is generated as unpaid. No separate invoice approval is required, and the Paid action records payment and issues the receipt.</p>
-              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0}>
+              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0 || !booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)}>
                 {invoiceGenerating ? 'Generating invoice…' : 'Generate Booking Invoice'}
               </Button>
             </div>
@@ -1547,7 +1543,7 @@ export default function AdminBookingDetails() {
             <label className="block space-y-1 text-sm"><span className="font-medium">Payment date</span><input type="date" max={new Date().toISOString().slice(0, 10)} value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
             <p className="text-xs text-muted-foreground">Confirm that the outstanding booking balance has been received. This records the payment immediately and generates the receipt without a separate receipt approval.</p>
           </div>}
-          <DialogFooter><Button variant="outline" onClick={() => setPaymentInvoice(null)} disabled={paymentSubmitting}>Cancel</Button><Button onClick={submitBookingPayment} disabled={paymentSubmitting || !paymentInvoice || Number(paymentAmount) <= 0}>{paymentSubmitting ? 'Recording…' : 'Confirm Paid & Generate Receipt'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentInvoice(null)} disabled={paymentSubmitting}>Cancel</Button><Button onClick={submitBookingPayment} disabled={paymentSubmitting || !paymentInvoice}>{paymentSubmitting ? 'Recording…' : 'Confirm Paid & Generate Receipt'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
