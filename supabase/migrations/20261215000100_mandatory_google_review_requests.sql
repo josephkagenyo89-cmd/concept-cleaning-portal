@@ -43,8 +43,7 @@ BEGIN
       RAISE EXCEPTION 'Staff sign-off is required before a booking can be fully confirmed';
     END IF;
     IF NEW.review_request_sent_at IS NULL
-       AND NEW.client_signature IS NULL
-       AND coalesce(NEW.client_signature_bypassed, false) = false THEN
+       AND NOT (TG_OP = 'UPDATE' AND OLD.client_signature IS NOT NULL) THEN
       RAISE EXCEPTION 'A Google review request must be sent before a booking can be fully confirmed';
     END IF;
   END IF;
