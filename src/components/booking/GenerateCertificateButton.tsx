@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Award, Loader2, ShieldAlert } from 'lucide-react';
+import { Award, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { generateServiceCertificate, downloadCertificate } from '@/lib/serviceCertificates';
 import { toast } from '@/hooks/use-toast';
@@ -28,9 +28,8 @@ interface Props {
 }
 
 /**
- * Manual trigger button — issues a NEW Service Completion Certificate from the
- * booking. If the client signature is missing, Admins can bypass the signature
- * requirement; the bypass and its reason are recorded for audit.
+ * Manual trigger button — issues a Service Completion Certificate only after
+ * staff sign-off and a recorded Google review request (legacy signed bookings remain supported).
  */
 export default function GenerateCertificateButton({ bookingId, size = 'sm', variant = 'outline', className, onGenerated }: Props) {
   const { user, profile, isAdmin, isSuperAdmin } = useAuth();
@@ -66,7 +65,7 @@ export default function GenerateCertificateButton({ bookingId, size = 'sm', vari
     setFeedbackOpen(true);
   };
 
-  const run = async (opts?: { bypassClientSignature?: boolean; bypassReason?: string }) => {
+  const run = async () => {
     if (!user) return;
     setBusy(true);
     const res = await generateServiceCertificate({
@@ -78,16 +77,12 @@ export default function GenerateCertificateButton({ bookingId, size = 'sm', vari
     });
     setBusy(false);
     if (!res.ok || !res.certificate) {
-      if (res.reason === 'Client signature is missing.') {
-        setBypassOpen(true);
-        return;
-      }
       toast({ title: 'Cannot generate certificate', description: res.reason, variant: 'destructive' });
       return;
     }
     toast({
       title: 'Certificate generated',
-      description: `${res.certificate.certificate_number}${opts?.bypassClientSignature ? ' — client signature bypassed (recorded)' : ''}`,
+      description: res.certificate.certificate_number,
     });
     downloadCertificate(res.certificate);
     onGenerated?.();
@@ -109,41 +104,6 @@ export default function GenerateCertificateButton({ bookingId, size = 'sm', vari
         {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Award className="h-4 w-4 mr-2" />}
         Generate Certificate
       </Button>
-
-      <AlertDialog open={bypassOpen} onOpenChange={setBypassOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-warning" /> Client signature missing
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              As an administrator you may issue this certificate without the client's signature. The bypass, your name and
-              the reason will be permanently recorded on the certificate for audit purposes.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-1.5">
-            <Label>Reason for bypass</Label>
-            <Textarea
-              value={bypassReason}
-              onChange={(e) => setBypassReason(e.target.value)}
-              placeholder="e.g. Client approved by phone; signature could not be captured on site."
-              rows={3}
-            />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!bypassReason.trim()}
-              onClick={() => {
-                setBypassOpen(false);
-                void run({ bypassClientSignature: true, bypassReason: bypassReason.trim() });
-              }}
-            >
-              Bypass & generate
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <FeedbackDialog
         open={feedbackOpen}
