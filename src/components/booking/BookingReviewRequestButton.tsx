@@ -26,7 +26,7 @@ interface Props {
 }
 
 function normalizeKenyanPhone(value: string) {
-  const digits = String(value || '').replace(/\\D/g, '');
+  const digits = String(value || '').replace(/\D/g, '');
   if (digits.startsWith('254')) return digits;
   if (digits.startsWith('0')) return '254' + digits.slice(1);
   if (digits.startsWith('7') || digits.startsWith('1')) return '254' + digits;
@@ -67,6 +67,10 @@ export default function BookingReviewRequestButton({ booking, onSent }: Props) {
   }, []);
 
   const openWhatsAppRequest = () => {
+    if (!['completed', 'fully_confirmed'].includes(String(booking.status || ''))) {
+      toast({ title: 'Booking not completed', description: 'Complete the booking before sending the review request.', variant: 'destructive' });
+      return;
+    }
     if (!booking.staff_signature) {
       toast({ title: 'Staff sign-off required', description: 'Record the staff service confirmation before sending the review request.', variant: 'destructive' });
       return;
@@ -80,7 +84,7 @@ export default function BookingReviewRequestButton({ booking, onSent }: Props) {
       toast({ title: 'Client phone number missing', description: 'Add the client phone number before sending the review request.', variant: 'destructive' });
       return;
     }
-    if (!googleReviewUrl || !/^https?:\\/\\//i.test(googleReviewUrl)) {
+    if (!googleReviewUrl || !/^https?:\/\//i.test(googleReviewUrl)) {
       toast({ title: 'Google review link unavailable', description: 'Set a valid Google Business Review URL in Settings → Integrations.', variant: 'destructive' });
       return;
     }
@@ -103,7 +107,7 @@ export default function BookingReviewRequestButton({ booking, onSent }: Props) {
       '',
       'Thank you once again for choosing Concept Cleaning Services.',
       'We look forward to serving you again.'
-    ].join('\\n');
+    ].join('\n');
 
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(message), '_blank');
     setConfirmOpen(true);
