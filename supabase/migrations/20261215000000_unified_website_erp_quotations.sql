@@ -93,12 +93,11 @@ begin
 
   insert into public.documents (
     document_type, document_number, client_name, client_phone, client_location,
-    service_name, amount, subtotal, discount_amount, line_items, created_by,
-    created_by_name, created_by_role, quotation_id, status
+    service_name, amount, line_items, created_by, created_by_name, created_by_role,
+    quotation_id, status
   ) values (
     'quotation', v_number, trim(p_client_name), v_phone, trim(p_client_location),
-    v_service, p_price, p_subtotal, p_discount_amount, p_line_items, v_uid,
-    'Website quotation', 'website', v_id, 'issued'
+    v_service, p_price, p_line_items, v_uid, 'Website quotation', 'website', v_id, 'issued'
   );
 
   return jsonb_build_object(
