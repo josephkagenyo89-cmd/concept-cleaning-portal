@@ -139,9 +139,9 @@ export async function generateServiceCertificate(opts: GenerateOptions): Promise
   // New bookings use the sent Google review invitation instead of customer signatures.
   // Existing bookings with a historical customer signature or audited waiver remain supported.
   const reviewRequestSent = Boolean(b.review_request_sent_at);
-  const legacyCustomerSignoff = Boolean(b.client_signature || b.client_signature_bypassed === true);
-  const bypassed = !b.client_signature && b.client_signature_bypassed === true;
-  if (!reviewRequestSent && !legacyCustomerSignoff) {
+  const legacyCustomerSignature = Boolean(b.client_signature);
+  const bypassed = false;
+  if (!reviewRequestSent && !legacyCustomerSignature) {
     return { ok: false, reason: 'Send and record the Google review request before issuing the service certificate.' };
   }
   if (!b.staff_signature) return { ok: false, reason: 'Staff signature is missing.' };
