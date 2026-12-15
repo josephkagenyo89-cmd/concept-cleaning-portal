@@ -37,6 +37,8 @@ import {
   UserCheck,
   Clock,
   XCircle,
+  Archive,
+  RotateCcw,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
@@ -70,6 +72,8 @@ type Lead = {
   converted_client_id: string | null;
   converted_at: string | null;
   created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
 };
 
 
@@ -155,6 +159,8 @@ export default function AdminLeads() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivingLeadId, setArchivingLeadId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -273,6 +279,7 @@ export default function AdminLeads() {
     const q = search.trim().toLowerCase();
 
     return leads.filter((lead) => {
+      const matchesArchive = showArchived ? Boolean(lead.archived_at) : !lead.archived_at;
       const matchesSearch =
         !q ||
         lead.lead_code.toLowerCase().includes(q) ||
@@ -284,16 +291,16 @@ export default function AdminLeads() {
       const matchesStatus =
         statusFilter === 'all' || lead.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      return matchesArchive && matchesSearch && matchesStatus;
     });
-  }, [leads, search, statusFilter]);
+  }, [leads, search, statusFilter, showArchived]);
 
   const stats = useMemo(() => ({
-    total: leads.length,
-    new: leads.filter((l) => l.status === 'new').length,
-    qualified: leads.filter((l) => l.status === 'qualified').length,
-    converted: leads.filter((l) => l.status === 'converted').length,
-    lost: leads.filter((l) => l.status === 'lost').length,
+    total: leads.filter((l) => !l.archived_at).length,
+    new: leads.filter((l) => !l.archived_at && l.status === 'new').length,
+    qualified: leads.filter((l) => !l.archived_at && l.status === 'qualified').length,
+    converted: leads.filter((l) => !l.archived_at && l.status === 'converted').length,
+    lost: leads.filter((l) => !l.archived_at && l.status === 'lost').length,
   }), [leads]);
 
   const resetForm = () => {
@@ -310,6 +317,35 @@ export default function AdminLeads() {
       estimated_value: '',
       notes: '',
     });
+  };
+
+  const toggleLeadArchive = async (lead: Lead) => {
+    const nextArchivedAt = lead.archived_at ? null : new Date().toISOString();
+    setArchivingLeadId(lead.id);
+    const { error } = await supabase
+      .from('leads')
+      .update({
+        archived_at: nextArchivedAt,
+        archived_by: nextArchivedAt ? (user?.id || null) : null,
+      })
+      .eq('id', lead.id);
+
+    if (error) {
+      toast({
+        title: lead.archived_at ? 'Unable to restore lead' : 'Unable to archive lead',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } else {
+      toast({
+        title: lead.archived_at ? 'Lead restored' : 'Lead archived',
+        description: lead.archived_at
+          ? 'The lead is back in the active pipeline.'
+          : 'The lead was removed from the active pipeline. Its details and history are preserved and can be restored.',
+      });
+      await loadLeads();
+    }
+    setArchivingLeadId(null);
   };
 
   const createLead = async () => {
@@ -377,10 +413,18 @@ export default function AdminLeads() {
 
           <h1 className="mt-2 text-2xl font-bold">Sales Leads</h1>
           <p className="text-sm text-muted-foreground">
-            Manage prospects before they become clients.
+            Manage prospects before they become clients. Archived leads are hidden from the active pipeline and can be restored.
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={showArchived ? 'default' : 'outline'}
+            onClick={() => setShowArchived((current) => !current)}
+          >
+            <Archive className="mr-2 h-4 w-4" />
+            {showArchived ? 'View Active Leads' : `Archived Leads (${leads.filter((lead) => Boolean(lead.archived_at)).length})`}
+          </Button>
         <Dialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -551,6 +595,7 @@ export default function AdminLeads() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -607,7 +652,7 @@ export default function AdminLeads() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Lead Pipeline</CardTitle>
+          <CardTitle className="text-base">{showArchived ? 'Archived Leads' : 'Lead Pipeline'}</CardTitle>
         </CardHeader>
 
         <CardContent>
@@ -651,7 +696,7 @@ export default function AdminLeads() {
             <UserRound className="mx-auto h-10 w-10 text-muted-foreground/50" />
             <h3 className="mt-3 font-semibold">No leads found</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Create your first sales lead to start building the pipeline.
+              {showArchived ? 'No archived leads. Leads you archive will appear here for restoration.' : 'Create your first sales lead to start building the pipeline.'}
             </p>
           </CardContent>
         </Card>
@@ -719,6 +764,22 @@ export default function AdminLeads() {
                         KSh {lead.estimated_value.toLocaleString()}
                       </span>
                     )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={archivingLeadId === lead.id}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void toggleLeadArchive(lead);
+                      }}
+                    >
+                      {lead.archived_at ? (
+                        <><RotateCcw className="mr-1.5 h-4 w-4" /> Restore</>
+                      ) : (
+                        <><Archive className="mr-1.5 h-4 w-4" /> Archive</>
+                      )}
+                    </Button>
                   </div>
                 </div>
               </CardContent>
