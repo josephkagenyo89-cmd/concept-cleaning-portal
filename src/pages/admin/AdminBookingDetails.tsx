@@ -1445,7 +1445,7 @@ export default function AdminBookingDetails() {
                     <Button size="sm" variant="outline" onClick={() => downloadCertificate(cert)}><Download className="mr-1 h-3.5 w-3.5" />PDF</Button>
                   </div>
                 ))}
-                <Button className="w-full" onClick={generateBookingCertificate} disabled={certificateGenerating || !['completed', 'fully_confirmed'].includes(booking.status) || !(booking.review_request_sent_at || booking.client_signature || booking.client_signature_bypassed) || Number(booking.amount_paid || 0) < totals.grand}>
+                <Button className="w-full" onClick={generateBookingCertificate} disabled={certificateGenerating || !['completed', 'fully_confirmed'].includes(booking.status) || !(booking.review_request_sent_at || booking.client_signature) || Number(booking.amount_paid || 0) < totals.grand}>
                   {certificateGenerating ? 'Generating certificate…' : 'Generate Service Certificate'}
                 </Button>
                 <p className="text-[11px] text-muted-foreground">Certificate generation requires completed service, approved full payment, staff sign-off and a recorded Google review request. Historical client sign-offs remain valid.</p>
