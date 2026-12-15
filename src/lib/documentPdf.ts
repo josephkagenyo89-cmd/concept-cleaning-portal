@@ -856,7 +856,7 @@ export function shareDocumentWhatsApp(data: DocumentData, options: ShareOptions 
   if (includeReview) {
     body +=
       `🙏 Thank you for choosing Concept Cleaning Services. We truly appreciate your business.\n\n` +
-      `We'd love to hear your feedback! If you were happy with our service, kindly share a quick Google review — it really helps us grow.\n` +
+      `We'd appreciate an honest Google review about your experience. Your feedback helps us improve and helps other customers choose with confidence.\n` +
       (reviewUrl ? `⭐ Leave a review: ${reviewUrl}\n\n` : `\n`) +
       `Customer Support: +254758060692`;
   } else {
