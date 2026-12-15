@@ -34,6 +34,7 @@ export default function AdminQuotations() {
       quotationDate: format(new Date(q.created_at), 'PPP'),
       clientName: q.client_name,
       clientPhone: q.client_phone,
+      clientLocation: q.client_location || undefined,
       serviceName: q.service_name,
       serviceDate: q.service_date ? format(new Date(q.service_date), 'PPP') : 'N/A',
       price: Number(q.price),
