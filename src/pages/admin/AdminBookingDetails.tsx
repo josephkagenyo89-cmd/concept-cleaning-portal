@@ -780,7 +780,7 @@ export default function AdminBookingDetails() {
     if (!invoice) {
       return toast({ title: 'Invoice is being prepared', description: 'The booking invoice is generated automatically after staff sign-off. Refresh the booking in a moment.' });
     }
-    const outstanding = Math.max(0, Number(booking.price || invoice.amount || 0) - Number(booking.amount_paid || 0));
+    const outstanding = Math.max(0, Number(totals.grand || invoice.amount || 0) - Number(booking.amount_paid || 0));
     if (outstanding <= 0 || invoice.payment_status === 'paid') {
       return toast({ title: 'Booking already paid', description: 'The balance is settled. Open Receipt to view the issued receipt.' });
     }
