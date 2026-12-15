@@ -14,6 +14,7 @@ interface BookingReviewRequest {
   client_phone?: string | null;
   service_date?: string | null;
   line_items?: any[] | null;
+  services?: { name?: string | null } | null;
   staff_signature?: string | null;
   status?: string | null;
   review_request_sent_at?: string | null;
@@ -41,7 +42,7 @@ function serviceLines(booking: BookingReviewRequest) {
     const quantity = Number(item.quantity || 1);
     return quantity > 1 ? name + ' × ' + quantity : name;
   }).filter(Boolean);
-  return names.length ? names : ['Cleaning service'];
+  return names.length ? names : [booking.services?.name || 'Cleaning service'];
 }
 
 export default function BookingReviewRequestButton({ booking, onSent }: Props) {
