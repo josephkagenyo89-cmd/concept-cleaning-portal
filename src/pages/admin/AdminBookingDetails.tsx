@@ -13,7 +13,6 @@ import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import { downloadCustomerBooking } from '@/lib/customerDownloads';
-import { saveDocumentRecord } from '@/lib/documentSaver';
 import { downloadDocumentPdf } from '@/lib/documentPdf';
 import { generateServiceCertificate, downloadCertificate, CertificateRecord } from '@/lib/serviceCertificates';
 import BookingReviewRequestButton from '@/components/booking/BookingReviewRequestButton';
@@ -116,10 +115,8 @@ export default function AdminBookingDetails() {
   const [bookingCertificates, setBookingCertificates] = useState<CertificateRecord[]>([]);
   const [certificateGenerating, setCertificateGenerating] = useState(false);
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
-  const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash' | 'bank'>('mpesa');
   const [paymentReference, setPaymentReference] = useState('');
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -689,11 +686,14 @@ export default function AdminBookingDetails() {
 
   const createBookingInvoice = async () => {
     if (!booking || !user) return;
+    if (!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)) {
+      return toast({ title: 'Staff sign-off required', description: 'The booking invoice is generated after the staff member signs the completed service.', variant: 'destructive' });
+    }
     if (booking.discount_approval_status === 'pending') {
-      return toast({ title: 'Discount approval required', description: 'Approve or reject the requested discount before generating the invoice.', variant: 'destructive' });
+      return toast({ title: 'Discount approval required', description: 'Resolve the requested discount before generating the invoice.', variant: 'destructive' });
     }
     if (booking.discount_approval_status === 'rejected') {
-      return toast({ title: 'Discount was rejected', description: 'Update the booking discount before generating an invoice.', variant: 'destructive' });
+      return toast({ title: 'Discount was rejected', description: 'Update the booking discount before generating the invoice.', variant: 'destructive' });
     }
     setInvoiceGenerating(true);
     try {
@@ -709,7 +709,7 @@ export default function AdminBookingDetails() {
       if (numberError) throw numberError;
       const invoiceNumber = (invoiceNumberData as string) || ('CCS-INV-' + Date.now());
       const serviceNames = lineItems.map((item: any) => item.name || item.serviceName).filter(Boolean);
-      const invoiceLines = (booking.line_items || []).map((item: any) => ({
+      const invoiceLines = lineItems.map((item: any) => ({
         name: item.name || item.serviceName || 'Cleaning service',
         description: item.description || '',
         quantity: Number(item.quantity || 1),
@@ -728,8 +728,8 @@ export default function AdminBookingDetails() {
         amount: totals.grand,
         date: new Date().toISOString().slice(0, 10),
         due_date: null,
-        payment_status: 'pending_approval',
-        notes: 'Generated from booking ' + bookingNo,
+        payment_status: 'unpaid',
+        notes: 'Generated from completed booking ' + bookingNo,
         created_by: user.id,
         line_items: invoiceLines,
         subtotal: totals.subtotal,
@@ -741,78 +741,95 @@ export default function AdminBookingDetails() {
       };
       const { data: created, error: createError } = await supabase.from('invoices').insert(invoicePayload as any).select('*').single();
       if (createError) throw createError;
-      await saveDocumentRecord({
-        documentType: 'invoice',
-        documentNumber: invoiceNumber,
-        dateCreated: format(new Date(), 'PPP'),
-        createdBy: salespersonName,
-        createdByRole: salespersonRole,
-        clientName: booking.client_name,
-        clientPhone: booking.client_phone || undefined,
-        clientLocation: booking.location || undefined,
-        lineItems: invoiceLines.map((item: any) => ({ name: item.name, description: item.description || undefined, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total })),
-        totalAmount: totals.grand,
-        subtotal: totals.subtotal,
-        discountAmount: invoicePayload.discount_amount,
-        discountReason: booking.discount_reason || undefined,
-        paymentStatus: 'Pending Approval',
-        notes: invoicePayload.notes,
-        createdById: user.id,
-        bookingId: booking.id,
-        clientId: booking.client_id || undefined,
-        status: 'draft',
-      });
+      const { error: documentError } = await supabase.from('documents').insert({
+        document_type: 'invoice',
+        document_number: invoiceNumber,
+        client_name: booking.client_name,
+        client_phone: booking.client_phone || null,
+        client_location: booking.location || null,
+        service_name: invoicePayload.service,
+        amount: totals.grand,
+        line_items: invoiceLines,
+        payment_status: 'Unpaid',
+        created_by: user.id,
+        created_by_name: salespersonName,
+        created_by_role: salespersonRole,
+        booking_id: booking.id,
+        invoice_id: created.id,
+        client_id: booking.client_id || null,
+        status: 'issued',
+      } as any);
+      if (documentError) console.error('Invoice document registry could not be saved:', documentError.message);
       setLinkedInvoice(created);
-      toast({ title: 'Invoice generated', description: invoiceNumber + ' has been submitted for approval. Payment can be recorded once approved.' });
+      toast({ title: 'Invoice generated', description: invoiceNumber + ' is ready. No separate invoice approval is required.' });
     } catch (error: any) {
       toast({ title: 'Invoice generation failed', description: error?.message || 'Please try again.', variant: 'destructive' });
     } finally {
       setInvoiceGenerating(false);
     }
   };
-
   const openInvoice = () => openBookingInvoice();
 
   const openRecordPayment = async () => {
     if (!booking) return;
+    if (!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)) {
+      return toast({ title: 'Booking not ready for payment', description: 'Complete the service and record staff sign-off first.', variant: 'destructive' });
+    }
     const { data: invoice, error } = await supabase.from('invoices').select('id,invoice_number,amount,payment_status,booking_id').eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (error) return toast({ title: 'Unable to check booking invoice', description: error.message, variant: 'destructive' });
     if (!invoice) {
-      setLinkedInvoice(null);
-      setInvoiceDialogOpen(true);
-      toast({ title: 'Generate the booking invoice first', description: 'The invoice will remain in its normal approval workflow.' });
-      return;
+      return toast({ title: 'Invoice is being prepared', description: 'The booking invoice is generated automatically after staff sign-off. Refresh the booking in a moment.' });
     }
-    if (!['approved', 'partial'].includes(invoice.payment_status)) {
-      toast({ title: 'Invoice is not ready for payment', description: invoice.payment_status === 'pending_approval' ? 'The invoice must be approved first in the Approval Centre.' : 'Invoice status: ' + invoice.payment_status, variant: 'destructive' });
-      setLinkedInvoice(invoice);
-      setInvoiceDialogOpen(true);
-      return;
+    const outstanding = Math.max(0, Number(booking.price || invoice.amount || 0) - Number(booking.amount_paid || 0));
+    if (outstanding <= 0 || invoice.payment_status === 'paid') {
+      return toast({ title: 'Booking already paid', description: 'The balance is settled. Open Receipt to view the issued receipt.' });
     }
-    const { data: history, error: historyError } = await supabase.from('invoice_payments').select('id,amount,payment_method,payment_reference,payment_date,approval_status,created_at').eq('invoice_id', invoice.id).order('created_at', { ascending: false });
-    if (historyError) return toast({ title: 'Unable to load payment history', description: historyError.message, variant: 'destructive' });
-    const reserved = (history || []).filter((payment: any) => ['approved', 'pending_approval'].includes(payment.approval_status)).reduce((sum: number, payment: any) => sum + Number(payment.amount || 0), 0);
-    setPaymentHistory(history || []);
-    setPaymentInvoice({ ...invoice, outstanding: Math.max(0, Number(invoice.amount || 0) - reserved) });
-    setPaymentAmount(String(Math.max(0, Number(invoice.amount || 0) - reserved)));
+    if (['cancelled', 'void', 'rejected'].includes(invoice.payment_status)) {
+      return toast({ title: 'Invoice cannot be paid', description: 'The linked invoice is cancelled or rejected. Contact an administrator.', variant: 'destructive' });
+    }
+    setPaymentHistory(Number(booking.amount_paid || 0) > 0 ? [{
+      id: 'booking-payment',
+      amount: Number(booking.amount_paid),
+      payment_method: booking.payment_method || 'recorded',
+      payment_reference: booking.payment_reference || '',
+      payment_date: booking.payment_date || '',
+      approval_status: 'recorded',
+    }] : []);
+    setPaymentInvoice({ ...invoice, outstanding });
     setPaymentMethod('mpesa');
     setPaymentReference('');
-    setPaymentDate(new Date().toISOString().slice(0, 10));
   };
 
   const submitBookingPayment = async () => {
-    if (!paymentInvoice || !user) return;
-    const amount = Number(paymentAmount);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(paymentInvoice.outstanding || 0)) return toast({ title: 'Invalid payment amount', description: 'Enter an amount within the outstanding invoice balance.', variant: 'destructive' });
+    if (!paymentInvoice || !user || !booking) return;
     if (paymentMethod !== 'cash' && !paymentReference.trim()) return toast({ title: 'Payment reference required', description: 'M-Pesa and bank payments require a reference.', variant: 'destructive' });
-    if (!paymentDate || paymentDate > new Date().toISOString().slice(0, 10)) return toast({ title: 'Invalid payment date', description: 'Payment date cannot be in the future.', variant: 'destructive' });
     setPaymentSubmitting(true);
-    const { data, error } = await (supabase as any).rpc('record_invoice_payment', { p_invoice_id: paymentInvoice.id, p_amount: amount, p_payment_method: paymentMethod, p_payment_reference: paymentReference.trim() || null, p_payment_date: paymentDate });
+    const { data, error } = await (supabase as any).rpc('collect_booking_payment', {
+      p_booking_id: booking.id,
+      p_payment_method: paymentMethod,
+      p_payment_reference: paymentReference.trim() || null,
+    });
     setPaymentSubmitting(false);
     if (error) return toast({ title: 'Payment could not be recorded', description: error.message, variant: 'destructive' });
     setPaymentInvoice(null);
-    toast({ title: 'Payment submitted for approval', description: 'Invoice ' + paymentInvoice.invoice_number + ' · KES ' + amount.toLocaleString() });
+    setPaymentHistory([{ id: 'booking-payment-' + Date.now(), amount: Number(data?.amount_paid || 0), payment_method: paymentMethod, payment_reference: paymentReference.trim(), payment_date: new Date().toISOString().slice(0, 10), approval_status: 'recorded' }]);
     await load();
+    const receiptNumber = data?.receipt_number;
+    if (receiptNumber) {
+      const { data: receiptDoc, error: receiptError } = await supabase.from('documents').select('*')
+        .eq('booking_id', booking.id).eq('document_type', 'receipt').eq('document_number', receiptNumber).maybeSingle();
+      if (receiptError) {
+        toast({ title: 'Payment recorded; receipt lookup failed', description: receiptError.message, variant: 'destructive' });
+      } else if (receiptDoc) {
+        downloadBookingReceipt(receiptDoc);
+        setBookingReceipts((current) => [receiptDoc, ...current.filter((item) => item.id !== receiptDoc.id)]);
+        toast({ title: 'Booking marked Paid', description: 'Receipt ' + receiptNumber + ' generated and ready to download.' });
+      } else {
+        toast({ title: 'Payment recorded', description: 'The receipt is saved in Booking Documents.' });
+      }
+    } else {
+      toast({ title: 'Booking marked Paid', description: 'The payment has been recorded.' });
+    }
   };
   const openQuotation = () => navigate('/admin/quotations');
   const openBookingDocuments = async () => {
@@ -831,15 +848,24 @@ export default function AdminBookingDetails() {
   };
 
   const downloadBookingReceipt = (doc: any) => {
-    const items = Array.isArray(doc.line_items) && doc.line_items.length
-      ? doc.line_items.map((item: any) => ({
-          name: item.name || item.serviceName || 'Service',
-          description: item.description || undefined,
-          quantity: item.quantity || 1,
-          unitPrice: Number(item.unitPrice ?? item.unit_price ?? 0),
-          total: Number(item.total ?? doc.amount ?? 0),
-        }))
-      : [{ name: doc.service_name || 'Cleaning service', quantity: doc.quantity || 1, unitPrice: Number(doc.unit_price || doc.amount || 0), total: Number(doc.amount || 0) }];
+    const isBalancePayment = Number(doc.amount || 0) < Number(booking.price || 0);
+    const items = isBalancePayment
+      ? [{
+          name: 'Outstanding balance payment',
+          description: doc.service_name || 'Completed service',
+          quantity: 1,
+          unitPrice: Number(doc.amount || 0),
+          total: Number(doc.amount || 0),
+        }]
+      : Array.isArray(doc.line_items) && doc.line_items.length
+        ? doc.line_items.map((item: any) => ({
+            name: item.name || item.serviceName || 'Service',
+            description: item.description || undefined,
+            quantity: item.quantity || 1,
+            unitPrice: Number(item.unitPrice ?? item.unit_price ?? 0),
+            total: Number(item.total ?? doc.amount ?? 0),
+          }))
+        : [{ name: doc.service_name || 'Cleaning service', quantity: doc.quantity || 1, unitPrice: Number(doc.unit_price || doc.amount || 0), total: Number(doc.amount || 0) }];
     downloadDocumentPdf({
       documentType: 'receipt',
       documentNumber: doc.document_number,
@@ -852,9 +878,14 @@ export default function AdminBookingDetails() {
       lineItems: items,
       totalAmount: Number(doc.amount || 0),
       paymentStatus: doc.payment_status || 'Paid',
+      paymentMethod: doc.payment_method || undefined,
+      paymentReference: doc.payment_reference || undefined,
+      mpesaCode: doc.payment_method === 'mpesa' ? doc.payment_reference || undefined : undefined,
+      paymentDate: doc.payment_date ? format(new Date(doc.payment_date), 'dd MMM yyyy') : undefined,
+      invoiceNumber: doc.invoice_number || undefined,
+      amountPaid: Number(doc.amount || 0),
     });
   };
-
   const generateBookingCertificate = async () => {
     if (!booking || !user) return;
     setCertificateGenerating(true);
@@ -1378,8 +1409,8 @@ export default function AdminBookingDetails() {
             <p className="text-xs text-slate-500 mb-1">Payment Status</p>
             <StatusPill status={Number(booking.amount_paid || 0) >= totals.grand && totals.grand > 0 ? 'paid' : Number(booking.amount_paid || 0) > 0 ? 'partial' : 'unpaid'} />
           </div>
-          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment}>
-            <Plus className="h-3.5 w-3.5 mr-1" /> Record Payment
+          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || Number(booking.amount_paid || 0) >= totals.grand}>
+            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {Number(booking.amount_paid || 0) >= totals.grand ? 'Paid' : 'Mark Paid'}
           </Button>
         </SectionCard>
       </div>
@@ -1410,11 +1441,11 @@ export default function AdminBookingDetails() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-semibold text-slate-600 uppercase">Payment History</h4>
-                    <Button size="sm" variant="outline" onClick={openRecordPayment} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-                      <Plus className="h-3 w-3 mr-1" /> Record Payment
+                    <Button size="sm" variant="outline" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || Number(booking.amount_paid || 0) >= totals.grand} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+                      <CheckCircle2 className="h-3 w-3 mr-1" /> Mark Paid
                     </Button>
                   </div>
-                  <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No invoice payment entries loaded. Use Record Payment to check the linked invoice.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
+                  <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No payment has been recorded for this booking yet.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {payment.approval_status === 'recorded' ? 'Recorded' : String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
                 </div>
               </div>
             </TabsContent>
@@ -1430,7 +1461,7 @@ export default function AdminBookingDetails() {
             <div className="space-y-4">
               <section className="space-y-2">
                 <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Payment Receipts</h3><Badge variant="outline">{bookingReceipts.length}</Badge></div>
-                {bookingReceipts.length === 0 ? <p className="rounded-md border p-3 text-xs text-muted-foreground">No receipt is available yet. A receipt should appear here after the related payment has been approved.</p> : bookingReceipts.map((doc: any) => (
+                {bookingReceipts.length === 0 ? <p className="rounded-md border p-3 text-xs text-muted-foreground">No receipt is available yet. A receipt is generated immediately when the booking is marked Paid.</p> : bookingReceipts.map((doc: any) => (
                   <div key={doc.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
                     <div className="min-w-0"><p className="text-sm font-medium">{doc.document_number}</p><p className="text-xs text-muted-foreground">KES {fmt(Number(doc.amount || 0))} · {doc.created_at ? format(new Date(doc.created_at), 'dd MMM yyyy') : '—'}</p></div>
                     <Button size="sm" variant="outline" onClick={() => downloadBookingReceipt(doc)}><Download className="mr-1 h-3.5 w-3.5" />PDF</Button>
@@ -1449,7 +1480,7 @@ export default function AdminBookingDetails() {
                 <Button className="w-full" onClick={generateBookingCertificate} disabled={certificateGenerating || !['completed', 'fully_confirmed'].includes(booking.status) || !(booking.review_request_sent_at || booking.client_signature) || Number(booking.amount_paid || 0) < totals.grand}>
                   {certificateGenerating ? 'Generating certificate…' : 'Generate Service Certificate'}
                 </Button>
-                <p className="text-[11px] text-muted-foreground">Certificate generation requires completed service, approved full payment, staff sign-off and a recorded Google review request. Historical client sign-offs remain valid.</p>
+                <p className="text-[11px] text-muted-foreground">Certificate generation requires completed service, full payment, staff sign-off and a recorded Google review request. Historical client sign-offs remain valid.</p>
               </section>
             </div>
           )}
@@ -1467,8 +1498,8 @@ export default function AdminBookingDetails() {
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Amount</span><strong>KES {fmt(Number(linkedInvoice.amount || 0))}</strong></div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Status</span><StatusPill status={linkedInvoice.payment_status || 'pending_approval'} /></div>
               </div>
-              {linkedInvoice.payment_status === 'pending_approval' && <p className="text-xs text-muted-foreground">This invoice is awaiting the existing accounting approval. Payment can be recorded here after it is approved; the approval workflow remains unchanged.</p>}
-              {['approved', 'partial'].includes(linkedInvoice.payment_status) && <Button className="w-full" onClick={() => { setInvoiceDialogOpen(false); openRecordPayment(); }}>Record Payment</Button>}
+              {linkedInvoice.payment_status !== 'paid' && <p className="text-xs text-muted-foreground">Booking invoices do not require a separate invoice approval. Use Mark Paid in Booking Details to record payment and generate the receipt.</p>}
+              {linkedInvoice.payment_status !== 'paid' && <Button className="w-full" onClick={() => { setInvoiceDialogOpen(false); openRecordPayment(); }}>Mark Paid & Generate Receipt</Button>}
               {linkedInvoice.payment_status === 'paid' && <p className="text-xs text-emerald-700">This invoice is fully paid.</p>}
             </div>
           ) : (
@@ -1478,8 +1509,8 @@ export default function AdminBookingDetails() {
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Client</span><strong>{booking.client_name}</strong></div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Invoice total</span><strong>KES {fmt(totals.grand)}</strong></div>
               </div>
-              <p className="text-xs text-muted-foreground">The invoice will be linked to this booking and submitted through the same independent accounting approval process. It will not mark any payment as received.</p>
-              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0}>
+              <p className="text-xs text-muted-foreground">The invoice is generated as unpaid. No separate invoice approval is required, and the Paid action records payment and issues the receipt.</p>
+              <Button className="w-full" onClick={createBookingInvoice} disabled={invoiceGenerating || totals.grand <= 0 || !booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)}>
                 {invoiceGenerating ? 'Generating invoice…' : 'Generate Booking Invoice'}
               </Button>
             </div>
@@ -1498,7 +1529,7 @@ export default function AdminBookingDetails() {
               <p><span className="text-muted-foreground">Client:</span> <strong>{booking.client_name}</strong></p>
               <p><span className="text-muted-foreground">Outstanding balance:</span> <strong>KES {fmt(Math.max(0, totals.grand - Number(booking.amount_paid || 0)))}</strong></p>
             </div>
-            <p className="text-xs text-muted-foreground">This marks the job completed and locks booking details from editing. It does not record payment or issue a certificate. Any unpaid balance remains due and must follow the normal invoice approval and payment process.</p>
+            <p className="text-xs text-muted-foreground">This marks the job completed and locks booking details from editing. The invoice is generated automatically after staff sign-off. Payment is recorded later using the Paid button, which generates the receipt.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCompletionDialogOpen(false)} disabled={completing}>Cancel</Button>
@@ -1511,16 +1542,15 @@ export default function AdminBookingDetails() {
 
       <Dialog open={!!paymentInvoice} onOpenChange={(open) => { if (!open && !paymentSubmitting) setPaymentInvoice(null); }}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Record Booking Payment</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Mark Booking as Paid</DialogTitle></DialogHeader>
           {paymentInvoice && <div className="space-y-3">
             <div className="rounded-md bg-muted p-3 text-sm"><div className="flex justify-between"><span className="text-muted-foreground">Invoice</span><strong>{paymentInvoice.invoice_number}</strong></div><div className="mt-1 flex justify-between"><span className="text-muted-foreground">Invoice amount</span><strong>KES {fmt(Number(paymentInvoice.amount))}</strong></div><div className="mt-1 flex justify-between"><span className="text-muted-foreground">Available balance</span><strong>KES {fmt(Number(paymentInvoice.outstanding))}</strong></div></div>
-            <label className="block space-y-1 text-sm"><span className="font-medium">Payment amount (KES)</span><input type="number" min="0.01" max={paymentInvoice.outstanding} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <div className="rounded-md border p-3 text-sm"><span className="text-muted-foreground">Amount to record as paid</span><p className="text-lg font-bold">KES {fmt(Number(paymentInvoice.outstanding || 0))}</p></div>
             <label className="block space-y-1 text-sm"><span className="font-medium">Payment method</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as any)} className="h-10 w-full rounded-md border bg-background px-3"><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
             {paymentMethod !== 'cash' && <label className="block space-y-1 text-sm"><span className="font-medium">{paymentMethod === 'mpesa' ? 'M-Pesa code' : 'Bank reference'}</span><input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>}
-            <label className="block space-y-1 text-sm"><span className="font-medium">Payment date</span><input type="date" max={new Date().toISOString().slice(0, 10)} value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-            <p className="text-xs text-muted-foreground">Payments are submitted to the existing independent approval workflow. They are not treated as received until approved.</p>
+            <p className="text-xs text-muted-foreground">Confirm that the outstanding booking balance has been received. This records the payment immediately and generates the receipt without a separate receipt approval.</p>
           </div>}
-          <DialogFooter><Button variant="outline" onClick={() => setPaymentInvoice(null)} disabled={paymentSubmitting}>Cancel</Button><Button onClick={submitBookingPayment} disabled={paymentSubmitting || !paymentInvoice || Number(paymentAmount) <= 0}>{paymentSubmitting ? 'Submitting…' : 'Submit Payment'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentInvoice(null)} disabled={paymentSubmitting}>Cancel</Button><Button onClick={submitBookingPayment} disabled={paymentSubmitting || !paymentInvoice}>{paymentSubmitting ? 'Recording…' : 'Confirm Paid & Generate Receipt'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
