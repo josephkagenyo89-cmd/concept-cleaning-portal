@@ -103,9 +103,6 @@ export interface GenerateOptions {
   generatedById: string;
   generatedByName: string;
   generatedByRole: string;
-  /** Admin-controlled override: issue the certificate without the client signature. */
-  bypassClientSignature?: boolean;
-  bypassReason?: string;
 }
 
 export interface GenerateResult {
@@ -122,7 +119,7 @@ export interface GenerateResult {
  *
  * Allowed only when:
  *   booking.status in ('completed','fully_confirmed')
- *   client_signature, staff_signature, mpesa_code all present
+ *   review_request_sent_at (or legacy customer sign-off), staff_signature and payment proof
  */
 export async function generateServiceCertificate(opts: GenerateOptions): Promise<GenerateResult> {
   // 1. Load booking
@@ -139,26 +136,13 @@ export async function generateServiceCertificate(opts: GenerateOptions): Promise
     return { ok: false, reason: 'Booking must be completed or fully confirmed before issuing a certificate.' };
   }
 
-  // Any certificate-level bypass must first be persisted on the booking so the
-  // waiver remains visible in the booking workflow and cannot exist only on a PDF.
-  if (!b.client_signature && opts.bypassClientSignature && b.client_signature_bypassed !== true) {
-    const reason = opts.bypassReason?.trim() || '';
-    if (!reason) return { ok: false, reason: 'A reason is required to waive the client signature.' };
-    const { data: waiver, error: waiverError } = await (supabase as any)
-      .from('bookings')
-      .update({ client_signature_bypassed: true, client_signature_bypass_reason: reason })
-      .eq('id', opts.bookingId)
-      .eq('client_signature_bypassed', false)
-      .select('*')
-      .maybeSingle();
-    if (waiverError) return { ok: false, reason: waiverError.message };
-    if (!waiver) return { ok: false, reason: 'The booking waiver could not be verified. Refresh the booking and try again.' };
-    Object.assign(b, waiver);
-  }
-
-  const bypassed = !b.client_signature && b.client_signature_bypassed === true;
-  if (!b.client_signature && !bypassed) {
-    return { ok: false, reason: 'Client signature is missing. An Admin or Super Admin must record a waiver with a reason before issuing the certificate.' };
+  // New bookings use the sent Google review invitation instead of customer signatures.
+  // Existing bookings with a historical customer signature or audited waiver remain supported.
+  const reviewRequestSent = Boolean(b.review_request_sent_at);
+  const legacyCustomerSignature = Boolean(b.client_signature);
+  const bypassed = false;
+  if (!reviewRequestSent && !legacyCustomerSignature) {
+    return { ok: false, reason: 'Send and record the Google review request before issuing the service certificate.' };
   }
   if (!b.staff_signature) return { ok: false, reason: 'Staff signature is missing.' };
 

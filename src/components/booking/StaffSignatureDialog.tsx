@@ -11,10 +11,9 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSigned: () => void;
-  hasClientSignature: boolean;
 }
 
-export default function StaffSignatureDialog({ bookingId, open, onOpenChange, onSigned, hasClientSignature }: Props) {
+export default function StaffSignatureDialog({ bookingId, open, onOpenChange, onSigned }: Props) {
   const { profile } = useAuth();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hasSigned, setHasSigned] = useState(false);
@@ -88,13 +87,6 @@ export default function StaffSignatureDialog({ bookingId, open, onOpenChange, on
         staff_signed_name: staffName,
       };
 
-      // Only mark the booking fully confirmed when both signatures exist.
-      // If the client has not signed, keep the booking completed so Admin can
-      // either request the client signature or use the audited certificate bypass.
-      if (hasClientSignature) {
-        updateData.status = 'fully_confirmed';
-      }
-
       const { error } = await supabase
         .from('bookings')
         .update(updateData)
@@ -102,12 +94,7 @@ export default function StaffSignatureDialog({ bookingId, open, onOpenChange, on
 
       if (error) throw error;
 
-      toast({
-        title: 'Staff signature saved',
-        description: hasClientSignature
-          ? 'Booking fully confirmed!'
-          : 'Client signature is optional — request it or continue with the certificate waiver.'
-      });
+      toast({ title: 'Staff signature saved', description: 'Next, send the mandatory Google review request to the client.' });
       onSigned();
       onOpenChange(false);
     } catch (err: any) {

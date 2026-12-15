@@ -11,9 +11,10 @@ import { Calendar } from '@/components/ui/calendar';
 import StatusBadge from '@/components/agent/StatusBadge';
 import StaffSignatureDialog from '@/components/booking/StaffSignatureDialog';
 import GenerateCertificateButton from '@/components/booking/GenerateCertificateButton';
+import BookingReviewRequestButton from '@/components/booking/BookingReviewRequestButton';
 import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
-import { CalendarIcon, Download, FileText, Printer, Search, MessageCircle, PenLine, Lock, CheckCircle2 } from 'lucide-react';
+import { CalendarIcon, Download, FileText, Printer, Search, PenLine, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -33,7 +34,6 @@ export default function AdminBookings() {
   const PAGE_SIZE = 10;
   const printRef = useRef<HTMLDivElement>(null);
   const [staffSignBooking, setStaffSignBooking] = useState<string | null>(null);
-  const [staffSignHasClient, setStaffSignHasClient] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -189,36 +189,6 @@ export default function AdminBookings() {
 
   const handlePrint = () => { window.print(); };
 
-  const sendSignatureWhatsApp = async (b: any) => {
-    // Generate a secure token
-    const token = crypto.randomUUID() + '-' + Date.now().toString(36);
-    const { error } = await supabase.from('signature_tokens').insert({
-      booking_id: b.id,
-      token,
-      created_by: user!.id,
-    } as any);
-    if (error) {
-      toast({ title: 'Error', description: 'Failed to generate signature link', variant: 'destructive' });
-      return;
-    }
-    // Always send clients to the verified public website, never a preview or builder URL.
-    const signUrl = `https://www.conceptcleaningservices.co.ke/sign?token=${encodeURIComponent(token)}`;
-    let phone = (b.client_phone || '').replace(/\s+/g, '').replace(/^0/, '254').replace(/^\+/, '');
-    if (!phone.startsWith('254')) phone = '254' + phone;
-
-    const message = encodeURIComponent(
-      `Hello ${b.client_name},\n\n` +
-      `Thank you for choosing Concept Cleaning Services.\n\n` +
-      `We’re pleased to confirm that your cleaning service has been completed.\n\n` +
-      `Kindly review the service details and sign using the secure link below to acknowledge completion:\n\n` +
-      `${signUrl}\n\n` +
-      `Please note: This link is valid for 12 hours only.\n\n` +
-      `If you are signing on behalf of a company, please use the name of the authorized representative.\n\n` +
-      `Thank you for choosing Concept Cleaning Services.`
-    );
-    window.open(`https://wa.me/${phone}?text=${message}`, '_blank');
-    toast({ title: 'WhatsApp opened', description: 'Review and send the pre-filled signature request to the client.' });
-  };
 
   return (
     <div ref={printRef}>
@@ -323,17 +293,15 @@ export default function AdminBookings() {
                     )}
                     {b.status === 'completed' && (
                       <>
-                        {!b.client_signature && (
-                          <Button size="sm" variant="outline" onClick={() => sendSignatureWhatsApp(b)}>
-                            <MessageCircle className="h-3 w-3 mr-1" />Request Client Signature
-                          </Button>
-                        )}
                         {!b.staff_signature && (
-                          <Button size="sm" variant="outline" onClick={() => { setStaffSignBooking(b.id); setStaffSignHasClient(!!b.client_signature); }}>
+                          <Button size="sm" variant="outline" onClick={() => setStaffSignBooking(b.id)}>
                             <PenLine className="h-3 w-3 mr-1" />Staff Sign
                           </Button>
                         )}
                         {b.staff_signature && (
+                          <BookingReviewRequestButton booking={b} onSent={load} />
+                        )}
+                        {b.staff_signature && (b.review_request_sent_at || b.client_signature) && (
                           <GenerateCertificateButton bookingId={b.id} onGenerated={load} />
                         )}
                       </>
@@ -344,14 +312,16 @@ export default function AdminBookings() {
                         <span>Locked — Fully Confirmed</span>
                       </div>
                     )}
-                    {b.status === 'fully_confirmed' && b.client_signature && b.staff_signature && (
+                    {b.status === 'fully_confirmed' && b.staff_signature && !b.review_request_sent_at && (
+                      <BookingReviewRequestButton booking={b} onSent={load} />
+                    )}
+                    {b.status === 'fully_confirmed' && b.staff_signature && (b.review_request_sent_at || b.client_signature || b.client_signature_bypassed) && (
                       <GenerateCertificateButton bookingId={b.id} onGenerated={load} />
                     )}
-                    {/* Signature status indicators */}
                     {(b.status === 'completed' || b.status === 'fully_confirmed') && (
                       <div className="flex gap-3 text-xs mt-1 w-full">
-                        <span className={b.client_signature ? 'text-emerald-600' : 'text-muted-foreground'}>
-                          {b.client_signature ? '✓ Client signed' : '○ Client pending'}
+                        <span className={b.review_request_sent_at ? 'text-emerald-600' : 'text-muted-foreground'}>
+                          {b.review_request_sent_at ? '✓ Google review request sent' : '○ Google review request pending'}
                         </span>
                         <span className={b.staff_signature ? 'text-emerald-600' : 'text-muted-foreground'}>
                           {b.staff_signature ? '✓ Staff signed' : '○ Staff pending'}
@@ -395,7 +365,6 @@ export default function AdminBookings() {
           open={!!staffSignBooking}
           onOpenChange={(open) => { if (!open) setStaffSignBooking(null); }}
           onSigned={load}
-          hasClientSignature={staffSignHasClient}
         />
       )}
     </div>

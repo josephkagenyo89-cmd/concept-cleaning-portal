@@ -376,10 +376,10 @@ export default function AdminSettings() {
             <CardHeader><CardTitle>WhatsApp Message Templates</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <p className="text-xs text-muted-foreground">
-                Available placeholders: <code>{'{client_name}'}</code>, <code>{'{link}'}</code>, <code>{'{invoice_number}'}</code>, <code>{'{quotation_number}'}</code>, <code>{'{amount}'}</code>
+                Legacy template retained for older signing links. New booking completion uses the Google review request configured below.
               </p>
               <div>
-                <Label>Signature request template</Label>
+                <Label>Legacy client-signature template (older bookings)</Label>
                 <Textarea rows={3} value={s.notifications.whatsapp_signature_template} disabled={!canEdit}
                   onChange={e => setS({ ...s, notifications: { ...s.notifications, whatsapp_signature_template: e.target.value } })} />
               </div>
@@ -413,7 +413,7 @@ export default function AdminSettings() {
                   onChange={e => setS({ ...s, integrations: { ...s.integrations, google_review_url: e.target.value } })}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Used to redirect satisfied customers (4–5★ ratings) to leave a Google review. Get this link from your Google Business Profile.
+                  Included in the post-service WhatsApp review request sent for every completed booking. Invite every client to leave an honest review; do not filter by rating.
                 </p>
               </div>
               <div className="flex gap-2">
