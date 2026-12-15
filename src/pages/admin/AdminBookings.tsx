@@ -14,7 +14,7 @@ import GenerateCertificateButton from '@/components/booking/GenerateCertificateB
 import BookingReviewRequestButton from '@/components/booking/BookingReviewRequestButton';
 import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
-import { CalendarIcon, Download, FileText, Printer, Search, MessageCircle, PenLine, Lock, CheckCircle2 } from 'lucide-react';
+import { CalendarIcon, Download, FileText, Printer, Search, PenLine, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Database } from '@/integrations/supabase/types';
 
