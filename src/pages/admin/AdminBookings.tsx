@@ -301,7 +301,7 @@ export default function AdminBookings() {
                         {b.staff_signature && (
                           <BookingReviewRequestButton booking={b} onSent={load} />
                         )}
-                        {b.staff_signature && (b.review_request_sent_at || b.client_signature || b.client_signature_bypassed) && (
+                        {b.staff_signature && (b.review_request_sent_at || b.client_signature) && (
                           <GenerateCertificateButton bookingId={b.id} onGenerated={load} />
                         )}
                       </>
