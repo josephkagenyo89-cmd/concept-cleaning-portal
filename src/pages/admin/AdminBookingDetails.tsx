@@ -848,15 +848,24 @@ export default function AdminBookingDetails() {
   };
 
   const downloadBookingReceipt = (doc: any) => {
-    const items = Array.isArray(doc.line_items) && doc.line_items.length
-      ? doc.line_items.map((item: any) => ({
-          name: item.name || item.serviceName || 'Service',
-          description: item.description || undefined,
-          quantity: item.quantity || 1,
-          unitPrice: Number(item.unitPrice ?? item.unit_price ?? 0),
-          total: Number(item.total ?? doc.amount ?? 0),
-        }))
-      : [{ name: doc.service_name || 'Cleaning service', quantity: doc.quantity || 1, unitPrice: Number(doc.unit_price || doc.amount || 0), total: Number(doc.amount || 0) }];
+    const isBalancePayment = Number(doc.amount || 0) < Number(booking.price || 0);
+    const items = isBalancePayment
+      ? [{
+          name: 'Outstanding balance payment',
+          description: doc.service_name || 'Completed service',
+          quantity: 1,
+          unitPrice: Number(doc.amount || 0),
+          total: Number(doc.amount || 0),
+        }]
+      : Array.isArray(doc.line_items) && doc.line_items.length
+        ? doc.line_items.map((item: any) => ({
+            name: item.name || item.serviceName || 'Service',
+            description: item.description || undefined,
+            quantity: item.quantity || 1,
+            unitPrice: Number(item.unitPrice ?? item.unit_price ?? 0),
+            total: Number(item.total ?? doc.amount ?? 0),
+          }))
+        : [{ name: doc.service_name || 'Cleaning service', quantity: doc.quantity || 1, unitPrice: Number(doc.unit_price || doc.amount || 0), total: Number(doc.amount || 0) }];
     downloadDocumentPdf({
       documentType: 'receipt',
       documentNumber: doc.document_number,
@@ -877,7 +886,6 @@ export default function AdminBookingDetails() {
       amountPaid: Number(doc.amount || 0),
     });
   };
-
   const generateBookingCertificate = async () => {
     if (!booking || !user) return;
     setCertificateGenerating(true);
