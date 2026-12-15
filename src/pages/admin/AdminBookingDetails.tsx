@@ -816,6 +816,7 @@ export default function AdminBookingDetails() {
     setPaymentSubmitting(false);
     if (error) return toast({ title: 'Payment could not be recorded', description: error.message, variant: 'destructive' });
     setPaymentInvoice(null);
+    setPaymentHistory([{ id: 'booking-payment-' + Date.now(), amount: Number(data?.amount_paid || 0), payment_method: paymentMethod, payment_reference: paymentReference.trim(), payment_date: new Date().toISOString().slice(0, 10), approval_status: 'recorded' }]);
     await load();
     const receiptNumber = data?.receipt_number;
     if (receiptNumber) {
@@ -1440,7 +1441,7 @@ export default function AdminBookingDetails() {
                       <CheckCircle2 className="h-3 w-3 mr-1" /> Mark Paid
                     </Button>
                   </div>
-                  <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No invoice payment entries loaded. Use Record Payment to check the linked invoice.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {payment.approval_status === 'recorded' ? 'Recorded' : String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
+                  <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No payment has been recorded for this booking yet.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {payment.approval_status === 'recorded' ? 'Recorded' : String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
                 </div>
               </div>
             </TabsContent>
