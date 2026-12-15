@@ -312,6 +312,9 @@ export default function AdminBookings() {
                         <span>Locked — Fully Confirmed</span>
                       </div>
                     )}
+                    {b.status === 'fully_confirmed' && b.staff_signature && !b.review_request_sent_at && (
+                      <BookingReviewRequestButton booking={b} onSent={load} />
+                    )}
                     {b.status === 'fully_confirmed' && b.staff_signature && (b.review_request_sent_at || b.client_signature || b.client_signature_bypassed) && (
                       <GenerateCertificateButton bookingId={b.id} onGenerated={load} />
                     )}
