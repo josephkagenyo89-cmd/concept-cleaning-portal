@@ -1,14 +1,3 @@
-ALTER TABLE public.bookings
-  ADD COLUMN IF NOT EXISTS review_request_sent_at timestamptz,
-  ADD COLUMN IF NOT EXISTS review_request_sent_by uuid REFERENCES auth.users(id),
-  ADD COLUMN IF NOT EXISTS review_request_sent_by_name text,
-  ADD COLUMN IF NOT EXISTS review_request_channel text,
-  ADD COLUMN IF NOT EXISTS review_request_google_url text;
-
-CREATE INDEX IF NOT EXISTS idx_bookings_review_request_sent_at
-  ON public.bookings (review_request_sent_at)
-  WHERE review_request_sent_at IS NOT NULL;
-
 CREATE OR REPLACE FUNCTION public.enforce_booking_review_request_completion()
 RETURNS trigger
 LANGUAGE plpgsql
