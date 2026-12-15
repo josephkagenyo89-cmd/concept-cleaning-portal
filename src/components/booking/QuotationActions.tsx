@@ -5,7 +5,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { downloadQuotationPdf, shareQuotationWhatsApp } from '@/lib/quotationPdf';
 import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
-import { saveDocumentRecord } from '@/lib/documentSaver';
 import { listAdminUserIds, pushNotificationToUsers, triggerBrowserNotification } from '@/lib/customerNotifications';
 
 interface LineItemInput {
@@ -41,68 +40,37 @@ export default function QuotationActions({
   const [generating, setGenerating] = useState(false);
 
   const getQuotationData = async (shareWithCustomer = false) => {
-    const { data: numData, error: numError } = await supabase.rpc('next_quotation_number');
-    if (numError || !numData) {
-      toast({ title: 'Failed to generate quotation number', variant: 'destructive' });
-      return null;
-    }
-    const quotationNumber = numData as string;
     const dateStr = serviceDate ? format(serviceDate, 'PPP') : format(new Date(), 'PPP');
-
     const resolvedItems: LineItemInput[] = lineItems && lineItems.length > 0
       ? lineItems
       : [{ name: serviceName, quantity: 1, unitPrice: price, total: price }];
-
-    // Save to quotations table
-    const { data: savedQuotation, error: saveError } = await supabase.from('quotations').insert({
-      quotation_number: quotationNumber,
-      client_id: clientId || null,
-      lead_id: leadId || null,
-      client_name: clientName,
-      client_phone: clientPhone,
-      service_name: resolvedItems.map(i => i.name).join(', '),
-      service_date: serviceDate ? format(serviceDate, 'yyyy-MM-dd') : null,
-      price,
-      created_by: userId,
-      created_by_name: userName,
-      created_by_role: userRole,
-      line_items: resolvedItems as any,
-      salesperson_id: salespersonId || userId,
-      salesperson_name: salespersonName || userName,
-      salesperson_role: salespersonRole || userRole,
-      customer_response_status: shareWithCustomer && Boolean(clientId) ? 'awaiting_response' : 'draft',
-      customer_sent_at: shareWithCustomer && Boolean(clientId) ? new Date().toISOString() : null,
-    } as any).select('id').single();
-
+    const { data: savedQuotation, error: saveError } = await supabase.rpc('create_central_quotation' as any, {
+      p_client_name: clientName,
+      p_client_phone: clientPhone,
+      p_service_name: resolvedItems.map(i => i.name).join(', '),
+      p_service_date: serviceDate ? format(serviceDate, 'yyyy-MM-dd') : null,
+      p_price: price,
+      p_line_items: resolvedItems as any,
+      p_client_id: clientId || null,
+      p_lead_id: leadId || null,
+      p_created_by_name: userName,
+      p_created_by_role: userRole,
+      p_salesperson_id: salespersonId || userId,
+      p_salesperson_name: salespersonName || userName,
+      p_salesperson_role: salespersonRole || userRole,
+      p_customer_response_status: shareWithCustomer && Boolean(clientId) ? 'awaiting_response' : 'draft',
+      p_customer_sent_at: shareWithCustomer && Boolean(clientId) ? new Date().toISOString() : null,
+    } as any);
     if (saveError) {
       toast({ title: 'Failed to save quotation', description: saveError.message, variant: 'destructive' });
       return null;
     }
-
-    // Auto-save to documents module
-    await saveDocumentRecord({
-      documentType: 'quotation',
-      documentNumber: quotationNumber,
-      dateCreated: format(new Date(), 'PPP'),
-      createdBy: salespersonName || userName,
-      createdByRole: userRole,
-      clientName,
-      clientPhone,
-      lineItems: resolvedItems.map(i => ({
-        name: i.name,
-        quantity: i.quantity || 1,
-        unitPrice: i.unitPrice || i.total,
-        total: i.total,
-      })),
-      totalAmount: price,
-      serviceDate: dateStr,
-      createdById: userId,
-      quotationId: (savedQuotation as any)?.id || undefined,
-      status: 'draft',
-    });
-
+    const quotationNumber = (savedQuotation as any)?.quotation_number;
+    if (!quotationNumber) {
+      toast({ title: 'Failed to save quotation', description: 'The central quotation service returned no quotation number.', variant: 'destructive' });
+      return null;
+    }
     await onCreated?.(quotationNumber);
-
     return {
       quotationNumber,
       quotationDate: format(new Date(), 'PPP'),
