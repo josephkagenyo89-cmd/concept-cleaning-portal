@@ -14,6 +14,7 @@ interface QuotationData {
   quotationDate: string;
   clientName: string;
   clientPhone: string;
+  clientLocation?: string;
   serviceName: string;
   serviceDate: string;
   price: number;
@@ -40,6 +41,7 @@ function toDocData(data: QuotationData): DocumentData {
     createdByRole: '-',
     clientName: data.clientName,
     clientPhone: data.clientPhone,
+    clientLocation: data.clientLocation,
     lineItems: items,
     totalAmount: data.price,
     subtotal: data.subtotal,
