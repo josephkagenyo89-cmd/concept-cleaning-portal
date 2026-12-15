@@ -413,7 +413,7 @@ export default function AdminSettings() {
                   onChange={e => setS({ ...s, integrations: { ...s.integrations, google_review_url: e.target.value } })}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Used to redirect satisfied customers (4–5★ ratings) to leave a Google review. Get this link from your Google Business Profile.
+                  Included in the post-service WhatsApp review request sent for every completed booking. Invite every client to leave an honest review; do not filter by rating.
                 </p>
               </div>
               <div className="flex gap-2">
