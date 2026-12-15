@@ -346,7 +346,7 @@ export default function AdminBookingDetails() {
 
   const completeBooking = async () => {
     if (!booking || !user) return;
-    if (!['confirmed', 'fully_confirmed'].includes(booking.status)) {
+    if (booking.status !== 'confirmed') {
       toast({ title: 'Booking cannot be completed', description: 'Confirm the booking before marking the service as completed.', variant: 'destructive' });
       return;    }
     if (booking.status === 'completed') {
@@ -920,10 +920,11 @@ export default function AdminBookingDetails() {
           <Button size="sm" variant="outline" onClick={confirmBooking} disabled={booking.status === 'confirmed' || booking.status === 'completed' || booking.status === 'fully_confirmed'} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirm
           </Button>
-          {['confirmed', 'fully_confirmed'].includes(booking.status) && <Button size="sm" onClick={() => setCompletionDialogOpen(true)} className="bg-emerald-600 text-white hover:bg-emerald-700">
+          {booking.status === 'confirmed' && <Button size="sm" onClick={() => setCompletionDialogOpen(true)} className="bg-emerald-600 text-white hover:bg-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Booking Completed
           </Button>}
-          {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed & Locked</Badge>}
+          {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed — Review Request Pending</Badge>}
+          {booking.status === 'fully_confirmed' && <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200"><Lock className="h-3 w-3 mr-1" /> Fully Confirmed — Review Request Sent</Badge>}
 
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Invoice
