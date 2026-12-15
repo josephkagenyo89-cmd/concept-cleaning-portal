@@ -15,7 +15,7 @@ interface Props {
 
 /**
  * Issues a service completion certificate after staff sign-off and a recorded
- * Google review request. Historical signed/waived bookings remain supported.
+ * Google review request. Historical client-signed bookings remain supported.
  */
 export default function GenerateCertificateButton({ bookingId, size = 'sm', variant = 'outline', className, onGenerated }: Props) {
   const { user, profile, isAdmin, isSuperAdmin } = useAuth();
