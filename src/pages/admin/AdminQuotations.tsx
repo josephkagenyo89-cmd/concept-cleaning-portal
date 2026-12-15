@@ -84,6 +84,7 @@ export default function AdminQuotations() {
                   <div className="space-y-0.5">
                     <p className="font-semibold">{q.client_name}</p>
                     <p className="text-xs text-muted-foreground">{q.client_phone}</p>
+                    {q.client_location && <p className="text-xs text-muted-foreground">{q.client_location}</p>}
                     <p className="text-xs text-muted-foreground">{q.service_name}</p>
                     <p className="text-xs text-muted-foreground">{format(new Date(q.created_at), 'PPP')}</p>
                   </div>
