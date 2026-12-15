@@ -446,40 +446,33 @@ export default function AdminBookService() {
 
   const generateQuotation = async (bookingCode: string) => {
     try {
-      const { data: quotationNumber, error: numberError } = await supabase
-        .rpc('next_quotation_number');
-
-      if (numberError) throw numberError;
-      if (!quotationNumber) throw new Error('Failed to generate quotation number.');
-      const quotationPayload = {
-        quotation_number: quotationNumber,
-        client_id: selectedClient || null,
-        client_name: clientName,
-        client_phone: clientPhone || '',
-        service_name: items.map(i => i.name).join(', '),
-        service_date: preferredDate ? format(preferredDate, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
-        price: grandTotal,
-        created_by: user?.id,
-        created_by_name: profile?.full_name || salesperson || 'Admin',
-        created_by_role: currentRole,
-        salesperson_id: user?.id || null,
-        salesperson_name: salesperson || profile?.full_name || null,
-        salesperson_role: currentRole,
-        line_items: pricedItems,
-        subtotal,
-        discount_amount: totalDiscount,
-        discount_reason: [
+      const { error: qError } = await supabase.rpc('create_central_quotation' as any, {
+        p_client_name: clientName,
+        p_client_phone: clientPhone || '',
+        p_client_location: clientLocation || null,
+        p_service_name: items.map(i => i.name).join(', '),
+        p_service_date: preferredDate ? format(preferredDate, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
+        p_price: grandTotal,
+        p_line_items: pricedItems as any,
+        p_subtotal: subtotal,
+        p_discount_amount: totalDiscount,
+        p_discount_reason: [
           globalDiscountAmount > 0 ? `${globalDiscount.label} (${globalDiscount.percentage}% global discount)` : '',
           manualDiscount > 0 ? 'Manual booking discount (global discount not stacked on manually discounted lines)' : '',
         ].filter(Boolean).join(' + ') || null,
-        discount_type: globalDiscountAmount > 0 && manualDiscount <= 0 ? 'percent' : totalDiscount > 0 ? 'fixed' : null,
-        discount_value: globalDiscountAmount > 0 && manualDiscount <= 0 ? globalDiscount.percentage : totalDiscount,
-        local_id: bookingCode,
-      };
-      const { error: qError } = await supabase.from('quotations').insert(quotationPayload);
-      if (qError) console.error('Quotation auto-generation failed:', qError.message);
+        p_discount_type: globalDiscountAmount > 0 && manualDiscount <= 0 ? 'percent' : totalDiscount > 0 ? 'fixed' : null,
+        p_discount_value: globalDiscountAmount > 0 && manualDiscount <= 0 ? globalDiscount.percentage : totalDiscount,
+        p_client_id: selectedClient || null,
+        p_local_id: bookingCode,
+        p_created_by_name: profile?.full_name || salesperson || 'Admin',
+        p_created_by_role: currentRole,
+        p_salesperson_id: user?.id || null,
+        p_salesperson_name: salesperson || profile?.full_name || null,
+        p_salesperson_role: currentRole,
+      } as any);
+      if (qError) throw qError;
     } catch (e) {
-      console.error('Quotation generation error:', e);
+      console.error('Central quotation generation error:', e);
     }
   };
 
