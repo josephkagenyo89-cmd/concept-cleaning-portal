@@ -376,10 +376,10 @@ export default function AdminSettings() {
             <CardHeader><CardTitle>WhatsApp Message Templates</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <p className="text-xs text-muted-foreground">
-                Available placeholders: <code>{'{client_name}'}</code>, <code>{'{link}'}</code>, <code>{'{invoice_number}'}</code>, <code>{'{quotation_number}'}</code>, <code>{'{amount}'}</code>
+                Legacy template retained for older signing links. New booking completion uses the Google review request configured below.
               </p>
               <div>
-                <Label>Signature request template</Label>
+                <Label>Legacy client-signature template (older bookings)</Label>
                 <Textarea rows={3} value={s.notifications.whatsapp_signature_template} disabled={!canEdit}
                   onChange={e => setS({ ...s, notifications: { ...s.notifications, whatsapp_signature_template: e.target.value } })} />
               </div>
