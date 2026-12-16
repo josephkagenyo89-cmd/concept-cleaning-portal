@@ -960,6 +960,9 @@ export default function AdminBookingDetails() {
           {booking.status === 'completed' && <Badge className="bg-blue-100 text-blue-800 border border-blue-200"><Lock className="h-3 w-3 mr-1" /> Completed — Review Request Pending</Badge>}
           {booking.status === 'fully_confirmed' && <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200"><Lock className="h-3 w-3 mr-1" /> Fully Confirmed — Review Request Sent</Badge>}
 
+          <Button size="sm" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || booking.discount_approval_status === 'pending' || Number(booking.amount_paid || 0) >= totals.grand} className="bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">
+            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {Number(booking.amount_paid || 0) >= totals.grand && totals.grand > 0 ? 'Paid' : 'Mark Paid'}
+          </Button>
           <Button size="sm" variant="outline" onClick={openInvoice} className="border-indigo-200 text-indigo-700 hover:bg-indigo-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Invoice
           </Button>
@@ -1412,9 +1415,6 @@ export default function AdminBookingDetails() {
             <p className="text-xs text-slate-500 mb-1">Payment Status</p>
             <StatusPill status={Number(booking.amount_paid || 0) >= totals.grand && totals.grand > 0 ? 'paid' : Number(booking.amount_paid || 0) > 0 ? 'partial' : 'unpaid'} />
           </div>
-          <Button size="sm" className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || booking.discount_approval_status === 'pending' || Number(booking.amount_paid || 0) >= totals.grand}>
-            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {Number(booking.amount_paid || 0) >= totals.grand ? 'Paid' : 'Mark Paid'}
-          </Button>
         </SectionCard>
       </div>
 
@@ -1444,9 +1444,6 @@ export default function AdminBookingDetails() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-semibold text-slate-600 uppercase">Payment History</h4>
-                    <Button size="sm" variant="outline" onClick={openRecordPayment} disabled={!booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status) || Number(booking.amount_paid || 0) >= totals.grand} className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-                      <CheckCircle2 className="h-3 w-3 mr-1" /> Mark Paid
-                    </Button>
                   </div>
                   <div className="rounded-md border border-slate-200 p-3 space-y-2">{paymentHistory.length === 0 ? <p className="text-xs text-slate-500">No payment has been recorded for this booking yet.</p> : paymentHistory.map((payment: any) => <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0 text-xs"><div><p className="font-medium">{String(payment.payment_method).toUpperCase()} · {payment.payment_reference || "No reference"}</p><p className="text-slate-500">{payment.payment_date} · {payment.approval_status === 'recorded' ? 'Recorded' : String(payment.approval_status).replace(/_/g, " ")}</p></div><strong>KES {fmt(Number(payment.amount))}</strong></div>)}</div>
                 </div>
