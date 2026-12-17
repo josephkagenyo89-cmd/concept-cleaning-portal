@@ -115,7 +115,7 @@ const AdminPortfolio = () => {
           title: existing.title ?? "",
           description: existing.summary ?? existing.content ?? "",
           category: existing.category ?? "",
-          location: existing.location_label ?? "Nairobi",
+          location: existing.location_label ?? "Nairobi & surrounding areas",
           before_image_urls: existing.before_image_urls?.length ? existing.before_image_urls : (existing.before_image_url ? [existing.before_image_url] : []),
           after_image_urls: existing.after_image_urls?.length ? existing.after_image_urls : (existing.after_image_url ? [existing.after_image_url] : []),
         });
@@ -127,7 +127,7 @@ const AdminPortfolio = () => {
           ...emptyForm(),
           title: category ? `${category} cleaning project` : "Completed cleaning project",
           category,
-          location: "Nairobi",
+          location: "Nairobi & surrounding areas",
           description: "Professional cleaning work completed by Concept Cleaning Services.",
         });
         setEditingId(null);
@@ -194,7 +194,7 @@ const AdminPortfolio = () => {
       summary: form.description.trim() || null,
       content: form.description.trim() || null,
       category: form.category,
-      location_label: form.location.trim() || "Nairobi",
+      location_label: form.location.trim() || "Nairobi & surrounding areas",
       before_image_urls: form.before_image_urls,
       after_image_urls: form.after_image_urls,
       before_image_url: form.before_image_urls[0] || null,
@@ -225,7 +225,7 @@ const AdminPortfolio = () => {
       title: item.title ?? "",
       description: item.summary ?? item.content ?? "",
       category: item.category ?? "",
-      location: item.location_label ?? "Nairobi",
+      location: item.location_label ?? "Nairobi & surrounding areas",
       before_image_urls: item.before_image_urls?.length ? item.before_image_urls : (item.before_image_url ? [item.before_image_url] : []),
       after_image_urls: item.after_image_urls?.length ? item.after_image_urls : (item.after_image_url ? [item.after_image_url] : []),
     });
