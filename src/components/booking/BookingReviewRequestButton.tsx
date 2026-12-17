@@ -106,6 +106,8 @@ export default function BookingReviewRequestButton({ booking, onSent }: Props) {
       'If you have a moment, we would appreciate an honest Google review about your experience. Your feedback helps us improve and helps other customers choose with confidence.',
       googleReviewUrl,
       '',
+      'Visit our website: https://www.conceptcleaningservices.co.ke/',
+      '',
       'Thank you once again for choosing Concept Cleaning Services.',
       'We look forward to serving you again.'
     ].join('\n');
