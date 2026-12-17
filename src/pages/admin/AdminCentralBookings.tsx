@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 
-type QueueSource = "booking" | "website" | "guest" | "engine";
+type QueueSource = "booking";
 type QueueItemRecord = {
   archived_at?: string | null;
   price?: number | null;
@@ -38,28 +38,11 @@ type QueueItem = {
   original: QueueItemRecord;
 };
 
-const priorityFor = (source: QueueSource, status: string) => {
-  if (source === "booking") {
-    if (status === "pending") return { rank: 0, label: "Awaiting confirmation" };
-    if (status === "confirmed") return { rank: 1, label: "Scheduled service" };
-    if (status === "fully_confirmed") return { rank: 1, label: "Confirmed · service pending" };
-    if (status === "completed") return { rank: 2, label: "Completed" };
-    return { rank: 3, label: "Closed" };
-  }
-  if (source === "website") {
-    if (status === "received" || status === "under_review") return { rank: 0, label: "Needs administrator review" };
-    if (status === "quoted") return { rank: 1, label: "Quotation sent" };
-    if (status === "converted") return { rank: 2, label: "Converted to booking" };
-    return { rank: 3, label: "Closed" };
-  }
-  if (source === "guest") {
-    if (status === "pending" || status === "under_review" || status === "contacted") return { rank: 0, label: "Needs follow-up" };
-    if (status === "converted_to_lead") return { rank: 2, label: "Linked to CRM" };
-    return { rank: 3, label: status === "rejected" ? "Rejected" : "Closed" };
-  }
-  if (["submitted", "under_review", "approved", "quote_required", "ready_for_booking"].includes(status)) return { rank: 0, label: "Booking engine action required" };
-  if (["awaiting_customer", "quote_prepared", "customer_accepted"].includes(status)) return { rank: 1, label: "Waiting in booking workflow" };
-  if (status === "converted") return { rank: 2, label: "Converted to booking" };
+const priorityFor = (status: string) => {
+  if (status === "pending") return { rank: 0, label: "Awaiting confirmation" };
+  if (status === "confirmed") return { rank: 1, label: "Scheduled service" };
+  if (status === "fully_confirmed") return { rank: 1, label: "Confirmed · service pending" };
+  if (status === "completed") return { rank: 2, label: "Completed" };
   return { rank: 3, label: "Closed" };
 };
 
@@ -95,7 +78,7 @@ export default function AdminCentralBookings() {
     if (bookingError) setError(bookingError.message);
 
     const bookings: QueueItem[] = (bookingRows || []).map((row: any) => {
-      const priority = priorityFor("booking", row.status);
+      const priority = priorityFor(row.status);
       return { id: row.id, source: "booking", reference: row.booking_code || "Booking", name: row.client_name, phone: row.client_phone, location: row.location, service: row.services?.name || row.services?.category || "Cleaning service", date: row.service_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
     });
 
@@ -134,10 +117,7 @@ export default function AdminCentralBookings() {
   const currentPage = Math.min(page, pageCount);
   const visibleItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const attentionCount = items.filter((item) => item.source === "booking" && !item.original.archived_at && item.attention === 0).length;
-  const openItem = (item: QueueItem) => {
-    if (item.source === "booking") navigate("/admin/bookings/" + item.id);
-    else navigate("/admin/bookings/request/" + item.source + "/" + item.id);
-  };
+  const openItem = (item: QueueItem) => navigate("/admin/bookings/" + item.id);
 
   const archiveBooking = async (item: QueueItem) => {
     if (item.source !== "booking" || item.original.archived_at) return;
