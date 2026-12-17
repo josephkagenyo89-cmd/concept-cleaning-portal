@@ -139,13 +139,6 @@ export default function AdminCentralBookings() {
     else navigate("/admin/bookings/request/" + item.source + "/" + item.id);
   };
 
-  const canDelete = (item: QueueItem) => {
-    if (item.source === "booking") return ["pending", "cancelled"].includes(item.status) && !item.original.commission_created;
-    if (item.source === "website") return ["received", "under_review", "rejected"].includes(item.status) && !item.original.lead_id;
-    if (item.source === "guest") return ["pending", "under_review", "contacted", "rejected"].includes(item.status) && !item.original.lead_id;
-    return ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"].includes(item.status) && !item.original.converted_booking_id && !item.original.quotation_id && !item.original.lead_id;
-  };
-
   const archiveBooking = async (item: QueueItem) => {
     if (item.source !== "booking" || item.original.archived_at) return;
     const confirmed = window.confirm("Archive " + item.reference + " for " + (item.name || "this customer") + "? The booking and all linked records will be preserved and can be restored later.");
@@ -189,31 +182,6 @@ export default function AdminCentralBookings() {
       setError("Could not restore " + item.reference + ": " + (err?.message || "Unknown error"));
     } finally {
       setArchivingKey(null);
-    }
-  };
-
-  const deleteItem = async (item: QueueItem) => {
-    if (!canDelete(item)) return;
-    const confirmed = window.confirm("Permanently delete " + item.reference + " for " + (item.name || "this customer") + "? This cannot be undone.");
-    if (!confirmed) return;
-    const key = item.source + ":" + item.id;
-    setDeletingKey(key);
-    setError("");
-    try {
-      const table = item.source === "booking" ? "bookings" : item.source === "website" ? "website_service_requests" : item.source === "guest" ? "guest_service_requests" : "booking_engine_requests";
-      let query = (supabase as any).from(table).delete().eq("id", item.id);
-      if (item.source === "booking") query = query.in("status", ["pending", "cancelled"]).eq("commission_created", false);
-      if (item.source === "website") query = query.in("status", ["received", "under_review", "rejected"]).is("lead_id", null);
-      if (item.source === "guest") query = query.in("status", ["pending", "under_review", "contacted", "rejected"]).is("lead_id", null);
-      if (item.source === "engine") query = query.in("status", ["submitted", "under_review", "quote_required", "awaiting_customer", "quote_prepared"]).is("converted_booking_id", null).is("quotation_id", null).is("lead_id", null);
-      const { data, error: deleteError } = await query.select("id").maybeSingle();
-      if (deleteError) throw deleteError;
-      if (!data) throw new Error("No record was deleted. It may have changed or is protected by a linked workflow.");
-      setItems((current) => current.filter((entry) => !(entry.source === item.source && entry.id === item.id)));
-    } catch (err: any) {
-      setError("Could not delete " + item.reference + ": " + (err?.message || "Unknown error") + ". Database permissions or linked records may prevent deletion.");
-    } finally {
-      setDeletingKey(null);
     }
   };
 
