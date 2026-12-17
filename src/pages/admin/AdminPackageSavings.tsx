@@ -66,7 +66,7 @@ export default function AdminPackageSavings() {
       bookingEngineDb.from("booking_engine_value_offers")
         .select("id,offer_key,title,price_value,display_order,active")
         .eq("offer_type", "package").eq("active", true).order("display_order"),
-      (supabase as any).from("booking_engine_package_items")
+      bookingEngineDb.from("booking_engine_package_items")
         .select("id,offer_id,item_label,size_label,quantity,individual_price,reference_unit_value,complimentary,display_order")
         .eq("active", true).order("display_order"),
       supabase.from("services").select("id,name,category,base_price,is_active")
@@ -165,17 +165,18 @@ export default function AdminPackageSavings() {
     setCreatingPackage(true);
     let createdOfferId: string | null = null;
     try {
-      const { data: existingKey, error: keyError } = await (supabase as any)
+      const { data: existingKey, error: keyError } = await bookingEngineDb
         .from("booking_engine_value_offers").select("id").eq("offer_key", offerKey).maybeSingle();
       if (keyError) throw keyError;
       if (existingKey) throw new Error("A package with this name or URL key already exists. Choose a different name.");
 
-      const { data: lastOffer, error: orderError } = await (supabase as any)
+      const { data: lastOfferData, error: orderError } = await bookingEngineDb
         .from("booking_engine_value_offers").select("display_order")
         .eq("offer_type", "package").order("display_order", { ascending: false }).limit(1).maybeSingle();
       if (orderError) throw orderError;
+      const lastOffer = lastOfferData as { display_order?: number } | null;
 
-      const { data: offer, error: offerError } = await (supabase as any)
+      const { data: offerData, error: offerError } = await bookingEngineDb
         .from("booking_engine_value_offers")
         .insert({
           offer_key: offerKey,
@@ -206,11 +207,11 @@ export default function AdminPackageSavings() {
         display_order: index + 1,
         active: true,
       }));
-      const { error: itemError } = await (supabase as any)
+      const { error: itemError } = await bookingEngineDb
         .from("booking_engine_package_items").insert(itemRows);
       if (itemError) throw itemError;
 
-      const { error: activateError } = await (supabase as any)
+      const { error: activateError } = await bookingEngineDb
         .from("booking_engine_value_offers").update({ active: true, updated_at: new Date().toISOString() })
         .eq("id", offer.id);
       if (activateError) throw activateError;
@@ -227,7 +228,7 @@ export default function AdminPackageSavings() {
       await load();
     } catch (error: unknown) {
       if (createdOfferId) {
-        const { error: cleanupError } = await (supabase as any)
+        const { error: cleanupError } = await bookingEngineDb
           .from("booking_engine_value_offers").delete().eq("id", createdOfferId);
         if (cleanupError) {
           toast({ title: "Package creation needs attention", description: `${errorMessage(error)} The incomplete package record could not be cleaned up: ${cleanupError.message}`, variant: "destructive" });
@@ -246,7 +247,7 @@ export default function AdminPackageSavings() {
     const updates = packageItems.map(async item => {
       const value = Number(drafts[item.id] ?? item.reference_unit_value ?? 0);
       if (!Number.isFinite(value) || value < 0) throw new Error("Every normal value must be zero or greater.");
-      const { error } = await (supabase as any).from("booking_engine_package_items")
+      const { error } = await bookingEngineDb.from("booking_engine_package_items")
         .update({ reference_unit_value: value, updated_at: new Date().toISOString() }).eq("id", item.id);
       if (error) throw error;
       return value;
