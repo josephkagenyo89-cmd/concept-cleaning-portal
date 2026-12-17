@@ -19,7 +19,7 @@ export function appendDetergentRewardLines<T extends { name: string; quantity?: 
   lineItems: T[],
   serviceTotal: number,
 ): T[] {
-  const existing = new Set(lineItems.map((item) => item.name.trim().toLowerCase()));
+  const existing = new Set(lineItems.map((item) => String(item.name ?? '').trim().toLowerCase()));
   const gifts = getDetergentRewardItems(serviceTotal)
     .filter((gift) => !existing.has(gift.toLowerCase()))
     .map((gift) => ({
