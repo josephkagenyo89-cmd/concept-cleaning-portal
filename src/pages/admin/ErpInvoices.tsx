@@ -23,6 +23,7 @@ import { format as fmtDate } from 'date-fns';
 import MultiServiceSelector, { LineItem } from '@/components/booking/MultiServiceSelector';
 import SalespersonSelector from '@/components/booking/SalespersonSelector';
 import { upsertClientForBooking } from '@/lib/clientManager';
+import { appendDetergentRewardLines } from '@/lib/detergentRewards';
 
 interface Invoice {
   id: string;
@@ -163,9 +164,11 @@ export default function ErpInvoices() {
       toast({ title: 'Could not link to client record', variant: 'destructive' });
       return;
     }
-    const lineItemsData = lineItems.map(i => ({
+    const serviceLineItems = lineItems.map(i => ({
       name: i.service.name, quantity: i.quantity, unitPrice: i.unitPrice, total: i.total,
     }));
+    // Rewards are based on the final invoice service total after approved discounts.
+    const lineItemsData = appendDetergentRewardLines(serviceLineItems, totalAmount);
     const { error } = await supabase.from('invoices').insert({
       invoice_number: invNum,
       client_name: form.client_name,
