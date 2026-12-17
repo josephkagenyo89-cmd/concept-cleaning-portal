@@ -256,6 +256,28 @@ export default function AdminBookingDetails() {
     return { subtotal, discountAmount, afterDiscount, vat: 0, grand, approved };
   }, [booking]);
 
+  useEffect(() => {
+    if (!booking?.id || !booking.staff_signature || !['completed', 'fully_confirmed'].includes(booking.status)) return;
+    let active = true;
+    (async () => {
+      const { data: invoice, error } = await supabase.from('invoices').select('id,line_items,amount')
+        .eq('booking_id', booking.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (error || !invoice || !active) return;
+      const serviceLines = Array.isArray(invoice.line_items) ? invoice.line_items : [];
+      const rewardLines = appendDetergentRewardLines(serviceLines, Number(invoice.amount ?? totals.grand));
+      if (rewardLines.length === serviceLines.length) return;
+      const { error: invoiceUpdateError } = await supabase.from('invoices').update({ line_items: rewardLines } as any).eq('id', invoice.id);
+      if (invoiceUpdateError) {
+        console.error('Could not attach detergent gifts to booking invoice:', invoiceUpdateError);
+        return;
+      }
+      await supabase.from('documents').update({ line_items: rewardLines } as any)
+        .eq('booking_id', booking.id).eq('invoice_id', invoice.id).eq('document_type', 'invoice');
+      if (active) setLinkedInvoice((current: any) => current?.id === invoice.id ? { ...current, line_items: rewardLines } : current);
+    })();
+    return () => { active = false; };
+  }, [booking?.id, booking?.status, booking?.staff_signature, totals.grand]);
+
   const approveDiscount = async (decision: 'approved' | 'rejected') => {
     if (!booking || !user) return;
     if (!comment.trim()) {
@@ -828,8 +850,17 @@ export default function AdminBookingDetails() {
       if (receiptError) {
         toast({ title: 'Payment recorded; receipt lookup failed', description: receiptError.message, variant: 'destructive' });
       } else if (receiptDoc) {
-        downloadBookingReceipt(receiptDoc);
-        setBookingReceipts((current) => [receiptDoc, ...current.filter((item) => item.id !== receiptDoc.id)]);
+        const receiptLines = appendDetergentRewardLines(
+          Array.isArray(receiptDoc.line_items) ? receiptDoc.line_items : [],
+          totals.grand,
+        );
+        const receiptWithRewards = { ...receiptDoc, line_items: receiptLines };
+        if (receiptLines.length !== (Array.isArray(receiptDoc.line_items) ? receiptDoc.line_items.length : 0)) {
+          const { error: rewardUpdateError } = await supabase.from('documents').update({ line_items: receiptLines } as any).eq('id', receiptDoc.id);
+          if (rewardUpdateError) console.error('Could not attach detergent gifts to receipt:', rewardUpdateError);
+        }
+        downloadBookingReceipt(receiptWithRewards);
+        setBookingReceipts((current) => [receiptWithRewards, ...current.filter((item) => item.id !== receiptDoc.id)]);
         toast({ title: 'Booking marked Paid', description: 'Receipt ' + receiptNumber + ' generated and ready to download.' });
       } else {
         toast({ title: 'Payment recorded', description: 'The receipt is saved in Booking Documents.' });
