@@ -15,7 +15,7 @@ export function getDetergentRewardItems(serviceTotal: number): string[] {
   return REWARD_TIERS.find((tier) => amount >= tier.threshold)?.items ?? [];
 }
 
-const NON_SERVICE_FEE = /\\b(transport(?:ation)?|travel|delivery|call[- ]?out|mobilization|fuel|parking|admin(?:istration)? fee|service fee|other fee|surcharge)\\b/i;
+const NON_SERVICE_FEE = /\b(transport(?:ation)?|travel|delivery|call[- ]?out|mobilization|fuel|parking|admin(?:istration)? fee|service fee|other fee|surcharge)\b/i;
 
 export function getDetergentRewardEligibleTotal(
   lineItems: Array<{ name?: string; quantity?: number; unitPrice?: number; total?: number }>,
