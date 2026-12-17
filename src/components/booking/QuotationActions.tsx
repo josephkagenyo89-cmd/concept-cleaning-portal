@@ -6,6 +6,7 @@ import { downloadQuotationPdf, shareQuotationWhatsApp } from '@/lib/quotationPdf
 import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { listAdminUserIds, pushNotificationToUsers, triggerBrowserNotification } from '@/lib/customerNotifications';
+import { appendDetergentRewardLines } from '@/lib/detergentRewards';
 
 interface LineItemInput {
   name: string;
@@ -41,9 +42,11 @@ export default function QuotationActions({
 
   const getQuotationData = async (shareWithCustomer = false) => {
     const dateStr = serviceDate ? format(serviceDate, 'PPP') : format(new Date(), 'PPP');
-    const resolvedItems: LineItemInput[] = lineItems && lineItems.length > 0
+    const baseItems: LineItemInput[] = lineItems && lineItems.length > 0
       ? lineItems
       : [{ name: serviceName, quantity: 1, unitPrice: price, total: price }];
+    // The quoted price is the final service charge; gifts are separate zero-value lines.
+    const resolvedItems: LineItemInput[] = appendDetergentRewardLines(baseItems, price);
     const { data: savedQuotation, error: saveError } = await supabase.rpc('create_central_quotation' as any, {
       p_client_name: clientName,
       p_client_phone: clientPhone,
