@@ -21,7 +21,7 @@ import {
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
   Pencil, Trash2, MessageCircle, ShieldAlert, BadgeCheck,
   Lock, Receipt, Award, Printer, Download, Phone, Mail, CreditCard,
-  PenLine, RotateCcw, Copy, RefreshCw, Clock, ExternalLink, Users, Star,
+  PenLine, RotateCcw, Copy, RefreshCw, Clock, ExternalLink, Users, Star, Images,
 } from 'lucide-react';
 
 
@@ -951,6 +951,11 @@ export default function AdminBookingDetails() {
           <Button size="sm" variant="outline" onClick={openQuotation} className="border-blue-200 text-blue-700 hover:bg-blue-50">
             <FileText className="h-3.5 w-3.5 mr-1" /> Quotation
           </Button>
+          {['completed', 'fully_confirmed'].includes(booking.status) && (
+            <Button size="sm" variant="outline" onClick={() => navigate(`/admin/website/portfolio?booking_id=${booking.id}`)} className="border-violet-200 text-violet-700 hover:bg-violet-50">
+              <Images className="h-3.5 w-3.5 mr-1" /> Portfolio
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={confirmBooking} disabled={booking.status === 'confirmed' || booking.status === 'completed' || booking.status === 'fully_confirmed'} className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">
             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirm
           </Button>
