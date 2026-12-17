@@ -16,6 +16,7 @@ import { downloadCustomerBooking } from '@/lib/customerDownloads';
 import { downloadDocumentPdf } from '@/lib/documentPdf';
 import { generateServiceCertificate, downloadCertificate, CertificateRecord } from '@/lib/serviceCertificates';
 import BookingReviewRequestButton from '@/components/booking/BookingReviewRequestButton';
+import { appendDetergentRewardLines } from '@/lib/detergentRewards';
 import {
   ArrowLeft, Plus, Save, FileText, CheckCircle2, MoreHorizontal, Bell,
   User as UserIcon, MapPin, Calendar as CalIcon, ShieldCheck,
@@ -709,13 +710,16 @@ export default function AdminBookingDetails() {
       if (numberError) throw numberError;
       const invoiceNumber = (invoiceNumberData as string) || ('CCS-INV-' + Date.now());
       const serviceNames = lineItems.map((item: any) => item.name || item.serviceName).filter(Boolean);
-      const invoiceLines = lineItems.map((item: any) => ({
+      const serviceInvoiceLines = lineItems.map((item: any) => ({
         name: item.name || item.serviceName || 'Cleaning service',
         description: item.description || '',
         quantity: Number(item.quantity || 1),
         unitPrice: Number(item.unitPrice ?? item.unit_price ?? item.price ?? 0),
         total: Number(item.total ?? item.amount ?? 0),
       }));
+      // Rewards are determined by the final approved service total, after discounts.
+      // They are stored on the invoice as zero-value lines so the receipt inherits them.
+      const invoiceLines = appendDetergentRewardLines(serviceInvoiceLines, totals.grand);
       const salespersonName = booking.salesperson_name || booking.created_by_name || profile?.full_name || 'Admin';
       const salespersonRole = booking.salesperson_role || booking.created_by_role || 'admin';
       const invoicePayload = {
