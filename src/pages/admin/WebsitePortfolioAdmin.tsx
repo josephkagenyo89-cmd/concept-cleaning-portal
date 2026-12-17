@@ -110,6 +110,7 @@ const AdminPortfolio = () => {
       if (cancelled) return;
       if (existingError) { toast.error("Could not load the booking's portfolio post."); return; }
       if (existing) {
+        setItems(current => current.some(item => item.id === existing.id) ? current : [existing, ...current]);
         setForm({
           title: existing.title ?? "",
           description: existing.summary ?? existing.content ?? "",
