@@ -8,6 +8,25 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { Gift, RefreshCw, Save, Plus, Trash2, PackagePlus } from "lucide-react";
 
+type DbError = { message: string };
+type DbResult = { data: unknown; error: DbError | null };
+type DynamicQuery = PromiseLike<DbResult> & {
+  select(columns: string): DynamicQuery;
+  eq(column: string, value: unknown): DynamicQuery;
+  order(column: string, options?: { ascending?: boolean }): DynamicQuery;
+  limit(count: number): DynamicQuery;
+  maybeSingle(): Promise<DbResult>;
+  single(): Promise<DbResult>;
+  insert(values: unknown): DynamicQuery;
+  update(values: unknown): DynamicQuery;
+  delete(): DynamicQuery;
+};
+const bookingEngineDb = supabase as unknown as { from: (table: string) => DynamicQuery };
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message :
+  typeof error === "object" && error !== null && "message" in error ? String(error.message) :
+  "Please check the details and try again.";
+
 type Offer = { id: string; offer_key: string; title: string; price_value: number; display_order: number; active: boolean };
 type PackageItem = {
   id: string; offer_id: string; item_label: string; size_label: string | null;
@@ -44,7 +63,7 @@ export default function AdminPackageSavings() {
   const load = async () => {
     setLoading(true);
     const [offerResult, itemResult, serviceResult] = await Promise.all([
-      (supabase as any).from("booking_engine_value_offers")
+      bookingEngineDb.from("booking_engine_value_offers")
         .select("id,offer_key,title,price_value,display_order,active")
         .eq("offer_type", "package").eq("active", true).order("display_order"),
       (supabase as any).from("booking_engine_package_items")
@@ -172,6 +191,7 @@ export default function AdminPackageSavings() {
         })
         .select("id").single();
       if (offerError) throw offerError;
+      const offer = offerData as { id: string };
       createdOfferId = offer.id;
 
       const itemRows = validItems.map((item, index) => ({
@@ -205,17 +225,17 @@ export default function AdminPackageSavings() {
       setNewItems([blankItem()]);
       setShowAddPackage(false);
       await load();
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (createdOfferId) {
         const { error: cleanupError } = await (supabase as any)
           .from("booking_engine_value_offers").delete().eq("id", createdOfferId);
         if (cleanupError) {
-          toast({ title: "Package creation needs attention", description: `${error?.message || "Could not save package."} The incomplete package record could not be cleaned up: ${cleanupError.message}`, variant: "destructive" });
+          toast({ title: "Package creation needs attention", description: `${errorMessage(error)} The incomplete package record could not be cleaned up: ${cleanupError.message}`, variant: "destructive" });
           setCreatingPackage(false);
           return;
         }
       }
-      toast({ title: "Package could not be created", description: error?.message || "Please check the details and try again.", variant: "destructive" });
+      toast({ title: "Package could not be created", description: errorMessage(error), variant: "destructive" });
     } finally {
       setCreatingPackage(false);
     }
@@ -236,7 +256,7 @@ export default function AdminPackageSavings() {
       toast({ title: "Package values saved", description: offer.title + " savings will now use these normal service values." });
       await load();
     } catch (error: any) {
-      toast({ title: "Could not save package values", description: error?.message || "Please try again.", variant: "destructive" });
+      toast({ title: "Could not save package values", description: errorMessage(error), variant: "destructive" });
     } finally { setSaving(null); }
   };
 
