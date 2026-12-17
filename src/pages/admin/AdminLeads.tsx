@@ -90,6 +90,8 @@ const STATUS_OPTIONS = [
 
 const SOURCE_OPTIONS = [
   ['website', 'Website'],
+  ['guest_service_request', 'Guest Enquiry'],
+  ['booking_engine', 'Booking Engine'],
   ['whatsapp', 'WhatsApp'],
   ['facebook', 'Facebook'],
   ['instagram', 'Instagram'],
