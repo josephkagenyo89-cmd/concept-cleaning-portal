@@ -274,15 +274,23 @@ const AdminPortfolio = () => {
       </div>
       {showForm && (
         <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label className="text-sm font-medium mb-1.5 block">Title *</label><Input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Project title" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Category *</label>
-              <Select value={form.category} onValueChange={value => setForm({ ...form, category: value })}>
-                <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
-                <SelectContent>{categories.map(category => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent>
-              </Select>
+          {bookingId ? (
+            <div className="rounded-lg bg-muted/50 border p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><p className="text-xs text-muted-foreground">Portfolio title</p><p className="text-sm font-medium">{form.title}</p></div>
+              <div><p className="text-xs text-muted-foreground">Service category</p><p className="text-sm font-medium">{form.category || "Cleaning service"}</p></div>
+              <p className="text-xs text-muted-foreground sm:col-span-2">Booking information is prefilled. Add the before and after photos below, then publish.</p>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div><label className="text-sm font-medium mb-1.5 block">Title *</label><Input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Project title" /></div>
+              <div><label className="text-sm font-medium mb-1.5 block">Category *</label>
+                <Select value={form.category} onValueChange={value => setForm({ ...form, category: value })}>
+                  <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                  <SelectContent>{categories.map(category => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
           {!bookingId && <><div><label className="text-sm font-medium mb-1.5 block">Location</label><Input value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="e.g. Nairobi" /></div>
           <div><label className="text-sm font-medium mb-1.5 block">Project description</label><Textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={3} /></div></>}
           {bookingId && <p className="text-xs text-muted-foreground">Booking details are prefilled. Customer identity, contact details, exact address, invoice and payment information are never published.</p>}
