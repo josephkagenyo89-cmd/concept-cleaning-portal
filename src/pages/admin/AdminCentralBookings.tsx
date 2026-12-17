@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { Archive, ArchiveRestore, CalendarDays, ExternalLink, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -79,43 +79,27 @@ export default function AdminCentralBookings() {
   const pageSize = 5;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+
   const [archivingKey, setArchivingKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [bookingResult, websiteResult, guestResult, engineResult] = await Promise.all([
-      supabase.from("bookings").select("id,booking_code,client_name,client_phone,location,service_date,price,amount_paid,status,created_at,archived_at,archive_reason,commission_created,services(name,category)").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
-      (supabase as any).from("website_service_requests").select("id,request_reference,customer_name,customer_phone,customer_email,service_location,preferred_date,preferred_time,status,created_at,customer_type,instructions,lead_id,bundle_offer_id,bundle_snapshot,website_service_request_items(service_name,quantity)").order("created_at", { ascending: false }).limit(500),
-      (supabase as any).from("guest_service_requests").select("id,request_reference,request_type,service_name,customer_name,customer_phone,location,preferred_date,preferred_time,estimated_amount,status,created_at,lead_id").order("created_at", { ascending: false }).limit(500),
-      (supabase as any).from("booking_engine_requests").select("id,request_number,status,requested_date,requested_time,service_location,customer_notes,original_customer_request,created_at,submitted_at,converted_booking_id,quotation_id,lead_id,customer:clients(full_name,phone),booking_engine_request_items(quantity,services(name,category))").neq("status", "draft").order("created_at", { ascending: false }).limit(500),
-    ]);
+    const { data: bookingRows, error: bookingError } = await supabase
+      .from("bookings")
+      .select("id,booking_code,client_name,client_phone,location,service_date,price,amount_paid,status,created_at,archived_at,archive_reason,commission_created,services(name,category)")
+      .neq("status", "draft")
+      .order("created_at", { ascending: false })
+      .limit(500);
 
-    const errors = [bookingResult.error, websiteResult.error, guestResult.error, engineResult.error].filter(Boolean);
-    if (errors.length) setError(errors.map((e: any) => e.message).join(" · "));
+    if (bookingError) setError(bookingError.message);
 
-    const bookings: QueueItem[] = (bookingResult.data || []).map((row: any) => {
+    const bookings: QueueItem[] = (bookingRows || []).map((row: any) => {
       const priority = priorityFor("booking", row.status);
       return { id: row.id, source: "booking", reference: row.booking_code || "Booking", name: row.client_name, phone: row.client_phone, location: row.location, service: row.services?.name || row.services?.category || "Cleaning service", date: row.service_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
     });
-    const website: QueueItem[] = (websiteResult.data || []).map((row: any) => {
-      const priority = priorityFor("website", row.status);
-      const serviceLines = (row.website_service_request_items || []).map((item: any) => item.service_name + (Number(item.quantity) > 1 ? " × " + item.quantity : "")).join(", ");
-      const service = [row.bundle_snapshot?.title ? "Package: " + row.bundle_snapshot.title : null, serviceLines].filter(Boolean).join(" · ") || "Website service request";
-      return { id: row.id, source: "website", reference: row.request_reference, name: row.customer_name, phone: row.customer_phone, location: row.service_location, service, date: row.preferred_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
-    });
-    const guests: QueueItem[] = (guestResult.data || []).map((row: any) => {
-      const priority = priorityFor("guest", row.status);
-      return { id: row.id, source: "guest", reference: row.request_reference, name: row.customer_name, phone: row.customer_phone, location: row.location, service: row.service_name, date: row.preferred_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
-    });
-    const engine: QueueItem[] = (engineResult.data || []).map((row: any) => {
-      const priority = priorityFor("engine", row.status);
-      const service = (row.booking_engine_request_items || []).map((item: any) => item.services?.name || "Service").join(", ") || "Booking engine request";
-      return { id: row.id, source: "engine", reference: row.request_number, name: row.customer?.full_name || "Customer", phone: row.customer?.phone || "", location: row.service_location || "", service, date: row.requested_date, status: row.status, createdAt: row.created_at, attention: priority.rank, attentionLabel: priority.label, original: row };
-    });
 
-    setItems([...bookings, ...website, ...guests, ...engine].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    setItems(bookings);
     setLoading(false);
   }, []);
 
@@ -149,7 +133,7 @@ export default function AdminCentralBookings() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visibleItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const attentionCount = items.filter((item) => item.attention === 0).length;
+  const attentionCount = items.filter((item) => item.source === "booking" && !item.original.archived_at && item.attention === 0).length;
   const openItem = (item: QueueItem) => {
     if (item.source === "booking") navigate("/admin/bookings/" + item.id);
     else navigate("/admin/bookings/request/" + item.source + "/" + item.id);
@@ -238,18 +222,15 @@ export default function AdminCentralBookings() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Central Bookings</h1>
-          <p className="text-sm text-muted-foreground">Operational bookings and incoming website, guest and booking-engine requests in one workspace.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Central Operational Bookings</h1>
+          <p className="text-sm text-muted-foreground">Operational booking records only. Website enquiries and CRM leads remain in Leads until an administrator deliberately creates a booking.</p>
         </div>
         <div className="flex gap-2"><Button onClick={() => navigate("/admin/bookings/new")}><Plus className="mr-2 h-4 w-4" />New Booking</Button><Button variant="outline" onClick={load} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</Button></div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">All records</p><p className="mt-1 text-2xl font-bold">{items.length}</p></CardContent></Card>
-        <Card className={attentionCount ? "border-amber-300" : ""}><CardContent className="p-4"><p className="text-xs text-muted-foreground">Needs attention</p><p className="mt-1 text-2xl font-bold">{attentionCount}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Website requests</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "website").length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Guest requests</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "guest").length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Booking engine</p><p className="mt-1 text-2xl font-bold">{items.filter((item) => item.source === "engine").length}</p></CardContent></Card>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Operational booking records</p><p className="mt-1 text-2xl font-bold">{items.length}</p></CardContent></Card>
+        <Card className={attentionCount ? "border-amber-300" : ""}><CardContent className="p-4"><p className="text-xs text-muted-foreground">Needs confirmation</p><p className="mt-1 text-2xl font-bold">{attentionCount}</p></CardContent></Card>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -257,23 +238,19 @@ export default function AdminCentralBookings() {
         <Select value={view} onValueChange={(value) => { setView(value); setPage(1); }}>
           <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All active records</SelectItem>
+            <SelectItem value="all">All active bookings</SelectItem>
             <SelectItem value="completed_paid">Completed · Paid</SelectItem>
             <SelectItem value="completed_partial">Completed · Partially Paid</SelectItem>
             <SelectItem value="completed_unpaid">Completed · Unpaid</SelectItem>
             <SelectItem value="archived">Archived bookings</SelectItem>
-            <SelectItem value="attention">Needs attention first</SelectItem>
-            <SelectItem value="booking">Operational bookings</SelectItem>
-            <SelectItem value="website">Website requests</SelectItem>
-            <SelectItem value="guest">Guest requests</SelectItem>
-            <SelectItem value="engine">Booking engine</SelectItem>
-          </SelectContent>
+            <SelectItem value="attention">Needs confirmation</SelectItem>
+          </SelectContent>ctContent>
         </Select>
       </div>
 
       {error && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-      {loading ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">Loading central bookings…</CardContent></Card> :
-        filtered.length === 0 ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No records match this view.</CardContent></Card> :
+      {loading ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">Loading operational bookings…</CardContent></Card> :
+        filtered.length === 0 ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No operational bookings match this view.</CardContent></Card> :
         <div className="space-y-3">
           {visibleItems.map((item) => (
             <Card key={item.source + ":" + item.id} className={item.attention === 0 ? "border-amber-200" : ""}>
@@ -282,7 +259,7 @@ export default function AdminCentralBookings() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{item.reference}</span>
-                      <Badge variant="outline">{item.source === "booking" ? "Operational booking" : item.source === "website" ? "Website request" : item.source === "guest" ? "Guest request" : "Booking engine request"}</Badge>
+                      <Badge variant="outline">Operational booking</Badge>
                       <Badge variant={item.attention === 0 ? "destructive" : "secondary"}>{item.attentionLabel}</Badge>
                       <Badge variant="outline">{statusLabel(item.status)}</Badge>
                     </div>
@@ -302,7 +279,7 @@ export default function AdminCentralBookings() {
                     </div>
                     {item.source === "website" && String(item.original.instructions || "").toUpperCase().includes("SYSTEM TEST ONLY") && <Badge variant="destructive">TEST RECORD — DO NOT CONTACT</Badge>}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2"><Button size="sm" onClick={() => openItem(item)}><ExternalLink className="mr-2 h-4 w-4" />View Details</Button>{item.source === "booking" && (item.original.archived_at ? <Button size="sm" variant="outline" onClick={() => restoreBooking(item)} disabled={archivingKey === item.id}><ArchiveRestore className="mr-2 h-4 w-4" />{archivingKey === item.id ? "Restoring…" : "Restore"}</Button> : <Button size="sm" variant="outline" onClick={() => archiveBooking(item)} disabled={archivingKey === item.id}><Archive className="mr-2 h-4 w-4" />{archivingKey === item.id ? "Archiving…" : "Archive"}</Button>)}{item.source !== "booking" && canDelete(item) && <Button size="sm" variant="destructive" onClick={() => deleteItem(item)} disabled={deletingKey === item.source + ":" + item.id}><Trash2 className="mr-2 h-4 w-4" />{deletingKey === item.source + ":" + item.id ? "Deleting…" : "Delete"}</Button>}</div>
+                  <div className="flex shrink-0 flex-wrap gap-2"><Button size="sm" onClick={() => openItem(item)}><ExternalLink className="mr-2 h-4 w-4" />View Details</Button>{item.source === "booking" && (item.original.archived_at ? <Button size="sm" variant="outline" onClick={() => restoreBooking(item)} disabled={archivingKey === item.id}><ArchiveRestore className="mr-2 h-4 w-4" />{archivingKey === item.id ? "Restoring…" : "Restore"}</Button> : <Button size="sm" variant="outline" onClick={() => archiveBooking(item)} disabled={archivingKey === item.id}><Archive className="mr-2 h-4 w-4" />{archivingKey === item.id ? "Archiving…" : "Archive"}</Button>)}</div>
                 </div>
               </CardContent>
             </Card>
@@ -317,7 +294,7 @@ export default function AdminCentralBookings() {
           <Button size="sm" variant="outline" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={currentPage >= pageCount}>Next</Button>
         </div>
       </div>}
-      <p className="text-xs text-muted-foreground">Incoming requests remain requests until processed. They are not automatically converted into operational bookings.</p>
+      <p className="text-xs text-muted-foreground">CRM leads and website enquiries are not operational bookings. They remain in Leads until an administrator deliberately creates a booking.</p>
     </div>
   );
 }
