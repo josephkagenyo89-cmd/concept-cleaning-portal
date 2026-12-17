@@ -24,6 +24,7 @@ export default function AdminBookings() {
   const [filter, setFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [agentFilter, setAgentFilter] = useState('all');
+  const [originFilter, setOriginFilter] = useState('admin');
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [agents, setAgents] = useState<{ user_id: string; full_name: string }[]>([]);
@@ -42,6 +43,8 @@ export default function AdminBookings() {
     const to = from + PAGE_SIZE - 1;
     const data = await fetchListWithCache<any>('bookings', async () => {
       let q = supabase.from('bookings').select('*, services(name, category)').neq('status', 'draft').order('created_at', { ascending: false }).range(from, to);
+      if (originFilter === 'admin') q = q.in('created_by_role', ['admin', 'super_admin']);
+      else if (originFilter !== 'all') q = q.eq('created_by_role', originFilter);
       if (filter !== 'all') q = q.eq('status', filter as any);
       if (agentFilter !== 'all') q = q.eq('agent_id', agentFilter);
       if (dateFrom) q = q.gte('created_at', dateFrom.toISOString());
@@ -51,12 +54,14 @@ export default function AdminBookings() {
         q = q.lte('created_at', end.toISOString());
       }
       return await q;
-    });
+    }, (row: any) => originFilter === 'all' || (originFilter === 'admin' ? ['admin', 'super_admin'].includes(row.created_by_role) : row.created_by_role === originFilter));
     // Drafts live in the Drafts module — never show them in the main bookings list
     const visible = (data || []).filter((b: any) => b.status !== 'draft');
 
     // Get the total number of non-draft bookings so pagination reflects the full result set.
     let countQuery = supabase.from('bookings').select('id', { count: 'exact', head: true }).neq('status', 'draft');
+    if (originFilter === 'admin') countQuery = countQuery.in('created_by_role', ['admin', 'super_admin']);
+    else if (originFilter !== 'all') countQuery = countQuery.eq('created_by_role', originFilter);
     if (filter !== 'all') countQuery = countQuery.eq('status', filter as any);
     if (agentFilter !== 'all') countQuery = countQuery.eq('agent_id', agentFilter);
     if (dateFrom) countQuery = countQuery.gte('created_at', dateFrom.toISOString());
@@ -100,11 +105,11 @@ export default function AdminBookings() {
     }
   };
 
-  useEffect(() => { load(); }, [filter, agentFilter, dateFrom, dateTo, page]);
+  useEffect(() => { load(); }, [filter, agentFilter, originFilter, dateFrom, dateTo, page]);
 
   useEffect(() => {
     setPage(1);
-  }, [filter, agentFilter, dateFrom, dateTo]);
+  }, [filter, agentFilter, originFilter, dateFrom, dateTo]);
 
   const filtered = bookings.filter(b => {
     if (!search) return true;
@@ -122,7 +127,7 @@ export default function AdminBookings() {
     if (status === 'completed' && user && !commissionCreated) {
       // Check if booking was created by admin — skip commission
       const booking = bookings.find(b => b.id === id);
-      if (booking?.created_by_role === 'admin') {
+      if (['admin', 'super_admin'].includes(booking?.created_by_role)) {
         toast({ title: 'Booking completed', description: 'No commission — admin-created booking.' });
         load();
         return;
@@ -193,7 +198,7 @@ export default function AdminBookings() {
   return (
     <div ref={printRef}>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h1 className="text-2xl font-bold">Bookings</h1>
+        <div><h1 className="text-2xl font-bold">Bookings</h1><p className="text-xs text-muted-foreground">Default view: administrator-created bookings. Change Booking Origin to view agent or customer bookings.</p></div>
         <div className="flex gap-2 flex-wrap">
           <Button size="sm" variant="outline" onClick={downloadCSV}><Download className="h-4 w-4 mr-1" />CSV</Button>
           <Button size="sm" variant="outline" onClick={() => downloadPDF()}><FileText className="h-4 w-4 mr-1" />PDF</Button>
@@ -207,6 +212,15 @@ export default function AdminBookings() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search client, agent, ID..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
         </div>
+        <Select value={originFilter} onValueChange={setOriginFilter}>
+          <SelectTrigger className="w-40"><SelectValue placeholder="Booking origin" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="admin">Admin-created (default)</SelectItem>
+            <SelectItem value="all">All origins</SelectItem>
+            <SelectItem value="agent">Agent-created</SelectItem>
+            <SelectItem value="customer">Customer-created</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={filter} onValueChange={setFilter}>
           <SelectTrigger className="w-32"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
