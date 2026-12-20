@@ -1,0 +1,58 @@
+/* Task Pro-inspired ERP dashboard skin. Scoped to AdminOverview only. */
+.erp-taskpro-dashboard {
+  --tp-ivory: #f5f5eb;
+  --tp-forest: #174b32;
+  --tp-green: #27834d;
+  --tp-pale: #dcebd7;
+  --tp-muted: #777c73;
+  --tp-line: #e8e9df;
+  color: var(--tp-forest);
+  background: var(--tp-ivory);
+  border-radius: 22px;
+  padding: clamp(14px, 2vw, 26px);
+  min-height: calc(100vh - 2rem);
+}
+.erp-taskpro-dashboard h1,
+.erp-taskpro-dashboard h2,
+.erp-taskpro-dashboard h3 { color: var(--tp-forest) !important; }
+.erp-taskpro-dashboard .text-slate-900,
+.erp-taskpro-dashboard .text-slate-800 { color: #203d2c !important; }
+.erp-taskpro-dashboard .text-slate-700 { color: #526457 !important; }
+.erp-taskpro-dashboard .text-slate-500,
+.erp-taskpro-dashboard .text-slate-400 { color: var(--tp-muted) !important; }
+.erp-taskpro-dashboard [class*="rounded-xl"].border,
+.erp-taskpro-dashboard [class*="rounded-2xl"].border {
+  border-color: var(--tp-line) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 5px 18px rgba(31, 66, 43, .045);
+}
+.erp-taskpro-dashboard [data-slot="card"] {
+  border-color: var(--tp-line) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 5px 18px rgba(31, 66, 43, .045);
+}
+.erp-taskpro-dashboard .bg-white { background-color: #fff !important; }
+.erp-taskpro-dashboard .bg-slate-50 { background-color: #f8f8f1 !important; }
+.erp-taskpro-dashboard .bg-slate-100 { background-color: #edf0e8 !important; }
+.erp-taskpro-dashboard .bg-blue-50 { background-color: #eef5ef !important; }
+.erp-taskpro-dashboard .text-blue-700,
+.erp-taskpro-dashboard .text-blue-800 { color: var(--tp-forest) !important; }
+.erp-taskpro-dashboard .bg-emerald-50 { background-color: #e6f2e7 !important; }
+.erp-taskpro-dashboard .text-emerald-700 { color: var(--tp-green) !important; }
+.erp-taskpro-dashboard .bg-amber-50 { background-color: #fbf4df !important; }
+.erp-taskpro-dashboard .text-amber-700,
+.erp-taskpro-dashboard .text-amber-600 { color: #a66a13 !important; }
+.erp-taskpro-dashboard button,
+.erp-taskpro-dashboard a { transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.erp-taskpro-dashboard a:hover { border-color: #cbdcc9 !important; }
+.erp-taskpro-dashboard .bg-emerald-600,
+.erp-taskpro-dashboard .bg-green-600 { background-color: var(--tp-green) !important; }
+@media (max-width: 640px) {
+  .erp-taskpro-dashboard { border-radius: 0; padding: 14px; margin-inline: -1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .erp-taskpro-dashboard *, .erp-taskpro-dashboard *::before, .erp-taskpro-dashboard *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
