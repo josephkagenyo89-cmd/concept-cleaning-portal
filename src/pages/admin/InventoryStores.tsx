@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Package, Plus, RefreshCw, ClipboardCheck, AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes } from "lucide-react";
+import { Package, Plus, RefreshCw, AlertTriangle, ArrowUpFromLine, Boxes } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,7 +88,7 @@ const InventoryStores = () => {
   if(!locationId)return toast.error("Select a store.");
   const rows=balances.filter(x=>x.location_id===locationId);
   if(!rows.length)return toast.error("There are no inventory items to count.");
-  if(rows.some(x=>countValues[x.item_id]===undefined||countValues[x.item_id]===""||!Number.isFinite(Number(countValues[x.item_id]))||Number(countValues[x.item_id])<0))return toast.error("Enter a valid physical count for every listed item.");
+  if(rows.some(x=>!Number.isFinite(Number(countValues[x.item_id]??x.quantity_on_hand))||Number(countValues[x.item_id]??x.quantity_on_hand)<0))return toast.error("Enter a valid physical count for every listed item.");
   setSaving(true);
   const {data:h,error:he}=await supabase.from("inventory_stocktakes" as any).insert({location_id:locationId,notes:countNotes.trim()||null,created_by:user?.id??null}).select("id,stocktake_number").single();
   if(he||!h){toast.error(he?.message||"Could not create stocktake.");setSaving(false);return;}
