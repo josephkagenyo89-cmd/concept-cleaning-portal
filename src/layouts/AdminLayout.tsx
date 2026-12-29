@@ -9,6 +9,7 @@ import {
   Settings2, Star, Bug, ShieldCheck, Newspaper, MapPin, Globe, Briefcase, Building2, IdCard, Activity, Calculator, ChevronDown, Gift, Hash,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import './AdminLayout.css';
 import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
 import { useBlockingNotices } from '@/components/notices/useBlockingNotices';
 import { loadAllSettings } from '@/lib/settings';
@@ -226,10 +227,10 @@ export default function AdminLayout() {
   }, [isAdmin]);
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="erp-crm-shell min-h-screen flex bg-background">
       <BlockingNoticeModal notices={blockingNotices} onAcknowledged={refresh} />
       {/* Mobile header */}
-      <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between border-b bg-sidebar text-sidebar-foreground px-4 py-3 md:hidden">
+      <div className="erp-crm-mobile-header fixed top-0 left-0 right-0 z-50 flex items-center justify-between border-b bg-sidebar text-sidebar-foreground px-4 py-3 md:hidden">
         <div className="flex items-center gap-2">
           <img src="/icon-192.png" alt="Concept Cleaning Services" className="h-9 w-9 rounded-md object-contain bg-white p-0.5" />
           <div className="leading-tight">
@@ -244,7 +245,7 @@ export default function AdminLayout() {
 
       {/* Sidebar */}
       <aside className={cn(
-        'fixed top-14 bottom-0 left-0 z-40 w-64 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform md:inset-y-0 md:translate-x-0 md:static flex flex-col',
+        'erp-crm-sidebar fixed top-14 bottom-0 left-0 z-40 w-64 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform md:inset-y-0 md:translate-x-0 md:static flex flex-col',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       )}>
         {/* Brand */}
@@ -393,7 +394,7 @@ export default function AdminLayout() {
       )}
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto mt-14 md:mt-0">
+      <main className="erp-crm-main flex-1 overflow-auto mt-14 md:mt-0">
         <div className="p-4 md:p-6 max-w-7xl mx-auto">
           <Outlet />
         </div>
