@@ -38,7 +38,8 @@ create table if not exists public.goods_received_note_lines (
   rejected_quantity numeric(14,3) not null check (rejected_quantity >= 0),
   unit_cost numeric(14,2) not null default 0 check (unit_cost >= 0),
   rejection_reason text,
-  constraint grn_line_quantities_valid check (accepted_quantity + rejected_quantity <= delivered_quantity)
+  constraint grn_line_quantities_valid check (accepted_quantity + rejected_quantity <= delivered_quantity),
+  constraint grn_line_unique_lpo_item unique (grn_id, lpo_item_index)
 );
 
 alter table public.inventory_movements
@@ -53,9 +54,16 @@ alter table public.goods_received_notes enable row level security;
 alter table public.goods_received_note_lines enable row level security;
 
 drop policy if exists "ERP admins manage GRNs" on public.goods_received_notes;
-create policy "ERP admins manage GRNs" on public.goods_received_notes
-for all to authenticated using (public.is_admin_or_super(auth.uid()))
-with check (public.is_admin_or_super(auth.uid()));
+drop policy if exists "ERP admins read GRNs" on public.goods_received_notes;
+drop policy if exists "ERP admins create GRNs" on public.goods_received_notes;
+drop policy if exists "ERP admins update draft GRNs" on public.goods_received_notes;
+create policy "ERP admins read GRNs" on public.goods_received_notes
+for select to authenticated using (public.is_admin_or_super(auth.uid()));
+create policy "ERP admins create GRNs" on public.goods_received_notes
+for insert to authenticated with check (public.is_admin_or_super(auth.uid()) and status = 'draft');
+create policy "ERP admins update draft GRNs" on public.goods_received_notes
+for update to authenticated using (public.is_admin_or_super(auth.uid()) and status = 'draft')
+with check (public.is_admin_or_super(auth.uid()) and status = 'draft');
 
 drop policy if exists "ERP admins manage GRN lines" on public.goods_received_note_lines;
 create policy "ERP admins manage GRN lines" on public.goods_received_note_lines
