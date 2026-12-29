@@ -94,7 +94,12 @@ create or replace function public.inventory_link_receipt_to_lpo()
 returns trigger language plpgsql security definer set search_path = public as $
 begin
   if new.movement_type = 'receipt' and new.lpo_id is not null then
-    select supplier_id into new.supplier_id from public.lpos where id = new.lpo_id;
+    select supplier_id into new.supplier_id
+    from public.lpos
+    where id = new.lpo_id and approval_status = 'approved';
+    if not found then
+      raise exception 'Stock receipts must reference an approved purchase order';
+    end if;
     update public.lpos set received_at = coalesce(received_at, now()) where id = new.lpo_id;
   end if;
   return new;
