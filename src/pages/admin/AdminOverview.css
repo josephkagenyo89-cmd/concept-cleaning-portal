@@ -1,0 +1,12 @@
+/* CRM screenshot-inspired dashboard surface; deliberately scoped to the overview page. */
+.erp-taskpro-dashboard { color:#252720; background:transparent; min-height:calc(100vh - 2rem); }
+.erp-taskpro-dashboard h1,.erp-taskpro-dashboard h2,.erp-taskpro-dashboard h3 { color:#24251f; }
+.erp-taskpro-dashboard [data-slot="card"] { background:#fffefa; border:1px solid #e7e4da; border-radius:12px; box-shadow:0 2px 8px rgba(40,38,27,.035); }
+.erp-taskpro-dashboard .bg-blue-50 { background:#eef1fb; }
+.erp-taskpro-dashboard .text-blue-700,.erp-taskpro-dashboard .text-blue-800 { color:#5559a6; }
+.erp-taskpro-dashboard .bg-emerald-50 { background:#edf3ed; }
+.erp-taskpro-dashboard .text-emerald-700 { color:#477553; }
+.erp-taskpro-dashboard .bg-amber-50 { background:#fff0df; }
+.erp-taskpro-dashboard .text-amber-700,.erp-taskpro-dashboard .text-amber-600 { color:#a45e20; }
+.erp-taskpro-dashboard .border-slate-200 { border-color:#e7e4da; }
+.erp-taskpro-dashboard a:hover { border-color:#e4b27f; }
