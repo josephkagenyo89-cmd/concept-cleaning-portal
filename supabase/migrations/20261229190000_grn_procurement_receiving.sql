@@ -10,7 +10,7 @@ alter table public.inventory_movements
 
 create table if not exists public.goods_received_notes (
   id uuid primary key default gen_random_uuid(),
-  grn_number text not null unique,
+  grn_number text not null unique default ('GRN-' || to_char(current_date, 'YYYYMMDD') || '-' || lpad(nextval('public.grn_number_seq')::text, 5, '0')),
   lpo_id uuid not null references public.lpos(id) on delete restrict,
   supplier_id uuid not null references public.suppliers(id) on delete restrict,
   location_id uuid not null references public.inventory_locations(id) on delete restrict,
@@ -71,6 +71,8 @@ with check (
 );
 
 -- A direct client-side receipt is forbidden. All receipts must be created by post_goods_received_note().
+drop trigger if exists inventory_receipt_lpo_link on public.inventory_movements;
+drop function if exists public.inventory_link_receipt_to_lpo();
 drop policy if exists "ERP admins record inventory movements" on public.inventory_movements;
 create policy "ERP admins record inventory movements" on public.inventory_movements
 for insert to authenticated with check (
@@ -93,6 +95,7 @@ declare
   v_all_complete boolean := true;
   v_any_received boolean := false;
   v_line_count integer := 0;
+  v_lpo_index bigint;
 begin
   if not public.is_admin_or_super(auth.uid()) then
     raise exception 'Not authorised to post goods received notes';
@@ -148,13 +151,15 @@ begin
 
   -- Recalculate completion across every LPO item, including lines not present on this GRN.
   v_all_complete := true;
-  for v_lpo_item in select value from jsonb_array_elements(v_lpo.items) loop
+  for v_lpo_item, v_lpo_index in
+    select value, ordinality - 1 from jsonb_array_elements(v_lpo.items) with ordinality
+  loop
     v_ordered := coalesce((v_lpo_item ->> 'qty')::numeric,0);
     select coalesce(sum(gl.accepted_quantity),0) into v_received
     from public.goods_received_note_lines gl
     join public.goods_received_notes gh on gh.id = gl.grn_id
     where gh.lpo_id = v_grn.lpo_id and gh.status = 'posted'
-      and gl.lpo_item_index = (select ordinality - 1 from jsonb_array_elements(v_lpo.items) with ordinality x(value,ordinality) where x.value = v_lpo_item limit 1);
+      and gl.lpo_item_index = v_lpo_index;
     if v_received < v_ordered - 0.001 then v_all_complete := false; end if;
   end loop;
 
