@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Package, Plus, RefreshCw, ClipboardCheck, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
