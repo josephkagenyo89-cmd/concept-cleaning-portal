@@ -1,6 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useState } from "react";
-import { Package, Plus, ArrowDownToLine, AlertTriangle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Package, Plus, RefreshCw, ClipboardCheck, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,122 +7,160 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
-type Item = { id: string; sku: string | null; name: string; category: string; unit: string; reorder_level: number; is_active: boolean };
+type Item = { id: string; sku: string | null; name: string; category: string; unit: string; reorder_level: number };
 type Location = { id: string; name: string };
 type Balance = { item_id: string; location_id: string; location_name: string; name: string; sku: string | null; category: string; unit: string; reorder_level: number; quantity_on_hand: number };
-type Movement = { id: string; movement_type: string; quantity: number; unit_cost: number | null; reference: string | null; notes: string | null; created_at: string; item?: { name: string; unit: string } | null; location?: { name: string } | null; booking?: { booking_code: string | null; client_name: string } | null; employee?: { first_name: string; last_name: string } | null };
-type Choice = { id: string; label: string };
+type LpoItem = { description: string; qty: number; unit_price: number };
+type Lpo = { id: string; lpo_number: string; supplier_id: string; items: LpoItem[]; suppliers?: { name: string } | null; receipt_status: string };
+type Grn = { id: string; grn_number: string; lpo_id: string; status: string; received_date: string; delivery_note_number: string | null; goods_received_notes_lines?: { accepted_quantity: number }[]; lpo?: { lpo_number: string } | null };
+type GrnLineForm = { lpo_item_index: number; description: string; ordered_quantity: number; delivered_quantity: string; accepted_quantity: string; rejected_quantity: string; unit_cost: number; inventory_item_id: string; unit: string; rejection_reason: string };
 
 const InventoryStores = () => {
   const { user } = useAuth();
   const [items, setItems] = useState<Item[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
-  const [movements, setMovements] = useState<Movement[]>([]);
-  const [employees, setEmployees] = useState<Choice[]>([]);
-  const [bookings, setBookings] = useState<Choice[]>([]);
-  const [lpos, setLpos] = useState<Choice[]>([]);
+  const [lpos, setLpos] = useState<Lpo[]>([]);
+  const [grns, setGrns] = useState<Grn[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"stock" | "movements">("stock");
-  const [showItem, setShowItem] = useState(false);
-  const [showMovement, setShowMovement] = useState(false);
-  const [itemForm, setItemForm] = useState({ sku: "", name: "", category: "Cleaning supplies", unit: "piece", reorder_level: "0", notes: "" });
-  const [movementForm, setMovementForm] = useState({ item_id: "", location_id: "", movement_type: "receipt", quantity: "1", unit_cost: "", lpo_id: "", employee_id: "", booking_id: "", reference: "", notes: "" });
+  const [showGrn, setShowGrn] = useState(false);
+  const [selectedLpoId, setSelectedLpoId] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [deliveryNote, setDeliveryNote] = useState("");
+  const [receivedDate, setReceivedDate] = useState(new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState("");
+  const [lines, setLines] = useState<GrnLineForm[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<"stock" | "grns">("stock");
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [i, l, b, m, e, bk, po] = await Promise.all([
-      supabase.from("inventory_items" as any).select("*").eq("is_active", true).order("name"),
+    const [i, l, b, p, g] = await Promise.all([
+      supabase.from("inventory_items" as any).select("id,sku,name,category,unit,reorder_level").eq("is_active", true).order("name"),
       supabase.from("inventory_locations" as any).select("id,name").eq("is_active", true).order("name"),
       supabase.from("inventory_stock_balances" as any).select("*").order("name"),
-      supabase.from("inventory_movements" as any).select("id,movement_type,quantity,unit_cost,reference,notes,created_at,item:inventory_items(name,unit),location:inventory_locations(name),booking:bookings(booking_code,client_name),employee:employees(first_name,last_name)").order("created_at", { ascending: false }).limit(100),
-      supabase.from("employees" as any).select("id,first_name,last_name,employee_code").eq("employment_status", "active").order("first_name"),
-      supabase.from("bookings" as any).select("id,booking_code,client_name").not("status", "in", "(cancelled)").order("created_at", { ascending: false }).limit(200),
-      supabase.from("lpos" as any).select("id,lpo_number").eq("approval_status", "approved").order("created_at", { ascending: false }),
+      supabase.from("lpos" as any).select("id,lpo_number,supplier_id,items,receipt_status,suppliers(name)").eq("approval_status", "approved").neq("receipt_status", "fully_received").order("created_at", { ascending: false }),
+      supabase.from("goods_received_notes" as any).select("id,grn_number,lpo_id,status,received_date,delivery_note_number,lpo:lpos(lpo_number)").order("created_at", { ascending: false }).limit(100),
     ]);
-    const error = i.error || l.error || b.error || m.error;
+    const error = i.error || l.error || b.error || p.error || g.error;
     if (error) toast.error(error.message);
     setItems((i.data || []) as Item[]);
     setLocations((l.data || []) as Location[]);
     setBalances((b.data || []) as Balance[]);
-    setMovements((m.data || []) as Movement[]);
-    setEmployees((e.data || []).map((x: any) => ({ id: x.id, label: [x.first_name, x.last_name, x.employee_code].filter(Boolean).join(" · ") })));
-    setBookings((bk.data || []).map((x: any) => ({ id: x.id, label: [x.booking_code || x.id.slice(0, 8), x.client_name].filter(Boolean).join(" · ") })));
-    setLpos((po.data || []).map((x: any) => ({ id: x.id, label: x.lpo_number })));
+    setLpos((p.data || []) as Lpo[]);
+    setGrns((g.data || []) as Grn[]);
+    if (!locationId && l.data?.[0]) setLocationId(l.data[0].id);
     setLoading(false);
-  }, []);
+  }, [locationId]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const saveItem = async () => {
-    if (!itemForm.name.trim()) return toast.error("Enter an item name.");
-    const { error } = await supabase.from("inventory_items" as any).insert({
-      sku: itemForm.sku.trim() || null, name: itemForm.name.trim(), category: itemForm.category.trim() || "General",
-      unit: itemForm.unit.trim() || "piece", reorder_level: Number(itemForm.reorder_level) || 0,
-      notes: itemForm.notes.trim() || null, created_by: user?.id ?? null,
-    });
-    if (error) return toast.error(error.message);
-    toast.success("Stock item added.");
-    setItemForm({ sku: "", name: "", category: "Cleaning supplies", unit: "piece", reorder_level: "0", notes: "" });
-    setShowItem(false); void load();
+  const selectedLpo = useMemo(() => lpos.find((l) => l.id === selectedLpoId), [lpos, selectedLpoId]);
+  const beginGrn = () => {
+    setSelectedLpoId("");
+    setLines([]);
+    setDeliveryNote("");
+    setNotes("");
+    setShowGrn(true);
   };
 
-  const saveMovement = async () => {
-    const qty = Number(movementForm.quantity);
-    if (!movementForm.item_id || !movementForm.location_id || !Number.isFinite(qty) || qty <= 0) return toast.error("Select an item and store, then enter a quantity greater than zero.");
-    if (movementForm.movement_type === "issue" && !movementForm.employee_id && !movementForm.booking_id) return toast.error("For an issue, select the employee receiving stock or the job using it.");
-    if (movementForm.movement_type === "receipt" && !movementForm.lpo_id) return toast.error("Link stock receipts to an approved LPO.");
-    const { error } = await supabase.from("inventory_movements" as any).insert({
-      item_id: movementForm.item_id, location_id: movementForm.location_id, movement_type: movementForm.movement_type,
-      quantity: qty, unit_cost: movementForm.unit_cost ? Number(movementForm.unit_cost) : null,
-      lpo_id: movementForm.lpo_id || null, employee_id: movementForm.employee_id || null,
-      booking_id: movementForm.booking_id || null, reference: movementForm.reference.trim() || null,
-      notes: movementForm.notes.trim() || null, created_by: user?.id ?? null,
-    });
-    if (error) return toast.error(error.message);
-    toast.success(movementForm.movement_type === "receipt" ? "Goods received into stock." : "Stock issue recorded.");
-    setShowMovement(false);
-    setMovementForm({ item_id: "", location_id: locations[0]?.id || "", movement_type: "receipt", quantity: "1", unit_cost: "", lpo_id: "", employee_id: "", booking_id: "", reference: "", notes: "" });
-    void load();
+  const chooseLpo = (id: string) => {
+    setSelectedLpoId(id);
+    const lpo = lpos.find((x) => x.id === id);
+    if (!lpo) { setLines([]); return; }
+    const source = Array.isArray(lpo.items) ? lpo.items : [];
+    setLines(source.map((line, index) => ({
+      lpo_item_index: index, description: line.description || "LPO item",
+      ordered_quantity: Number(line.qty) || 0, delivered_quantity: "0", accepted_quantity: "0",
+      rejected_quantity: "0", unit_cost: Number(line.unit_price) || 0,
+      inventory_item_id: items.find((item) => item.name.toLowerCase() === String(line.description || "").toLowerCase())?.id || "",
+      unit: "piece", rejection_reason: "",
+    })));
   };
 
-  const totalItems = items.length;
+  const updateLine = (index: number, patch: Partial<GrnLineForm>) =>
+    setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+
+  const saveGrn = async () => {
+    if (!selectedLpo || !locationId) return toast.error("Select an approved LPO and receiving store.");
+    if (!lines.length || lines.some((line) => !line.inventory_item_id)) return toast.error("Map every LPO line to an inventory item before saving.");
+    if (lines.some((line) => {
+      const delivered = Number(line.delivered_quantity), accepted = Number(line.accepted_quantity), rejected = Number(line.rejected_quantity);
+      return !Number.isFinite(delivered) || !Number.isFinite(accepted) || !Number.isFinite(rejected) ||
+        delivered < 0 || accepted < 0 || rejected < 0 || accepted + rejected > delivered || delivered > line.ordered_quantity;
+    })) return toast.error("Check quantities: accepted + rejected cannot exceed delivered, and delivery cannot exceed the LPO quantity.");
+    if (lines.every((line) => Number(line.delivered_quantity) === 0)) return toast.error("Enter at least one delivered quantity.");
+    setSaving(true);
+    const { data: header, error: headerError } = await supabase.from("goods_received_notes" as any).insert({
+      lpo_id: selectedLpo.id, supplier_id: selectedLpo.supplier_id, location_id: locationId,
+      delivery_note_number: deliveryNote.trim() || null, received_date: receivedDate,
+      notes: notes.trim() || null, received_by: user?.id ?? null,
+    }).select("id,grn_number").single();
+    if (headerError || !header) {
+      toast.error(headerError?.message || "Could not create GRN.");
+      setSaving(false); return;
+    }
+    const { error: linesError } = await supabase.from("goods_received_note_lines" as any).insert(lines.map((line) => ({
+      grn_id: header.id, lpo_item_index: line.lpo_item_index, inventory_item_id: line.inventory_item_id,
+      description: line.description, unit: line.unit || items.find((x) => x.id === line.inventory_item_id)?.unit || "piece",
+      ordered_quantity: line.ordered_quantity, delivered_quantity: Number(line.delivered_quantity),
+      accepted_quantity: Number(line.accepted_quantity), rejected_quantity: Number(line.rejected_quantity),
+      unit_cost: line.unit_cost, rejection_reason: line.rejection_reason.trim() || null,
+    })));
+    if (linesError) {
+      toast.error("GRN draft created, but its lines could not be saved: " + linesError.message);
+      setSaving(false); void load(); return;
+    }
+    const { data: posted, error: postError } = await supabase.rpc("post_goods_received_note" as any, { p_grn_id: header.id });
+    if (postError) {
+      toast.error("GRN " + header.grn_number + " saved as draft; posting failed: " + postError.message);
+      setSaving(false); void load(); return;
+    }
+    toast.success("GRN " + header.grn_number + " posted. Accepted goods added to inventory.");
+    setSaving(false); setShowGrn(false); void load();
+    if (posted) setTab("grns");
+  };
+
   const lowStock = balances.filter((x) => Number(x.quantity_on_hand) <= Number(x.reorder_level));
-  const recentReceipts = movements.filter((m) => m.movement_type === "receipt").length;
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" /><h1 className="text-xl font-bold">Inventory & Stores</h1></div><p className="mt-1 text-sm text-muted-foreground">Track supplies from approved purchase orders through store receiving and job or staff issues.</p></div>
-      <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw className="mr-1 h-4 w-4" />Refresh</Button><Button size="sm" onClick={() => setShowItem((v) => !v)}><Plus className="mr-1 h-4 w-4" />Add item</Button><Button size="sm" onClick={() => { setMovementForm((v) => ({ ...v, location_id: locations[0]?.id || "" })); setShowMovement((v) => !v); }}><ArrowDownToLine className="mr-1 h-4 w-4" />Record stock</Button></div>
+      <div><div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" /><h1 className="text-xl font-bold">Inventory & Stores</h1></div><p className="mt-1 text-sm text-muted-foreground">Receive purchased goods through GRNs linked to approved LPOs. Only accepted quantities enter stock.</p></div>
+      <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw className="mr-1 h-4 w-4" />Refresh</Button><Button size="sm" onClick={beginGrn}><Plus className="mr-1 h-4 w-4" />Create GRN</Button></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
-      <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Active stock items</p><p className="mt-1 text-2xl font-semibold">{totalItems}</p></div>
+      <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Active stock items</p><p className="mt-1 text-2xl font-semibold">{items.length}</p></div>
       <div className="rounded-xl border bg-card p-4"><p className="flex items-center gap-1 text-xs text-muted-foreground"><AlertTriangle className="h-3.5 w-3.5" />At / below reorder level</p><p className="mt-1 text-2xl font-semibold">{lowStock.length}</p></div>
-      <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Recent receipts · last 100 movements</p><p className="mt-1 text-2xl font-semibold">{recentReceipts}</p></div>
+      <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Approved LPOs awaiting delivery</p><p className="mt-1 text-2xl font-semibold">{lpos.length}</p></div>
     </div>
 
-    {showItem && <section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Add stock item</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <Input placeholder="Item name *" value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} />
-      <Input placeholder="SKU / item code" value={itemForm.sku} onChange={(e) => setItemForm({ ...itemForm, sku: e.target.value })} />
-      <Input placeholder="Category" value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} />
-      <Input placeholder="Unit (litre, bottle, piece)" value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} />
-      <Input type="number" min="0" placeholder="Reorder level" value={itemForm.reorder_level} onChange={(e) => setItemForm({ ...itemForm, reorder_level: e.target.value })} />
-    </div><Textarea placeholder="Notes (optional)" value={itemForm.notes} onChange={(e) => setItemForm({ ...itemForm, notes: e.target.value })} /><div className="flex gap-2"><Button onClick={() => void saveItem()}>Save item</Button><Button variant="outline" onClick={() => setShowItem(false)}>Cancel</Button></div></section>}
+    {showGrn && <section className="space-y-4 rounded-xl border bg-card p-4">
+      <div className="flex items-center justify-between"><h2 className="font-semibold">New Goods Received Note</h2><Button variant="ghost" size="sm" onClick={() => setShowGrn(false)}>Close</Button></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="space-y-1 text-sm"><span className="text-muted-foreground">Approved LPO *</span><select className="h-10 w-full rounded-md border bg-background px-3" value={selectedLpoId} onChange={(e) => chooseLpo(e.target.value)}><option value="">Select LPO</option>{lpos.map((l) => <option key={l.id} value={l.id}>{l.lpo_number} · {l.suppliers?.name || "Supplier"} · {l.receipt_status || "not received"}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="text-muted-foreground">Receiving store *</span><select className="h-10 w-full rounded-md border bg-background px-3" value={locationId} onChange={(e) => setLocationId(e.target.value)}>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="text-muted-foreground">Date received</span><Input type="date" value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} /></label>
+        <label className="space-y-1 text-sm"><span className="text-muted-foreground">Supplier delivery note number</span><Input value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} placeholder="Supplier DN / reference" /></label>
+      </div>
+      {selectedLpo && <div className="space-y-3"><div className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="h-4 w-4" />LPO {selectedLpo.lpo_number} · {selectedLpo.suppliers?.name || "Supplier"}</div>
+        <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[900px] text-sm"><thead className="bg-muted/50"><tr>{["LPO item","Ordered","Inventory item","Delivered","Accepted","Rejected","Unit cost"].map((h) => <th key={h} className="p-2 text-left font-medium text-muted-foreground">{h}</th>)}</tr></thead><tbody className="divide-y">{lines.map((line, index) => <tr key={line.lpo_item_index}>
+          <td className="p-2 font-medium">{line.description}</td><td className="p-2">{line.ordered_quantity}</td>
+          <td className="p-2"><select className="h-9 w-full rounded-md border bg-background px-2" value={line.inventory_item_id} onChange={(e) => updateLine(index, { inventory_item_id: e.target.value, unit: items.find((x) => x.id === e.target.value)?.unit || "piece" })}><option value="">Map inventory item *</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>)}</select></td>
+          <td className="p-2"><Input className="w-24" type="number" min="0" max={line.ordered_quantity} step="0.001" value={line.delivered_quantity} onChange={(e) => updateLine(index, { delivered_quantity: e.target.value, accepted_quantity: e.target.value, rejected_quantity: "0" })} /></td>
+          <td className="p-2"><Input className="w-24" type="number" min="0" step="0.001" value={line.accepted_quantity} onChange={(e) => updateLine(index, { accepted_quantity: e.target.value })} /></td>
+          <td className="p-2"><Input className="w-24" type="number" min="0" step="0.001" value={line.rejected_quantity} onChange={(e) => updateLine(index, { rejected_quantity: e.target.value })} /></td>
+          <td className="p-2">KES {line.unit_cost.toLocaleString()}</td>
+        </tr>)}</tbody></table></div>
+        <p className="text-xs text-muted-foreground">Delivered quantities default to accepted. Adjust accepted and rejected quantities after inspection. Rejected goods are recorded but never added to stock. Outstanding quantities remain available for another GRN.</p>
+      </div>}
+      <Textarea placeholder="Receiving notes / discrepancies" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <div className="flex gap-2"><Button disabled={saving || !selectedLpo} onClick={() => void saveGrn()}>{saving ? "Posting…" : "Save & post GRN"}</Button><Button variant="outline" disabled={saving} onClick={() => setShowGrn(false)}>Cancel</Button></div>
+    </section>}
 
-    {showMovement && <section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Record stock movement</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <select className="h-10 rounded-md border bg-background px-3 text-sm" value={movementForm.movement_type} onChange={(e) => setMovementForm({ ...movementForm, movement_type: e.target.value, lpo_id: "", employee_id: "", booking_id: "" })}><option value="receipt">Goods received</option><option value="issue">Issue to staff / job</option><option value="adjustment">Positive stock adjustment</option></select>
-      <select className="h-10 rounded-md border bg-background px-3 text-sm" value={movementForm.item_id} onChange={(e) => setMovementForm({ ...movementForm, item_id: e.target.value })}><option value="">Select item *</option>{items.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}</select>
-      <select className="h-10 rounded-md border bg-background px-3 text-sm" value={movementForm.location_id} onChange={(e) => setMovementForm({ ...movementForm, location_id: e.target.value })}><option value="">Select store *</option>{locations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-      <Input type="number" min="0.001" step="0.001" placeholder="Quantity *" value={movementForm.quantity} onChange={(e) => setMovementForm({ ...movementForm, quantity: e.target.value })} />
-      {movementForm.movement_type === "receipt" && <><select className="h-10 rounded-md border bg-background px-3 text-sm" value={movementForm.lpo_id} onChange={(e) => setMovementForm({ ...movementForm, lpo_id: e.target.value })}><option value="">Approved LPO *</option>{lpos.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select><Input type="number" min="0" step="0.01" placeholder="Unit cost (KES)" value={movementForm.unit_cost} onChange={(e) => setMovementForm({ ...movementForm, unit_cost: e.target.value })} /></>}
-      {movementForm.movement_type === "issue" && <><select className="h-10 rounded-md border bg-background px-3 text-sm" value={movementForm.employee_id} onChange={(e) => setMovementForm({ ...movementForm, employee_id: e.target.value })}><option value="">Employee receiving (optional if job selected)</option>{employees.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select><select className="h-10 rounded-md border bg-background px-3 text-sm" value={movementForm.booking_id} onChange={(e) => setMovementForm({ ...movementForm, booking_id: e.target.value })}><option value="">Job / booking (optional if employee selected)</option>{bookings.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></>}
-      <Input placeholder="Reference (delivery note / issue note)" value={movementForm.reference} onChange={(e) => setMovementForm({ ...movementForm, reference: e.target.value })} />
-    </div><Textarea placeholder="Notes / reason" value={movementForm.notes} onChange={(e) => setMovementForm({ ...movementForm, notes: e.target.value })} /><div className="flex gap-2"><Button onClick={() => void saveMovement()}>{movementForm.movement_type === "receipt" ? "Receive goods" : "Save movement"}</Button><Button variant="outline" onClick={() => setShowMovement(false)}>Cancel</Button></div><p className="text-xs text-muted-foreground">Receipts must reference an approved LPO. Issues must identify the employee or booking. Every movement is retained in the stock ledger.</p></section>}
-
-    <div className="flex gap-2 border-b"><Button variant={tab === "stock" ? "default" : "ghost"} size="sm" onClick={() => setTab("stock")}>Stock balances</Button><Button variant={tab === "movements" ? "default" : "ghost"} size="sm" onClick={() => setTab("movements")}>Movement history</Button></div>
-    {tab === "stock" ? <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Item","Category","Store","On hand","Reorder at","Status"].map((h) => <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>)}</tr></thead><tbody className="divide-y">{loading ? <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Loading stock…</td></tr> : balances.length === 0 ? <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">No stock items yet. Add an item, then receive it against an approved LPO.</td></tr> : balances.map((x) => { const low = Number(x.quantity_on_hand) <= Number(x.reorder_level); return <tr key={x.item_id + x.location_id}><td className="p-3 font-medium">{x.name}<span className="block text-xs text-muted-foreground">{x.sku || "No SKU"} · {x.unit}</span></td><td className="p-3">{x.category}</td><td className="p-3">{x.location_name}</td><td className="p-3 font-semibold tabular-nums">{Number(x.quantity_on_hand).toLocaleString()} {x.unit}</td><td className="p-3">{Number(x.reorder_level).toLocaleString()} {x.unit}</td><td className="p-3"><span className={low ? "rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800" : "rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-800"}>{low ? "Reorder needed" : "In stock"}</span></td></tr>; })}</tbody></table></div> :
-    <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Date","Item","Movement","Quantity","Job / Staff","Reference"].map((h) => <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>)}</tr></thead><tbody className="divide-y">{movements.length === 0 ? <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">No stock movements recorded.</td></tr> : movements.map((m) => <tr key={m.id}><td className="p-3 whitespace-nowrap">{new Date(m.created_at).toLocaleString()}</td><td className="p-3">{m.item?.name || "—"}</td><td className="p-3 capitalize">{m.movement_type}</td><td className="p-3 tabular-nums">{Number(m.quantity).toLocaleString()} {m.item?.unit || ""}</td><td className="p-3">{m.booking?.booking_code || (m.employee ? [m.employee.first_name, m.employee.last_name].join(" ") : "—")}</td><td className="p-3">{m.reference || m.notes || "—"}</td></tr>)}</tbody></table></div>}
-    <p className="text-xs text-muted-foreground">Stock balances are calculated from the movement ledger. Historical transactions are retained for auditability.</p>
+    <div className="flex gap-2 border-b"><Button size="sm" variant={tab === "stock" ? "default" : "ghost"} onClick={() => setTab("stock")}>Stock balances</Button><Button size="sm" variant={tab === "grns" ? "default" : "ghost"} onClick={() => setTab("grns")}>Goods received notes</Button></div>
+    {tab === "stock" ? <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Item","Category","Store","On hand","Reorder at","Status"].map((h) => <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>)}</tr></thead><tbody className="divide-y">{loading ? <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Loading stock…</td></tr> : balances.length === 0 ? <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">No stock balances yet. Create a GRN against an approved LPO to receive goods.</td></tr> : balances.map((x) => { const low = Number(x.quantity_on_hand) <= Number(x.reorder_level); return <tr key={x.item_id + x.location_id}><td className="p-3 font-medium">{x.name}<span className="block text-xs text-muted-foreground">{x.sku || "No SKU"} · {x.unit}</span></td><td className="p-3">{x.category}</td><td className="p-3">{x.location_name}</td><td className="p-3 font-semibold tabular-nums">{Number(x.quantity_on_hand).toLocaleString()} {x.unit}</td><td className="p-3">{Number(x.reorder_level).toLocaleString()} {x.unit}</td><td className="p-3">{low ? "Reorder needed" : "In stock"}</td></tr>; })}</tbody></table></div> :
+    <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["GRN number","LPO reference","Date received","Delivery note","Status"].map((h) => <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>)}</tr></thead><tbody className="divide-y">{grns.length === 0 ? <tr><td colSpan={5} className="p-5 text-center text-muted-foreground">No GRNs recorded yet.</td></tr> : grns.map((g) => <tr key={g.id}><td className="p-3 font-semibold">{g.grn_number}</td><td className="p-3">{g.lpo?.lpo_number || "—"}</td><td className="p-3">{g.received_date}</td><td className="p-3">{g.delivery_note_number || "—"}</td><td className="p-3 capitalize">{g.status}</td></tr>)}</tbody></table></div>}
+    <p className="text-xs text-muted-foreground">LPOs authorise purchases. GRNs document physical receipt. Only accepted quantities from a posted GRN increase inventory; posted GRNs are retained for audit.</p>
   </div>;
 };
 
