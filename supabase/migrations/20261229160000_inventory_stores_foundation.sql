@@ -83,11 +83,30 @@ for all to authenticated using (public.is_admin_or_super(auth.uid()))
 with check (public.is_admin_or_super(auth.uid()));
 
 drop policy if exists "ERP admins manage inventory movements" on public.inventory_movements;
-create policy "ERP admins manage inventory movements" on public.inventory_movements
-for all to authenticated using (public.is_admin_or_super(auth.uid()))
-with check (public.is_admin_or_super(auth.uid()));
+drop policy if exists "ERP admins read inventory movements" on public.inventory_movements;
+drop policy if exists "ERP admins record inventory movements" on public.inventory_movements;
+create policy "ERP admins read inventory movements" on public.inventory_movements
+for select to authenticated using (public.is_admin_or_super(auth.uid()));
+create policy "ERP admins record inventory movements" on public.inventory_movements
+for insert to authenticated with check (public.is_admin_or_super(auth.uid()));
+
+create or replace function public.inventory_link_receipt_to_lpo()
+returns trigger language plpgsql security definer set search_path = public as $
+begin
+  if new.movement_type = 'receipt' and new.lpo_id is not null then
+    select supplier_id into new.supplier_id from public.lpos where id = new.lpo_id;
+    update public.lpos set received_at = coalesce(received_at, now()) where id = new.lpo_id;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists inventory_receipt_lpo_link on public.inventory_movements;
+create trigger inventory_receipt_lpo_link
+before insert on public.inventory_movements
+for each row execute function public.inventory_link_receipt_to_lpo();
 
 grant select on public.inventory_stock_balances to authenticated;
 grant select, insert, update, delete on public.inventory_items to authenticated;
 grant select, insert, update, delete on public.inventory_locations to authenticated;
-grant select, insert, update, delete on public.inventory_movements to authenticated;
+grant select, insert on public.inventory_movements to authenticated;
