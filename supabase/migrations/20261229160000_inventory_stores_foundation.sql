@@ -91,7 +91,7 @@ create policy "ERP admins record inventory movements" on public.inventory_moveme
 for insert to authenticated with check (public.is_admin_or_super(auth.uid()));
 
 create or replace function public.inventory_link_receipt_to_lpo()
-returns trigger language plpgsql security definer set search_path = public as $
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if new.movement_type = 'receipt' and new.lpo_id is not null then
     select supplier_id into new.supplier_id
@@ -104,7 +104,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists inventory_receipt_lpo_link on public.inventory_movements;
 create trigger inventory_receipt_lpo_link
