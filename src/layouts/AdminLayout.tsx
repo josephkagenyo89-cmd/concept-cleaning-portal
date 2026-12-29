@@ -133,6 +133,7 @@ const moduleGroups = [
     prefix: '/admin/operations',
     items: [
       { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
+      { to: '/admin/inventory', icon: Package, label: 'Inventory & Stores' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
     ],
   },
