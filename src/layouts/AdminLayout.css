@@ -1,0 +1,97 @@
+/* Reference-led CRM shell: dark forest sidebar, warm-white workspace, restrained orange accent. */
+.erp-crm-shell {
+  --crm-sidebar: #123b2c;
+  --crm-sidebar-raised: #1a4a37;
+  --crm-sidebar-hover: #24563f;
+  --crm-sidebar-text: #f4f4ed;
+  --crm-paper: #f6f5ef;
+  --crm-card: #fffefa;
+  --crm-ink: #24251f;
+  --crm-muted: #77786f;
+  --crm-line: #e7e4da;
+  --crm-orange: #e58a35;
+  --crm-orange-soft: #fff0df;
+  background: var(--crm-paper);
+  color: var(--crm-ink);
+}
+.erp-crm-sidebar {
+  background: var(--crm-sidebar) !important;
+  color: var(--crm-sidebar-text) !important;
+  border-color: rgba(255,255,255,.09) !important;
+  box-shadow: 5px 0 24px rgba(22,42,31,.08);
+}
+.erp-crm-sidebar .border-sidebar-border { border-color: rgba(255,255,255,.12) !important; }
+.erp-crm-sidebar .bg-sidebar-accent\/60 { background: rgba(255,255,255,.07) !important; }
+.erp-crm-sidebar .text-sidebar-foreground\/60,
+.erp-crm-sidebar .text-sidebar-foreground\/70 { color: rgba(248,248,240,.62) !important; }
+.erp-crm-sidebar .text-sidebar-foreground\/80,
+.erp-crm-sidebar .text-sidebar-foreground\/85 { color: rgba(248,248,240,.86) !important; }
+.erp-crm-sidebar button:hover,
+.erp-crm-sidebar a:hover { background: var(--crm-sidebar-hover) !important; color: #fff !important; }
+.erp-crm-sidebar a[aria-current="page"],
+.erp-crm-sidebar .bg-primary {
+  background: rgba(229,138,53,.18) !important;
+  color: #ffbd79 !important;
+  box-shadow: inset 3px 0 0 var(--crm-orange) !important;
+}
+.erp-crm-sidebar .text-primary { color: #ffbd79 !important; }
+.erp-crm-sidebar button.bg-primary,
+.erp-crm-sidebar [aria-pressed="true"] {
+  background: var(--crm-orange) !important;
+  color: #243026 !important;
+  box-shadow: none !important;
+}
+.erp-crm-sidebar img { border-radius: 8px; }
+.erp-crm-mobile-header {
+  background: var(--crm-sidebar) !important;
+  color: var(--crm-sidebar-text) !important;
+  border-color: rgba(255,255,255,.12) !important;
+}
+.erp-crm-main { background: var(--crm-paper); }
+.erp-crm-main > div { max-width: 1600px; }
+.erp-crm-shell .erp-taskpro-dashboard {
+  --crm-surface: var(--crm-card);
+  color: var(--crm-ink);
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  min-height: calc(100vh - 2rem);
+}
+.erp-crm-shell .erp-taskpro-dashboard h1,
+.erp-crm-shell .erp-taskpro-dashboard h2,
+.erp-crm-shell .erp-taskpro-dashboard h3 { color: #24251f !important; }
+.erp-crm-shell .erp-taskpro-dashboard .text-slate-900,
+.erp-crm-shell .erp-taskpro-dashboard .text-slate-800 { color: #292a25 !important; }
+.erp-crm-shell .erp-taskpro-dashboard .text-slate-700 { color: #53564f !important; }
+.erp-crm-shell .erp-taskpro-dashboard .text-slate-500,
+.erp-crm-shell .erp-taskpro-dashboard .text-slate-400 { color: var(--crm-muted) !important; }
+.erp-crm-shell .erp-taskpro-dashboard [data-slot="card"],
+.erp-crm-shell .erp-taskpro-dashboard [class*="rounded-xl"].border,
+.erp-crm-shell .erp-taskpro-dashboard [class*="rounded-2xl"].border {
+  background: var(--crm-card);
+  border: 1px solid var(--crm-line) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px rgba(40,38,27,.035) !important;
+}
+.erp-crm-shell .erp-taskpro-dashboard .bg-white { background: var(--crm-card) !important; }
+.erp-crm-shell .erp-taskpro-dashboard .bg-slate-50 { background: #f7f6f1 !important; }
+.erp-crm-shell .erp-taskpro-dashboard .bg-slate-100 { background: #efeee8 !important; }
+.erp-crm-shell .erp-taskpro-dashboard .bg-blue-50 { background: #eef1fb !important; }
+.erp-crm-shell .erp-taskpro-dashboard .text-blue-700,
+.erp-crm-shell .erp-taskpro-dashboard .text-blue-800 { color: #4e56a5 !important; }
+.erp-crm-shell .erp-taskpro-dashboard .bg-emerald-50 { background: #edf3ed !important; }
+.erp-crm-shell .erp-taskpro-dashboard .text-emerald-700 { color: #3e7351 !important; }
+.erp-crm-shell .erp-taskpro-dashboard .bg-amber-50 { background: var(--crm-orange-soft) !important; }
+.erp-crm-shell .erp-taskpro-dashboard .text-amber-700,
+.erp-crm-shell .erp-taskpro-dashboard .text-amber-600 { color: #a45e20 !important; }
+.erp-crm-shell .erp-taskpro-dashboard .bg-emerald-600,
+.erp-crm-shell .erp-taskpro-dashboard .bg-green-600 { background: var(--crm-orange) !important; }
+.erp-crm-shell .erp-taskpro-dashboard a:hover { border-color: #e4b27f !important; }
+.erp-crm-shell .erp-taskpro-dashboard button,
+.erp-crm-shell .erp-taskpro-dashboard a { transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease; }
+@media (max-width: 767px) {
+  .erp-crm-main > div { padding: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .erp-crm-shell *, .erp-crm-shell *::before, .erp-crm-shell *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
