@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
-import { Package, Plus, ArrowDownToLine, ArrowUpFromLine, AlertTriangle, RefreshCw } from "lucide-react";
+import { Package, Plus, ArrowDownToLine, AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,7 +89,7 @@ const InventoryStores = () => {
 
   const totalItems = items.length;
   const lowStock = balances.filter((x) => Number(x.quantity_on_hand) <= Number(x.reorder_level));
-  const stockValue = movements.reduce((sum, m) => sum + (m.movement_type === "receipt" ? Number(m.quantity) * Number(m.unit_cost || 0) : 0), 0);
+  const recentReceipts = movements.filter((m) => m.movement_type === "receipt").length;
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -98,7 +99,7 @@ const InventoryStores = () => {
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Active stock items</p><p className="mt-1 text-2xl font-semibold">{totalItems}</p></div>
       <div className="rounded-xl border bg-card p-4"><p className="flex items-center gap-1 text-xs text-muted-foreground"><AlertTriangle className="h-3.5 w-3.5" />At / below reorder level</p><p className="mt-1 text-2xl font-semibold">{lowStock.length}</p></div>
-      <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Recent received value · 100 movements</p><p className="mt-1 text-2xl font-semibold">KES {stockValue.toLocaleString()}</p></div>
+      <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Recent receipts · last 100 movements</p><p className="mt-1 text-2xl font-semibold">{recentReceipts}</p></div>
     </div>
 
     {showItem && <section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Add stock item</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
