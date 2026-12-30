@@ -77,7 +77,7 @@ BEGIN
     )
   );
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.approve_profile_edit(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_profile_edit(uuid) TO authenticated;
