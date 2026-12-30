@@ -16,7 +16,7 @@ import { Eye } from 'lucide-react';
 type Decision = 'approve' | 'reject';
 
 export default function AdminDiscountApprovals() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
