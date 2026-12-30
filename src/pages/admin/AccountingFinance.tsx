@@ -393,6 +393,7 @@ export default function AccountingFinance() {
             journal: 'journal_entries', petty_cash: 'petty_cash_transactions', payroll: 'payroll_runs',
             asset: 'accounting_fixed_assets', budget: 'accounting_budgets',
             bank_reconciliation: 'accounting_bank_reconciliations',
+            depreciation: 'accounting_asset_depreciation',
           };
           const table = sourceTable[approval.entity_type];
           if (!table) return { ...approval, detail: null };
