@@ -35,7 +35,10 @@ const AdminProcurement = () => {
  const [supplierForm,setSupplierForm]=useState<ProcurementSupplierForm>({name:"",phone:"",email:"",address:""});
  const [lpoForm,setLpoForm]=useState<ProcurementLpoForm>({supplier_id:"",items:[{description:"",qty:1,unit_price:0}],notes:""});
  const [quoteForm,setQuoteForm]=useState({rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""});
- const [showQuote,setShowQuote]=useState(false);\n const [convertingReq,setConvertingReq]=useState<string|null>(null);\n const [conversionSupplier,setConversionSupplier]=useState("");\n const [conversionQuote,setConversionQuote]=useState("");
+ const [showQuote,setShowQuote]=useState(false);
+ const [convertingReq,setConvertingReq]=useState<string|null>(null);
+ const [conversionSupplier,setConversionSupplier]=useState("");
+ const [conversionQuote,setConversionQuote]=useState("");
 
  const load=async()=>{
   setLoading(true);
@@ -83,7 +86,17 @@ const AdminProcurement = () => {
   const {error}=await supabase.from("procurement_supplier_quotes" as any).insert({rfq_id:quoteForm.rfq_id,supplier_id:quoteForm.supplier_id,quote_reference:quoteForm.quote_reference||null,total_amount:Number(quoteForm.total_amount),delivery_days:quoteForm.delivery_days?Number(quoteForm.delivery_days):null,payment_terms:quoteForm.payment_terms||null,valid_until:quoteForm.valid_until||null,notes:quoteForm.notes||null,created_by:user?.id});
   if(error)toast.error(error.message);else{toast.success("Supplier quotation recorded");setShowQuote(false);setQuoteForm({rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""});void load();}
  };
- const awardQuote=async(id:string)=>{\n  if(!window.confirm("Award this supplier quotation? Other quotations for this RFQ will be marked unsuccessful."))return;\n  const {error}=await supabase.rpc("award_procurement_supplier_quote" as any,{p_quote_id:id});\n  if(error)toast.error(error.message);else{toast.success("Supplier quotation awarded");void load();}\n };\n const convertReqToLpo=async(reqId:string)=>{\n  if(!conversionSupplier){toast.error("Select the supplier before creating the LPO");return;}\n  const {data,error}=await supabase.rpc("convert_purchase_requisition_to_lpo" as any,{p_requisition_id:reqId,p_supplier_id:conversionSupplier,p_quote_id:conversionQuote||null});\n  if(error)toast.error(error.message);else{toast.success("Approved requisition converted to a pending LPO");setConvertingReq(null);setConversionSupplier("");setConversionQuote("");setTab("lpos");void load();}\n };\n const saveBudget=async()=>{
+ const awardQuote=async(id:string)=>{
+  if(!window.confirm("Award this supplier quotation? Other quotations for this RFQ will be marked unsuccessful."))return;
+  const {error}=await supabase.rpc("award_procurement_supplier_quote" as any,{p_quote_id:id});
+  if(error)toast.error(error.message);else{toast.success("Supplier quotation awarded");void load();}
+ };
+ const convertReqToLpo=async(reqId:string)=>{
+  if(!conversionSupplier){toast.error("Select the supplier before creating the LPO");return;}
+  const {data,error}=await supabase.rpc("convert_purchase_requisition_to_lpo" as any,{p_requisition_id:reqId,p_supplier_id:conversionSupplier,p_quote_id:conversionQuote||null});
+  if(error)toast.error(error.message);else{toast.success("Approved requisition converted to a pending LPO");setConvertingReq(null);setConversionSupplier("");setConversionQuote("");setTab("lpos");void load();}
+ };
+ const saveBudget=async()=>{
   if(!budgetForm.budget_name.trim()||!budgetForm.period_end||Number(budgetForm.budget_amount)<0){toast.error("Complete the budget details");return;}
   const {error}=await supabase.from("procurement_budgets" as any).insert({...budgetForm,budget_amount:Number(budgetForm.budget_amount),created_by:user?.id});
   if(error)toast.error(error.message);else{toast.success("Procurement budget saved");setShowBudget(false);void load();}
