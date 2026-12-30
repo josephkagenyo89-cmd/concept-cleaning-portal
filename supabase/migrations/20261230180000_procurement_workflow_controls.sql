@@ -127,7 +127,8 @@ BEGIN
   FROM public.expenses e
   WHERE e.lpo_id=p_lpo_id
     AND e.supplier_id=p_supplier_id
-    AND e.supplier_invoice_number IS NOT NULL;
+    AND e.supplier_invoice_number IS NOT NULL
+    AND COALESCE(e.approval_status,'') <> 'rejected';
 
   IF v_accepted_value <= 0 THEN
     RAISE EXCEPTION 'The LPO has no accepted goods value available for invoicing';
