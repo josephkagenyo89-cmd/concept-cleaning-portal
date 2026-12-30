@@ -18,6 +18,7 @@ import ErpPwaManager from "@/components/ErpPwaManager";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import OAuthConsent from "@/pages/OAuthConsent";
 import ScrollToTop from "@/components/ScrollToTop";
+import ErpLoadingScreen from "@/components/ErpLoadingScreen";
 // Lazy-loaded dashboard pages
 const AgentDashboard = lazy(() => import("@/pages/agent/AgentDashboard"));
 const AgentBooking = lazy(() => import("@/pages/agent/AgentBooking"));
@@ -95,9 +96,7 @@ function AdminGate() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
-      </div>
+      <ErpLoadingScreen fullScreen />
     );
   }
 
@@ -105,9 +104,7 @@ function AdminGate() {
   if (!isAdmin) return <Navigate to="/login" replace />;
 
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">
-      <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
-    </div>}>
+    <Suspense fallback={<ErpLoadingScreen fullScreen />}>
     <Routes>
       <Route path="/" element={<AdminLayout />}>
         <Route index element={<AdminOverview />} />
@@ -212,9 +209,7 @@ function SuperAdminGate() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
-      </div>
+      <ErpLoadingScreen fullScreen />
     );
   }
 
@@ -228,9 +223,7 @@ function AgentGate() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
-      </div>
+      <ErpLoadingScreen fullScreen />
     );
   }
 
@@ -238,9 +231,7 @@ function AgentGate() {
   if (!isAgent && !isAdmin) return <Navigate to="/login" replace />;
 
   if (isAgent && !isAdmin && profile?.status === 'pending') {
-    return <Suspense fallback={<div className="flex items-center justify-center min-h-screen">
-      <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
-    </div>}><PendingApproval /></Suspense>;
+    return <Suspense fallback={<ErpLoadingScreen fullScreen />}><PendingApproval /></Suspense>;
   }
 
   if (isAgent && !isAdmin && profile?.status === 'suspended') {
@@ -255,9 +246,7 @@ function AgentGate() {
   }
 
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">
-      <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
-    </div>}>
+    <Suspense fallback={<ErpLoadingScreen fullScreen />}>
     <Routes>
       <Route path="/" element={<AgentLayout />}>
         <Route index element={<AgentDashboard />} />
@@ -290,9 +279,7 @@ function AppRoutes() {
   useOfflineSync();
 
   const suspenseFallback = (
-    <div className="flex items-center justify-center p-8 text-muted-foreground">
-      <div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" />
-    </div>
+    <ErpLoadingScreen />
   );
 
   return (
