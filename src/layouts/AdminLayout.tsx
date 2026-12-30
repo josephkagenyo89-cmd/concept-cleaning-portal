@@ -109,7 +109,16 @@ const moduleGroups = [
       { to: '/admin/accounting/accounting-periods', label: 'Accounting Periods' },
       { to: '/admin/accounting/accounting-settings', label: 'Accounting Settings' },
       { to: '/admin/accounting/approvals', label: 'Accounting Approvals' },
-      { to: '/admin/procurement', label: 'Procurement & Suppliers' },
+    ],
+  },
+  {
+    key: 'procurement',
+    label: 'Procurement & Supply Chain',
+    icon: Package,
+    prefix: '/admin/procurement',
+    items: [
+      { to: '/admin/procurement', icon: ClipboardList, label: 'Procurement Overview', end: true },
+      { to: '/admin/inventory', icon: Package, label: 'Inventory & Stores' },
     ],
   },
   {
@@ -133,7 +142,6 @@ const moduleGroups = [
     prefix: '/admin/operations',
     items: [
       { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
-      { to: '/admin/inventory', icon: Package, label: 'Inventory & Stores' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
     ],
   },
@@ -151,7 +159,6 @@ const moduleGroups = [
       { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Portfolio' },
       { to: '/admin/website/invoices', icon: Receipt, label: 'Invoices' },
       { to: '/admin/website/clients', icon: Users, label: 'Clients' },
-      { to: '/admin/website/procurement', icon: ClipboardList, label: 'Procurement' },
       { to: '/admin/website/accounting', icon: Calculator, label: 'Accounting' },
       { to: '/admin/website/hr', icon: Briefcase, label: 'HR / Staff' },
       { to: '/admin/website/rewards', icon: Gift, label: 'Rewards' },
