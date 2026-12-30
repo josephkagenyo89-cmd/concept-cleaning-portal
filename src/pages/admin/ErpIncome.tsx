@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Trash2, FileText, Filter, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { useErpDraftAutosave } from '@/hooks/useErpDraftAutosave';
 
 interface IncomeRecord {
   id: string;
@@ -32,13 +33,16 @@ interface IncomeRecord {
 const SOURCES = ['client_payment', 'service_booking', 'other'];
 const PAYMENT_METHODS = ['cash', 'mpesa', 'bank_transfer', 'cheque', 'other'];
 const STATUS_OPTIONS = ['all', 'pending_approval', 'approved', 'rejected'];
+const EMPTY_INCOME_FORM = { date: new Date().toISOString().split('T')[0], amount: '', description: '', service: '', payment_method: 'mpesa', source: 'client_payment' };
 
 export default function ErpIncome() {
   const { user, isAdmin, isSuperAdmin } = useAuth();
   const [records, setRecords] = useState<IncomeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ date: new Date().toISOString().split('T')[0], amount: '', description: '', service: '', payment_method: 'mpesa', source: 'client_payment' });
+  const incomeDraft = useErpDraftAutosave(user?.id, 'finance-income-entry', EMPTY_INCOME_FORM);
+  const form = incomeDraft.value;
+  const setForm = incomeDraft.setValue;
 
   // Filters
   const [filterSource, setFilterSource] = useState('all');
@@ -75,7 +79,7 @@ export default function ErpIncome() {
     if (error) { toast({ title: 'Error', description: error.message, variant: 'destructive' }); return; }
     toast({ title: 'Income recorded — pending Super Admin approval' });
     setOpen(false);
-    setForm({ date: new Date().toISOString().split('T')[0], amount: '', description: '', service: '', payment_method: 'mpesa', source: 'client_payment' });
+    incomeDraft.clearDraft();
     fetchRecords();
   };
 
@@ -147,6 +151,11 @@ export default function ErpIncome() {
           <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-2" />Record Income</Button></DialogTrigger>
           <DialogContent>
             <DialogHeader><DialogTitle>Record Income</DialogTitle></DialogHeader>
+            <div className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {incomeDraft.hasRecovery ? 'Recovered unfinished income draft. ' : 'Unfinished income details are saved automatically on this device. '}
+              {incomeDraft.saveState === 'saving' ? 'Saving…' : incomeDraft.saveState === 'saved' ? 'Saved.' : ''}
+              {incomeDraft.hasRecovery && <Button type="button" variant="link" size="sm" className="h-auto p-0 ml-2" onClick={incomeDraft.discardRecovery}>Discard draft</Button>}
+            </div>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div><Label>Date</Label><Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
