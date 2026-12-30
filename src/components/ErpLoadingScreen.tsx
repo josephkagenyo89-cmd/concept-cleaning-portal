@@ -7,7 +7,7 @@ type ErpLoadingScreenProps = {
 
 export default function ErpLoadingScreen({
   fullScreen = false,
-  label = "Loading your workspace",
+  label = "Welcome to Concept Cleaning Services",
 }: ErpLoadingScreenProps) {
   return (
     <div
@@ -19,13 +19,21 @@ export default function ErpLoadingScreen({
         : "erp-loading-screen"}
     >
       <div className="erp-loading-screen__content">
-        <div className="erp-loading-screen__mark" aria-hidden="true">
-          <LoaderCircle className="erp-loading-screen__spinner" />
+        <div className="erp-loading-screen__brand" aria-hidden="true">
+          <img
+            src="/icon-512.png"
+            alt=""
+            className="erp-loading-screen__logo"
+          />
+          <span className="erp-loading-screen__brand-glow" />
         </div>
-        <span className="erp-loading-screen__label">{label}</span>
+        <span className="erp-loading-screen__welcome">Welcome to</span>
+        <strong className="erp-loading-screen__title">Concept Cleaning Services</strong>
+        <span className="erp-loading-screen__label">{label === "Welcome to Concept Cleaning Services" ? "Preparing your workspace" : label}</span>
         <div className="erp-loading-screen__track" aria-hidden="true">
           <span />
         </div>
+        <LoaderCircle className="erp-loading-screen__spinner" aria-hidden="true" />
       </div>
     </div>
   );

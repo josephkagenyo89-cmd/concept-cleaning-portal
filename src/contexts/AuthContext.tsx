@@ -151,32 +151,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let isMounted = true;
+    let authEventVersion = 0;
+    let scheduledLoad: ReturnType<typeof setTimeout> | null = null;
 
-    // Supabase fires this immediately with the current session on subscribe,
-    // so we don't need a separate getSession() call — that was causing
-    // duplicate fetches of the same data.
+    // Keep the Supabase auth callback synchronous. Starting profile/role
+    // requests inside this callback can contend with the auth client's lock.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (_event, nextSession) => {
         if (!isMounted) return;
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          loadUserData(session.user.id).then(() => {
-            if (isMounted) setLoading(false);
-          });
-        } else {
+
+        const eventVersion = ++authEventVersion;
+        if (scheduledLoad) clearTimeout(scheduledLoad);
+
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+
+        if (!nextSession?.user) {
           lastFetchedUserId.current = null;
           loadUserDataPromise.current = null;
           setProfile(null);
           setRoles([]);
           setCustomerClient(null);
-          if (isMounted) setLoading(false);
+          setCustomerAccountRequest(null);
+          setLoading(false);
+          return;
         }
+
+        const userId = nextSession.user.id;
+        if (lastFetchedUserId.current !== userId) setLoading(true);
+
+        // Run data requests after Supabase has finished its auth event work.
+        scheduledLoad = setTimeout(() => {
+          void loadUserData(userId).then(() => {
+            if (isMounted && eventVersion === authEventVersion) {
+              setLoading(false);
+            }
+          }).catch((error) => {
+            console.error('Unable to finish loading authenticated user data:', error);
+            if (isMounted && eventVersion === authEventVersion) setLoading(false);
+          });
+        }, 0);
       }
     );
 
     return () => {
       isMounted = false;
+      authEventVersion += 1;
+      if (scheduledLoad) clearTimeout(scheduledLoad);
       subscription.unsubscribe();
     };
   }, []);
