@@ -233,7 +233,7 @@ Deno.serve(async (req) => {
   // have the dedicated agent-code format and no conflicting role is assigned.
   const hasAgentRole = targetRoles?.some((row) => row.role === 'agent') ?? false;
   const hasConflictingRole = targetRoles?.some((row) => row.role !== 'agent') ?? false;
-  const isLegacyAgent = (targetRoles?.length ?? 0) === 0 && /^CCS-AGT-\\d{5}$/.test(profile.agent_code || '');
+  const isLegacyAgent = (targetRoles?.length ?? 0) === 0 && /^CCS-AGT-\d{5}$/.test(profile.agent_code || '');
   if (hasConflictingRole || (!hasAgentRole && !isLegacyAgent)) {
     return json({ error: 'This action is only available for agent accounts, not admin or unrelated accounts.' }, 403);
   }
