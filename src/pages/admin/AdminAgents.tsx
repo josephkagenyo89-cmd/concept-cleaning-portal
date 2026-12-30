@@ -112,7 +112,11 @@ export default function AdminAgents() {
       return;
     }
 
-    toast({ title: 'Agent permanently deleted', description: `${agent.full_name || 'The agent'} no longer has an account.` });
+    const warnings = [data?.audit_warning, data?.cleanup_warning].filter((message): message is string => typeof message === 'string' && message.length > 0);
+    toast({
+      title: warnings.length ? 'Agent deleted — review warning' : 'Agent permanently deleted',
+      description: warnings.join(' ') || `${agent.full_name || 'The agent'} no longer has an account.`,
+    });
     void load();
   };
 
@@ -243,7 +247,7 @@ export default function AdminAgents() {
                 </div>
                 <p className="text-xs text-muted-foreground mb-2">Revenue: Ksh {a.cumulativeRevenue.toLocaleString()}</p>
                 <div className="flex flex-wrap gap-2">
-                  {isSuperAdmin && (
+                  {isSuperAdmin && (a.role === 'agent' || (!a.role && /^CCS-AGT-\d{5}$/.test(a.agent_code || ''))) && (
                     <Button
                       size="sm"
                       variant="outline"
