@@ -15,13 +15,14 @@ const formatNumber = (value: number) => value.toLocaleString('en-KE');
 
 function MetricCard({ label, value, note, icon: Icon, accent = 'blue' }: {
   label: string; value: string | number; note: string; icon: React.ElementType;
-  accent?: 'blue' | 'green' | 'gold' | 'slate';
+  accent?: 'blue' | 'green' | 'gold' | 'slate' | 'purple';
 }) {
   const accents = {
     blue: 'bg-blue-50 text-blue-700',
     green: 'bg-emerald-50 text-emerald-700',
     gold: 'bg-amber-50 text-amber-700',
     slate: 'bg-slate-100 text-slate-700',
+    purple: 'bg-violet-50 text-violet-700',
   };
   return (
     <Card className="min-w-0 rounded-xl border-slate-200 bg-white shadow-sm">
@@ -45,7 +46,7 @@ export default function AdminOverview() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [erpStats, setErpStats] = useState({
     todayBookings: 0, activeJobs: 0, leadsToFollowUp: 0, pendingApprovals: 0,
-    pendingPayouts: 0, outstandingInvoices: 0,
+    pendingPayouts: 0, outstandingInvoices: 0, completedJobsThisMonth: 0, completedValueThisMonth: 0,
   });
 
   const greetingName = profile?.full_name?.trim()?.split(/\s+/)[0] || 'there';
@@ -57,27 +58,34 @@ export default function AdminOverview() {
     setLoadError('');
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
+    const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1).toISOString().slice(0, 10);
     try {
-      const [bookingsResult, leadsResult, profilesResult, payoutsResult, invoicesResult] = await Promise.all([
+      const [bookingsResult, activeJobsResult, completedMonthResult, leadsResult, profilesResult, payoutsResult, invoicesResult] = await Promise.all([
         supabase.from('bookings').select('id,status,created_at').gte('created_at', today.toISOString()),
+        supabase.from('bookings').select('id', { count: 'exact', head: true }).in('status', ['confirmed', 'fully_confirmed']),
+        supabase.from('bookings').select('id,price').eq('status', 'completed').gte('service_date', monthStart).lt('service_date', nextMonthStart),
         supabase.from('leads').select('id,status').not('status', 'in', '(won,lost)'),
         supabase.from('profiles').select('id,status').eq('status', 'pending'),
         supabase.from('payout_requests').select('id').eq('status', 'pending'),
         supabase.from('invoices').select('id,payment_status').neq('payment_status', 'paid'),
       ]);
-      const results = [bookingsResult, leadsResult, profilesResult, payoutsResult, invoicesResult];
+      const results = [bookingsResult, activeJobsResult, completedMonthResult, leadsResult, profilesResult, payoutsResult, invoicesResult];
       if (results.some((result) => result.error)) {
         setLoadError('Some ERP figures could not be loaded. Check permissions or connection, then refresh.');
       }
       const bookings = bookingsResult.data || [];
       const leads = leadsResult.data || [];
+      const completedThisMonth = completedMonthResult.data || [];
       setErpStats({
         todayBookings: bookings.length,
-        activeJobs: bookings.filter((item) => ['confirmed', 'fully_confirmed'].includes(item.status)).length,
+        activeJobs: activeJobsResult.count || 0,
         leadsToFollowUp: leads.length,
         pendingApprovals: (profilesResult.data || []).length,
         pendingPayouts: (payoutsResult.data || []).length,
         outstandingInvoices: (invoicesResult.data || []).length,
+        completedJobsThisMonth: completedThisMonth.length,
+        completedValueThisMonth: completedThisMonth.reduce((sum, item) => sum + Number(item.price || 0), 0),
       });
       setLastUpdated(new Date());
     } catch {
@@ -128,11 +136,13 @@ export default function AdminOverview() {
           <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Internal workspace</p><h2 id="erp-operations" className="mt-1 text-lg font-semibold text-slate-900 sm:text-xl">ERP operations</h2><p className="mt-0.5 text-xs text-slate-500 sm:text-sm">Live workload and items requiring team action</p></div>
           <Link to="/admin/analytics" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-800 hover:underline">Business reports <ArrowRight className="h-3.5 w-3.5" /></Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <MetricCard label="Today's ERP bookings" value={formatNumber(erpStats.todayBookings)} note="All booking channels" icon={CalendarDays} accent="blue" />
-          <MetricCard label="Active jobs" value={formatNumber(erpStats.activeJobs)} note="Confirmed and fully confirmed" icon={BriefcaseBusiness} accent="green" />
+          <MetricCard label="Active jobs" value={formatNumber(erpStats.activeJobs)} note="All currently confirmed jobs" icon={BriefcaseBusiness} accent="green" />
+          <MetricCard label="Completed jobs this month" value={formatNumber(erpStats.completedJobsThisMonth)} note="Jobs marked completed this month" icon={ClipboardList} accent="purple" />
+          <MetricCard label="Completed job value" value={`KES ${formatNumber(erpStats.completedValueThisMonth)}`} note="Value of completed jobs, not cash collected" icon={TrendingUp} accent="blue" />
           <MetricCard label="Leads to follow up" value={formatNumber(erpStats.leadsToFollowUp)} note="Open CRM leads" icon={Users} accent="gold" />
-          <MetricCard label="Pending approvals" value={formatNumber(erpStats.pendingApprovals)} note="Profiles awaiting review" icon={UserCheck} accent="blue" />
+          <MetricCard label="Pending profile approvals" value={formatNumber(erpStats.pendingApprovals)} note="User profiles awaiting review" icon={UserCheck} accent="blue" />
           <MetricCard label="Payout requests" value={formatNumber(erpStats.pendingPayouts)} note="Awaiting processing" icon={WalletCards} accent="slate" />
           <MetricCard label="Outstanding invoices" value={formatNumber(erpStats.outstandingInvoices)} note="Invoices not marked paid" icon={CreditCard} accent="gold" />
         </div>
