@@ -27,6 +27,9 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN RAISE EXCEPTION 'Purchase order not found'; END IF;
+  IF NOT p_approve AND NULLIF(btrim(COALESCE(p_reason,'')),'') IS NULL THEN
+    RAISE EXCEPTION 'A rejection reason is required';
+  END IF;
   IF v_lpo.approval_status NOT IN ('pending','draft','pending_approval') THEN
     RAISE EXCEPTION 'Only pending purchase orders can be decided';
   END IF;
@@ -39,6 +42,15 @@ BEGIN
                    ELSE notes END
   WHERE id = p_lpo_id
   RETURNING * INTO v_lpo;
+
+  INSERT INTO public.audit_logs(admin_id, action, target_type, target_id, details)
+  VALUES (
+    auth.uid(),
+    CASE WHEN p_approve THEN 'purchase_order_approved' ELSE 'purchase_order_rejected' END,
+    'lpo',
+    p_lpo_id,
+    jsonb_build_object('reason', NULLIF(btrim(p_reason),''), 'self_approval_allowed', true)
+  );
 
   RETURN v_lpo;
 END;
