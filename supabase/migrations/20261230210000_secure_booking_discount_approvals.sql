@@ -15,7 +15,7 @@ BEGIN
   IF auth.uid() IS NULL OR NOT public.is_admin_or_super(auth.uid()) THEN
     RAISE EXCEPTION 'Administrator access required';
   END IF;
-  IF p_decision NOT IN ('approved','rejected') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') THEN
     RAISE EXCEPTION 'Invalid discount decision';
   END IF;
   IF comment_text IS NULL THEN
