@@ -148,3 +148,84 @@
 #root.ccs-modern-theme .bg-brand-sand { background-color: var(--ccs-page-bg) !important; }
 #root.ccs-modern-theme .bg-brand-panel { background-color: var(--ccs-primary-dark) !important; }
 #root.ccs-modern-theme .text-brand-cream { color: #FFFFFF !important; }
+
+
+/* ERP loading states: quiet blue-violet motion on the light workspace. */
+@keyframes erp-loader-rotate {
+  to { transform: rotate(360deg); }
+}
+@keyframes erp-loader-sweep {
+  0% { transform: translateX(-110%); }
+  55% { transform: translateX(115%); }
+  100% { transform: translateX(115%); }
+}
+@keyframes erp-loader-pulse {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+.erp-loading-screen {
+  display: flex;
+  min-height: 220px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: hsl(var(--background));
+}
+.erp-loading-screen--full {
+  min-height: 100svh;
+}
+.erp-loading-screen__content {
+  display: flex;
+  width: min(100%, 260px);
+  flex-direction: column;
+  align-items: center;
+  gap: .85rem;
+}
+.erp-loading-screen__mark {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1px solid #e0e7ff;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #f5f7ff, #eef2ff);
+  box-shadow: 0 8px 24px rgb(79 70 229 / 9%);
+}
+.erp-loading-screen__spinner {
+  width: 27px;
+  height: 27px;
+  color: #6366f1;
+  stroke-width: 2.4;
+  animation: erp-loader-rotate .9s linear infinite;
+}
+.erp-loading-screen__label {
+  color: hsl(var(--muted-foreground));
+  font-size: .82rem;
+  font-weight: 500;
+  letter-spacing: .01em;
+  animation: erp-loader-pulse 1.6s ease-in-out infinite;
+}
+.erp-loading-screen__track {
+  position: relative;
+  overflow: hidden;
+  width: 132px;
+  height: 3px;
+  border-radius: 999px;
+  background: #e8eaff;
+}
+.erp-loading-screen__track span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6);
+  animation: erp-loader-sweep 1.35s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .erp-loading-screen__spinner,
+  .erp-loading-screen__label,
+  .erp-loading-screen__track span {
+    animation: none;
+  }
+}
