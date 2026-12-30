@@ -1,250 +1,185 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useErpDraftAutosave } from "@/hooks/useErpDraftAutosave";
+import ErpRecordDetailsDialog from "@/components/admin/ErpRecordDetailsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Building2 } from "lucide-react";
+import { Plus, Trash2, Building2, ClipboardList, FileSearch, Package, Wallet, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { generateLpoNumber } from "@/lib/procurementNumbering";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-  parseProcurementLpos,
-  parseProcurementSuppliers,
-  type ProcurementApprovalStatus,
-  type ProcurementLpo,
-  type ProcurementLpoForm,
-  type ProcurementLpoItem,
-  type ProcurementSupplier,
-  type ProcurementSupplierForm,
-} from "@/lib/procurementTypes";
+import { parseProcurementLpos, parseProcurementSuppliers, type ProcurementApprovalStatus, type ProcurementLpo, type ProcurementLpoForm, type ProcurementLpoItem, type ProcurementSupplier, type ProcurementSupplierForm } from "@/lib/procurementTypes";
+
+type Tab = "overview" | "requisitions" | "rfqs" | "lpos" | "suppliers" | "budgets" | "invoices";
+type ReqLine = { description: string; quantity: number; unit: string; estimated_unit_cost: number };
+const money = (n: unknown) => `KES ${Number(n || 0).toLocaleString("en-KE",{maximumFractionDigits:2})}`;
+const initialReqForm={department:"Operations",required_by:"",purpose:"",notes:"",lines:[{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}] as ReqLine[]};
+const initialRfqForm={title:"",description:"",closing_date:"",requisition_id:""};
+const initialBudgetForm={budget_name:"",department:"Operations",period_start:new Date().toISOString().slice(0,10),period_end:"",budget_amount:"",notes:""};
+const initialSupplierForm:ProcurementSupplierForm={name:"",phone:"",email:"",address:""};
+const initialInvoiceForm={supplier_id:"",lpo_id:"",grn_id:"",invoice_number:"",invoice_date:new Date().toISOString().slice(0,10),amount:"",description:"",purchase_type:"inventory"};
 
 const AdminProcurement = () => {
-  const { user } = useAuth();
-  const [lpos, setLpos] = useState<ProcurementLpo[]>([]);
-  const [suppliers, setSuppliers] = useState<ProcurementSupplier[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showLpoForm, setShowLpoForm] = useState(false);
-  const [showSupplierForm, setShowSupplierForm] = useState(false);
-  const [tab, setTab] = useState<"lpos" | "suppliers">("lpos");
-  const [lpoForm, setLpoForm] = useState<ProcurementLpoForm>({ supplier_id: "", items: [{ description: "", qty: 1, unit_price: 0 }], notes: "" });
-  const [supplierForm, setSupplierForm] = useState<ProcurementSupplierForm>({ name: "", phone: "", email: "", address: "" });
+ const { user } = useAuth();
+ const [tab,setTab]=useState<Tab>("overview");
+ const [loading,setLoading]=useState(true);
+ const [lpos,setLpos]=useState<ProcurementLpo[]>([]);
+ const [suppliers,setSuppliers]=useState<ProcurementSupplier[]>([]);
+ const [requisitions,setRequisitions]=useState<any[]>([]);
+ const [rfqs,setRfqs]=useState<any[]>([]);
+ const [quotes,setQuotes]=useState<any[]>([]);
+ const [budgets,setBudgets]=useState<any[]>([]);
+ const [supplierInvoices,setSupplierInvoices]=useState<any[]>([]);
+ const [grns,setGrns]=useState<any[]>([]);
+ const invoiceDraft=useErpDraftAutosave(user?.id,"procurement:supplier-invoice",initialInvoiceForm);
+ const invoiceForm=invoiceDraft.value,setInvoiceForm=invoiceDraft.setValue;
+ const [showReq,setShowReq]=useState(false);
+ const [showRfq,setShowRfq]=useState(false);
+ const [showBudget,setShowBudget]=useState(false);
+ const [showSupplier,setShowSupplier]=useState(false);
+ const [showLpo,setShowLpo]=useState(false);
+ const reqDraft=useErpDraftAutosave(user?.id,"procurement:requisition",initialReqForm);
+ const reqForm=reqDraft.value,setReqForm=reqDraft.setValue;
+ const rfqDraft=useErpDraftAutosave(user?.id,"procurement:rfq",initialRfqForm);
+ const rfqForm=rfqDraft.value,setRfqForm=rfqDraft.setValue;
+ const budgetDraft=useErpDraftAutosave(user?.id,"procurement:budget",initialBudgetForm);
+ const budgetForm=budgetDraft.value,setBudgetForm=budgetDraft.setValue;
+ const supplierDraft=useErpDraftAutosave(user?.id,"procurement:supplier",initialSupplierForm);
+ const supplierForm=supplierDraft.value,setSupplierForm=supplierDraft.setValue;
+ const [lpoForm,setLpoForm]=useState<ProcurementLpoForm>({supplier_id:"",items:[{description:"",qty:1,unit_price:0}],notes:""});
+ const initialQuoteForm={rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""};
+ const quoteDraft=useErpDraftAutosave(user?.id,"procurement:quote",initialQuoteForm);
+ const quoteForm=quoteDraft.value,setQuoteForm=quoteDraft.setValue;
+ const [showQuote,setShowQuote]=useState(false);
+ const quoteLinesDraft=useErpDraftAutosave(user?.id,"procurement:quote-lines",[{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}] as ReqLine[]);
+ const quoteLines=quoteLinesDraft.value,setQuoteLines=quoteLinesDraft.setValue;
+ const [convertingReq,setConvertingReq]=useState<string|null>(null);
+ const [conversionSupplier,setConversionSupplier]=useState("");
+ const [conversionQuote,setConversionQuote]=useState("");
+ const [viewReq,setViewReq]=useState<any>(null);
+ const [viewLpo,setViewLpo]=useState<any>(null);
+ const [viewInvoice,setViewInvoice]=useState<any>(null);
 
-  const load = async () => {
-    const [l, s] = await Promise.all([
-      supabase.from("lpos" as any).select("*, suppliers(name)").order("created_at", { ascending: false }),
-      supabase.from("suppliers" as any).select("*").order("name"),
-    ]);
-    if (l.error || s.error) {
-      toast.error(l.error?.message || s.error?.message || "Unable to load procurement records.");
-      setLoading(false);
-      return;
-    }
-    try {
-      setLpos(parseProcurementLpos(l.data));
-      setSuppliers(parseProcurementSuppliers(s.data));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Procurement records could not be read.");
-    } finally {
-      setLoading(false);
-    }
-  };
+ const load=async()=>{
+  setLoading(true);
+  const [l,s,r,f,q,b,si,g]=await Promise.all([
+   supabase.from("lpos" as any).select("*, suppliers(name)").order("created_at",{ascending:false}),
+   supabase.from("suppliers" as any).select("*").order("name"),
+   supabase.from("purchase_requisitions" as any).select("*, purchase_requisition_lines(*)").order("created_at",{ascending:false}),
+   supabase.from("procurement_rfqs" as any).select("*, purchase_requisitions(requisition_number), procurement_supplier_quotes(id,total_amount,status,suppliers(name))").order("created_at",{ascending:false}),
+   supabase.from("procurement_supplier_quotes" as any).select("*, suppliers(id,name), procurement_rfqs(rfq_number,title,requisition_id), procurement_supplier_quote_lines(*)").order("created_at",{ascending:false}),
+   supabase.from("procurement_budgets" as any).select("*").order("period_start",{ascending:false}),
+   supabase.from("expenses" as any).select("id,date,amount,category,approval_status,paid_at,payment_reference,supplier_invoice_number,supplier_invoice_date,supplier_id,lpo_id,grn_id,suppliers(name),lpos(lpo_number),goods_received_notes(grn_number)") .not("supplier_invoice_number","is",null).order("date",{ascending:false}),
+   supabase.from("goods_received_notes" as any).select("id,grn_number,lpo_id,supplier_id,status").eq("status","posted").order("received_date",{ascending:false})
+  ]);
+  const err=[l,s,r,f,q,b,si,g].find(x=>x.error)?.error;
+  if(err) toast.error(err.message);
+  else {
+   try {setLpos(parseProcurementLpos(l.data));setSuppliers(parseProcurementSuppliers(s.data));setRequisitions(r.data||[]);setRfqs(f.data||[]);setQuotes(q.data||[]);setBudgets(b.data||[]);setSupplierInvoices(si.data||[]);setGrns(g.data||[]);}
+   catch(e){toast.error(e instanceof Error?e.message:"Unable to read procurement data");}
+  }
+  setLoading(false);
+ };
+ useEffect(()=>{void load();},[]);
+ const totalLpo=useMemo(()=>lpos.reduce((a,x)=>a+x.total_amount,0),[lpos]);
+ const pendingReq=requisitions.filter(x=>x.status==="pending"||x.status==="draft").length;
+ const openRfqs=rfqs.filter(x=>x.status==="open").length;
+ const activeBudgets=budgets.filter(x=>x.status==="active").length;
 
-  useEffect(() => { load(); }, []);
+ const saveReq=async()=>{
+  if(!reqForm.purpose.trim()||reqForm.lines.some(x=>!x.description.trim()||x.quantity<=0||x.estimated_unit_cost<0)){toast.error("Enter the purpose and valid requisition lines.");return;}
+  const {data,error}=await supabase.from("purchase_requisitions" as any).insert({department:reqForm.department,required_by:reqForm.required_by||null,purpose:reqForm.purpose,notes:reqForm.notes||null,requested_by:user?.id,status:"pending"}).select("id").single();
+  if(error||!data){toast.error(error?.message||"Could not create requisition");return;}
+  const {error:lineError}=await supabase.from("purchase_requisition_lines" as any).insert(reqForm.lines.map(x=>({...x,requisition_id:data.id})));
+  if(lineError){toast.error("Requisition header saved but lines failed: "+lineError.message);return;}
+  toast.success("Purchase requisition submitted for approval");setShowReq(false);reqDraft.clearDraft();void load();
+ };
+ const decideReq=async(id:string,approve:boolean)=>{
+  const {error}=await supabase.rpc("approve_purchase_requisition" as any,{p_id:id,p_approve:approve,p_reason:approve?null:"Rejected during procurement review"});
+  if(error)toast.error(error.message);else{toast.success(approve?"Requisition approved":"Requisition rejected");void load();}
+ };
+ const saveRfq=async()=>{
+  if(!rfqForm.title.trim()){toast.error("Enter an RFQ title");return;}
+  const {error}=await supabase.from("procurement_rfqs" as any).insert({title:rfqForm.title,description:rfqForm.description||null,closing_date:rfqForm.closing_date||null,requisition_id:rfqForm.requisition_id||null,status:"open",created_by:user?.id});
+  if(error)toast.error(error.message);else{toast.success("RFQ opened");setShowRfq(false);rfqDraft.clearDraft();void load();}
+ };
+ const saveQuote=async()=>{
+  const validLines=quoteLines.filter(line=>line.description.trim()&&Number(line.quantity)>0&&Number(line.estimated_unit_cost)>=0);
+  if(!quoteForm.rfq_id||!quoteForm.supplier_id||validLines.length===0||validLines.length!==quoteLines.length){toast.error("Select an RFQ and supplier, then complete every quoted line item.");return;}
+  const calculatedTotal=validLines.reduce((sum,line)=>sum+Number(line.quantity)*Number(line.estimated_unit_cost),0);
+  if(!Number.isFinite(calculatedTotal)||calculatedTotal<=0){toast.error("Enter valid quoted line prices greater than zero.");return;}
+  const {data,error}=await supabase.from("procurement_supplier_quotes" as any).insert({rfq_id:quoteForm.rfq_id,supplier_id:quoteForm.supplier_id,quote_reference:quoteForm.quote_reference||null,total_amount:calculatedTotal,delivery_days:quoteForm.delivery_days?Number(quoteForm.delivery_days):null,payment_terms:quoteForm.payment_terms||null,valid_until:quoteForm.valid_until||null,notes:quoteForm.notes||null,created_by:user?.id}).select("id").single();
+  if(error||!data){toast.error(error?.message||"Could not save supplier quotation");return;}
+  const {error:lineError}=await supabase.from("procurement_supplier_quote_lines" as any).insert(validLines.map(line=>({supplier_quote_id:data.id,description:line.description.trim(),quantity:Number(line.quantity),unit:line.unit||"piece",unit_price:Number(line.estimated_unit_cost),line_total:Number(line.quantity)*Number(line.estimated_unit_cost)})));
+  if(lineError){const {error:rollbackError}=await supabase.from("procurement_supplier_quotes" as any).delete().eq("id",data.id);toast.error("Quotation lines could not be saved: "+lineError.message+(rollbackError? " The incomplete quotation header needs admin review.":""));return;}
+  toast.success("Supplier quotation and line items recorded");setShowQuote(false);quoteDraft.clearDraft();quoteLinesDraft.clearDraft();setQuoteForm({rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""});void load();
+ };
+ const awardQuote=async(id:string)=>{
+  if(!window.confirm("Award this supplier quotation? Other quotations for this RFQ will be marked unsuccessful."))return;
+  const {error}=await supabase.rpc("award_procurement_supplier_quote" as any,{p_quote_id:id});
+  if(error)toast.error(error.message);else{toast.success("Supplier quotation awarded");void load();}
+ };
+ const convertReqToLpo=async(reqId:string)=>{
+  if(!conversionSupplier){toast.error("Select the supplier before creating the LPO");return;}
+  const {data,error}=await supabase.rpc("convert_purchase_requisition_to_lpo" as any,{p_requisition_id:reqId,p_supplier_id:conversionSupplier,p_quote_id:conversionQuote||null});
+  if(error)toast.error(error.message);else{toast.success("Approved requisition converted to a pending LPO");setConvertingReq(null);setConversionSupplier("");setConversionQuote("");setTab("lpos");void load();}
+ };
+ const recordSupplierInvoice=async()=>{
+  const amount=Number(invoiceForm.amount);
+  if(!invoiceForm.supplier_id||!invoiceForm.lpo_id||!invoiceForm.grn_id||!invoiceForm.invoice_number.trim()||!invoiceForm.invoice_date||!Number.isFinite(amount)||amount<=0){toast.error("Complete supplier, approved LPO, posted GRN, invoice number, date and amount.");return;}
+  const {error}=await supabase.rpc("record_procurement_supplier_invoice" as any,{p_supplier_id:invoiceForm.supplier_id,p_lpo_id:invoiceForm.lpo_id,p_grn_id:invoiceForm.grn_id,p_invoice_number:invoiceForm.invoice_number.trim(),p_invoice_date:invoiceForm.invoice_date,p_amount:amount,p_description:invoiceForm.description.trim()||null,p_purchase_type:invoiceForm.purchase_type});
+  if(error)toast.error(error.message);else{toast.success("Supplier invoice sent to Accounting for approval. It will post to Accounts Payable after approval.");invoiceDraft.clearDraft();void load();}
+ };
+ const saveBudget=async()=>{
+  if(!budgetForm.budget_name.trim()||!budgetForm.period_end||Number(budgetForm.budget_amount)<0){toast.error("Complete the budget details");return;}
+  const {error}=await supabase.from("procurement_budgets" as any).insert({...budgetForm,budget_amount:Number(budgetForm.budget_amount),created_by:user?.id});
+  if(error)toast.error(error.message);else{toast.success("Procurement budget saved");setShowBudget(false);void load();}
+ };
+ const saveSupplier=async()=>{
+  if(!supplierForm.name.trim()){toast.error("Supplier name is required");return;}
+  const {error}=await supabase.from("suppliers" as any).insert(supplierForm);
+  if(error)toast.error(error.message);else{toast.success("Supplier added");setShowSupplier(false);supplierDraft.clearDraft();void load();}
+ };
+ const updateLpo=async(id:string,status:ProcurementApprovalStatus)=>{
+  if(status==="pending")return;
+  const reason=status==="rejected"?window.prompt("Reason for rejecting this LPO?")||"":null;
+  if(status==="rejected"&&!reason.trim()){toast.error("A rejection reason is required.");return;}
+  const {error}=await supabase.rpc("decide_procurement_lpo" as any,{p_lpo_id:id,p_approve:status==="approved",p_reason:reason});
+  if(error)toast.error(error.message);else{toast.success(`LPO ${status}`);void load();}
+ };
 
-  const addItem = () => setLpoForm({ ...lpoForm, items: [...lpoForm.items, { description: "", qty: 1, unit_price: 0 }] });
-  const removeItem = (i: number) => setLpoForm({ ...lpoForm, items: lpoForm.items.filter((_, idx) => idx !== i) });
-  const updateItem = (i: number, field: keyof ProcurementLpoItem, value: string | number) => {
-    const items = lpoForm.items.map((item, index) =>
-      index === i ? { ...item, [field]: value } : item
-    );
-    setLpoForm({ ...lpoForm, items });
-  };
-
-  const totalAmount = lpoForm.items.reduce((sum, item) => sum + item.qty * item.unit_price, 0);
-
-  const saveLpo = async () => {
-    if (!lpoForm.supplier_id) { toast.error("Select a supplier"); return; }
-    const lpoNum = await generateLpoNumber();
-    if (lpoForm.items.some((item) => !item.description.trim() || !Number.isFinite(item.qty) || item.qty <= 0 || !Number.isFinite(item.unit_price) || item.unit_price < 0)) {
-      toast.error("Enter a description, a quantity greater than zero and a valid unit price for every item.");
-      return;
-    }
-    const { error } = await supabase.from("lpos" as any).insert({
-      lpo_number: lpoNum,
-      supplier_id: lpoForm.supplier_id,
-      items: lpoForm.items,
-      total_amount: totalAmount,
-      notes: lpoForm.notes || null,
-    });
-    if (error) { toast.error(error.message); return; }
-    toast.success(`LPO ${lpoNum} created`);
-    setShowLpoForm(false);
-    setLpoForm({ supplier_id: "", items: [{ description: "", qty: 1, unit_price: 0 }], notes: "" });
-    load();
-  };
-
-  const saveSupplier = async () => {
-    if (!supplierForm.name) { toast.error("Name required"); return; }
-    const { error } = await supabase.from("suppliers" as any).insert(supplierForm);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Supplier added");
-    setShowSupplierForm(false);
-    setSupplierForm({ name: "", phone: "", email: "", address: "" });
-    load();
-  };
-
-  const updateApproval = async (id: string, status: ProcurementApprovalStatus) => {
-    const update: { approval_status: ProcurementApprovalStatus; approved_by: string | null; approved_at: string | null } = {
-      approval_status: status,
-      approved_by: null,
-      approved_at: null,
-    };
-    if (status === "approved") {
-      update.approved_by = user?.id ?? null;
-      update.approved_at = new Date().toISOString();
-    } else {
-      update.approved_by = null;
-      update.approved_at = null;
-    }
-    const { error } = await supabase.from("lpos" as any).update(update).eq("id", id);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    setLpos((current) => current.map((l) => (l.id === id ? { ...l, approval_status: status } : l)));
-    toast.success(`LPO ${status}`);
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">Procurement</h2>
-        <div className="flex gap-2">
-          <Button size="sm" variant={tab === "lpos" ? "default" : "outline"} onClick={() => setTab("lpos")}>LPOs</Button>
-          <Button size="sm" variant={tab === "suppliers" ? "default" : "outline"} onClick={() => setTab("suppliers")}>
-            <Building2 className="w-4 h-4 mr-1" /> Suppliers
-          </Button>
-        </div>
-      </div>
-
-      {tab === "suppliers" && (
-        <div className="space-y-4">
-          <Button size="sm" onClick={() => setShowSupplierForm(!showSupplierForm)}>
-            <Plus className="w-4 h-4 mr-1" /> Add Supplier
-          </Button>
-          {showSupplierForm && (
-            <div className="bg-card border border-border rounded-xl p-5 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input placeholder="Name *" value={supplierForm.name} onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })} />
-                <Input placeholder="Phone" value={supplierForm.phone} onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })} />
-                <Input placeholder="Email" value={supplierForm.email} onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })} />
-                <Input placeholder="Address" value={supplierForm.address} onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })} />
-              </div>
-              <div className="flex gap-2">
-                <Button onClick={saveSupplier}>Save</Button>
-                <Button variant="outline" onClick={() => setShowSupplierForm(false)}>Cancel</Button>
-              </div>
-            </div>
-          )}
-          <div className="bg-card border border-border rounded-xl divide-y divide-border">
-            {suppliers.map((s) => (
-              <div key={s.id} className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">{s.name}</p>
-                  <p className="text-xs text-muted-foreground">{s.phone} · {s.email}</p>
-                </div>
-                <Button variant="ghost" size="sm" className="text-destructive" onClick={async () => {
-                  await supabase.from("suppliers" as any).delete().eq("id", s.id);
-                  load();
-                  toast.success("Deleted");
-                }}><Trash2 className="w-4 h-4" /></Button>
-              </div>
-            ))}
-            {suppliers.length === 0 && <p className="p-4 text-sm text-muted-foreground">No suppliers yet.</p>}
-          </div>
-        </div>
-      )}
-
-      {tab === "lpos" && (
-        <div className="space-y-4">
-          <Button size="sm" onClick={() => setShowLpoForm(!showLpoForm)}>
-            <Plus className="w-4 h-4 mr-1" /> New LPO
-          </Button>
-          {showLpoForm && (
-            <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-              <Select value={lpoForm.supplier_id} onValueChange={(v) => setLpoForm({ ...lpoForm, supplier_id: v })}>
-                <SelectTrigger><SelectValue placeholder="Select Supplier" /></SelectTrigger>
-                <SelectContent>
-                  {suppliers.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <div className="space-y-2">
-                <p className="text-sm font-medium">Items</p>
-                {lpoForm.items.map((item, i) => (
-                  <div key={i} className="flex gap-2 items-center">
-                    <Input className="flex-1" placeholder="Description" value={item.description} onChange={(e) => updateItem(i, "description", e.target.value)} />
-                    <Input className="w-20" type="number" placeholder="Qty" value={item.qty} onChange={(e) => updateItem(i, "qty", Number(e.target.value))} />
-                    <Input className="w-28" type="number" placeholder="Price" value={item.unit_price} onChange={(e) => updateItem(i, "unit_price", Number(e.target.value))} />
-                    <Button variant="ghost" size="sm" onClick={() => removeItem(i)}><Trash2 className="w-4 h-4" /></Button>
-                  </div>
-                ))}
-                <Button variant="outline" size="sm" onClick={addItem}><Plus className="w-4 h-4 mr-1" /> Add Item</Button>
-              </div>
-              <p className="text-sm font-semibold">Total: KES {totalAmount.toLocaleString()}</p>
-              <Textarea placeholder="Notes" value={lpoForm.notes} onChange={(e) => setLpoForm({ ...lpoForm, notes: e.target.value })} rows={2} />
-              <div className="flex gap-2">
-                <Button onClick={saveLpo}>Create LPO</Button>
-                <Button variant="outline" onClick={() => setShowLpoForm(false)}>Cancel</Button>
-              </div>
-            </div>
-          )}
-          <div className="bg-card border border-border rounded-xl overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/50">
-                  <th className="text-left p-3 font-medium text-muted-foreground">LPO #</th>
-                  <th className="text-left p-3 font-medium text-muted-foreground">Supplier</th>
-                  <th className="text-left p-3 font-medium text-muted-foreground">Amount</th>
-                  <th className="text-left p-3 font-medium text-muted-foreground">Approval</th>
-                  <th className="text-left p-3 font-medium text-muted-foreground">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {loading && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">Loading...</td></tr>}
-                {!loading && lpos.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No LPOs yet.</td></tr>}
-                {lpos.map((l) => (
-                  <tr key={l.id}>
-                    <td className="p-3 font-mono text-xs">{l.lpo_number}</td>
-                    <td className="p-3">{l.suppliers?.name ?? "—"}</td>
-                    <td className="p-3 font-semibold">KES {Number(l.total_amount).toLocaleString()}</td>
-                    <td className="p-3">
-                      <Select value={l.approval_status} onValueChange={(v) => {
-                        if (v === "pending" || v === "approved" || v === "rejected") {
-                          updateApproval(l.id, v);
-                        }
-                      }}>
-                        <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {["pending", "approved", "rejected"].map((s) => <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </td>
-                    <td className="p-3">
-                      <Button variant="ghost" size="sm" className="text-destructive" onClick={async () => {
-                        await supabase.from("lpos" as any).delete().eq("id", l.id);
-                        load();
-                      }}><Trash2 className="w-4 h-4" /></Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+ const tabs:[Tab,string,any][]=[["overview","Overview",ClipboardList],["requisitions","Requisitions",ClipboardList],["rfqs","RFQs & Quotations",FileSearch],["lpos","Purchase Orders (LPOs)",Package],["suppliers","Suppliers",Building2],["budgets","Budgets",Wallet],["invoices","Supplier Invoices",FileSearch]];
+ return <div className="space-y-5">
+  <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-xl font-bold">Procurement & Supply Chain</h1><p className="mt-1 text-sm text-muted-foreground">Purchasing, supplier sourcing, approvals and supply into stores.</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>void load()}><RefreshCw className="mr-1 h-4 w-4"/>Refresh</Button><Button size="sm" variant="outline" onClick={()=>window.location.assign("/admin/inventory")}><Package className="mr-1 h-4 w-4"/>Inventory & Stores</Button></div></div>
+  <div className="flex gap-2 overflow-x-auto pb-1">{tabs.map(([id,label,Icon])=><Button key={id} size="sm" variant={tab===id?"default":"outline"} onClick={()=>setTab(id)} className="shrink-0"><Icon className="mr-1 h-4 w-4"/>{label}</Button>)}</div>
+  {tab==="overview"&&<div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs"><span className="font-medium">Form recovery is on. Unfinished procurement forms are saved automatically on this device.</span><span className="text-muted-foreground">Requisition: {reqDraft.saveState==="saving"?"Saving…":reqDraft.hasRecovery?"Draft saved":"Ready"} · Invoice: {invoiceDraft.saveState==="saving"?"Saving…":invoiceDraft.hasRecovery?"Draft saved":"Ready"}</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Purchase orders",lpos.length],["Pending requisitions",pendingReq],["Open RFQs",openRfqs],["Active budgets",activeBudgets]].map(([label,value])=><div key={label} className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold">{value}</p></div>)}</div><div className="grid gap-3 md:grid-cols-2"><div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">Total value of recorded LPOs</p><p className="mt-1 text-2xl font-semibold">{money(totalLpo)}</p><p className="mt-2 text-xs text-muted-foreground">This is the value of purchase orders, not paid supplier expenditure.</p></div><div className="rounded-xl border bg-card p-4"><p className="font-semibold">Procurement workflow</p><p className="mt-2 text-sm text-muted-foreground">Requisition → approval → RFQ and supplier comparison → LPO approval → goods receipt → stock ledger → supplier invoice matching in Finance.</p></div></div></div>}
+  {tab==="requisitions"&&<div className="space-y-3"><Button size="sm" onClick={()=>setShowReq(v=>!v)}><Plus className="mr-1 h-4 w-4"/>New requisition</Button>{showReq&&<section className="space-y-3 rounded-xl border bg-card p-4"><div className="grid gap-3 sm:grid-cols-2"><Input placeholder="Department" value={reqForm.department} onChange={e=>setReqForm({...reqForm,department:e.target.value})}/><Input type="date" value={reqForm.required_by} onChange={e=>setReqForm({...reqForm,required_by:e.target.value})}/></div><Input placeholder="Purpose / business need *" value={reqForm.purpose} onChange={e=>setReqForm({...reqForm,purpose:e.target.value})}/><Textarea placeholder="Notes and specifications" value={reqForm.notes} onChange={e=>setReqForm({...reqForm,notes:e.target.value})}/><p className="text-sm font-semibold">Requested items</p>{reqForm.lines.map((line,i)=><div key={i} className="grid gap-2 sm:grid-cols-[1fr_100px_100px_130px_auto]"><Input placeholder="Item / description" value={line.description} onChange={e=>setReqForm({...reqForm,lines:reqForm.lines.map((x,j)=>j===i?{...x,description:e.target.value}:x)})}/><Input type="number" min="0.001" value={line.quantity} onChange={e=>setReqForm({...reqForm,lines:reqForm.lines.map((x,j)=>j===i?{...x,quantity:Number(e.target.value)}:x)})}/><Input placeholder="Unit" value={line.unit} onChange={e=>setReqForm({...reqForm,lines:reqForm.lines.map((x,j)=>j===i?{...x,unit:e.target.value}:x)})}/><Input type="number" min="0" placeholder="Est. unit cost" value={line.estimated_unit_cost} onChange={e=>setReqForm({...reqForm,lines:reqForm.lines.map((x,j)=>j===i?{...x,estimated_unit_cost:Number(e.target.value)}:x)})}/><Button size="icon" variant="ghost" onClick={()=>setReqForm({...reqForm,lines:reqForm.lines.filter((_,j)=>j!==i)})}><Trash2 className="h-4 w-4"/></Button></div>)}<div className="flex gap-2"><Button variant="outline" onClick={()=>setReqForm({...reqForm,lines:[...reqForm.lines,{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}]})}>Add line</Button><Button onClick={()=>void saveReq()}>Submit for approval</Button></div></section>}<div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Reference","Department","Purpose","Required by","Estimated","Status","Actions"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{requisitions.map(r=><tr key={r.id}><td className="p-3 font-mono text-xs">{r.requisition_number}</td><td className="p-3">{r.department||"—"}</td><td className="p-3">{r.purpose}</td><td className="p-3">{r.required_by||"—"}</td><td className="p-3">{money((r.purchase_requisition_lines||[]).reduce((a:any,x:any)=>a+Number(x.quantity)*Number(x.estimated_unit_cost),0))}</td><td className="p-3 capitalize">{r.status}</td><td className="p-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="secondary" onClick={()=>setViewReq(r)}><FileSearch className="mr-1 h-3.5 w-3.5"/>View document</Button>{(r.status==="pending"||r.status==="draft")&&<div className="flex gap-1"><Button size="sm" onClick={()=>void decideReq(r.id,true)}>Approve</Button><Button size="sm" variant="outline" onClick={()=>void decideReq(r.id,false)}>Reject</Button></div>}{r.status==="approved"&&<div className="min-w-[220px] space-y-2"><Button size="sm" variant="outline" onClick={()=>setConvertingReq(convertingReq===r.id?null:r.id)}>{convertingReq===r.id?"Close":"Convert to LPO"}</Button>{convertingReq===r.id&&<><Select value={conversionSupplier} onValueChange={v=>{setConversionSupplier(v);setConversionQuote("");}}><SelectTrigger><SelectValue placeholder="Select supplier"/></SelectTrigger><SelectContent>{suppliers.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select><Select value={conversionQuote||"none"} onValueChange={v=>setConversionQuote(v==="none"?"":v)}><SelectTrigger><SelectValue placeholder="Use requisition estimate"/></SelectTrigger><SelectContent><SelectItem value="none">Use requisition estimates</SelectItem>{quotes.filter(q=>q.status==="selected"&&q.suppliers?.id===conversionSupplier&&q.procurement_rfqs?.requisition_id===r.id).map(q=><SelectItem key={q.id} value={q.id}>{q.quote_reference||q.procurement_rfqs?.rfq_number} · {money(q.total_amount)}</SelectItem>)}</SelectContent></Select><Button size="sm" disabled={!conversionSupplier} onClick={()=>void convertReqToLpo(r.id)}>Create pending LPO</Button></>}</div>}</div></td></tr>)}{!requisitions.length&&<tr><td colSpan={7} className="p-5 text-center text-muted-foreground">{loading?"Loading…":"No requisitions recorded."}</td></tr>}</tbody></table></div></div>}
+  <ErpRecordDetailsDialog open={!!viewLpo} onOpenChange={open=>{if(!open)setViewLpo(null);}} title="Local purchase order" reference={viewLpo?.lpo_number} status={viewLpo?.approval_status} sections={viewLpo?[{title:"Supplier and order",fields:[{label:"Supplier",value:viewLpo.suppliers?.name},{label:"Order date",value:viewLpo.order_date},{label:"Expected delivery",value:viewLpo.expected_delivery_date},{label:"Total amount",value:money(viewLpo.total_amount)},{label:"Payment terms",value:viewLpo.payment_terms},{label:"Notes",value:viewLpo.notes}]},{title:"Approval and receipt",fields:[{label:"Approval status",value:viewLpo.approval_status},{label:"Receipt status",value:viewLpo.receipt_status},{label:"Created by",value:viewLpo.created_by},{label:"Approved by",value:viewLpo.approved_by}]}]:[]}/>
+  <ErpRecordDetailsDialog open={!!viewInvoice} onOpenChange={open=>{if(!open)setViewInvoice(null);}} title="Supplier invoice" reference={viewInvoice?.supplier_invoice_number} status={viewInvoice?.approval_status} sections={viewInvoice?[{title:"Invoice details",fields:[{label:"Supplier",value:viewInvoice.suppliers?.name},{label:"Invoice date",value:viewInvoice.supplier_invoice_date||viewInvoice.date},{label:"Amount",value:money(viewInvoice.amount)},{label:"Expense category",value:viewInvoice.category},{label:"Payment status",value:viewInvoice.paid_at?"Paid":"Awaiting payment"}]},{title:"Procurement matching",fields:[{label:"Linked LPO",value:viewInvoice.lpos?.lpo_number},{label:"Goods received note",value:viewInvoice.goods_received_notes?.grn_number},{label:"Accounting approval",value:viewInvoice.approval_status?.replace(/_/g," ")}]}]:[]}/>
+  <ErpRecordDetailsDialog open={!!viewReq} onOpenChange={open=>{if(!open)setViewReq(null);}} title="Purchase requisition" reference={viewReq?.requisition_number} status={viewReq?.status} sections={viewReq?[{title:"Request details",fields:[{label:"Department",value:viewReq.department},{label:"Requested by",value:viewReq.requested_by},{label:"Required by",value:viewReq.required_by},{label:"Purpose",value:viewReq.purpose},{label:"Additional notes",value:viewReq.notes}]},{title:"Requested items",fields:(viewReq.purchase_requisition_lines||[]).map((line:any,index:number)=>({label:`Item ${index+1}`,value:`${line.description} · ${line.quantity} ${line.unit} · Est. ${money(Number(line.quantity)*Number(line.estimated_unit_cost))}`}))},{title:"Approval summary",fields:[{label:"Estimated total",value:money((viewReq.purchase_requisition_lines||[]).reduce((a:number,x:any)=>a+Number(x.quantity)*Number(x.estimated_unit_cost),0))},{label:"Status",value:viewReq.status}]}]:[]}/>
+  {tab==="rfqs"&&<div className="space-y-3"><div className="flex flex-wrap gap-2"><Button size="sm" onClick={()=>setShowRfq(v=>!v)}><Plus className="mr-1 h-4 w-4"/>Create RFQ</Button><Button size="sm" variant="outline" onClick={()=>setShowQuote(v=>!v)}>Record supplier quotation</Button></div>{showRfq&&<section className="space-y-3 rounded-xl border bg-card p-4"><Input placeholder="RFQ title *" value={rfqForm.title} onChange={e=>setRfqForm({...rfqForm,title:e.target.value})}/><Textarea placeholder="Specifications / scope" value={rfqForm.description} onChange={e=>setRfqForm({...rfqForm,description:e.target.value})}/><div className="grid gap-3 sm:grid-cols-2"><Select value={rfqForm.requisition_id||"none"} onValueChange={v=>setRfqForm({...rfqForm,requisition_id:v==="none"?"":v})}><SelectTrigger><SelectValue placeholder="Link requisition (optional)"/></SelectTrigger><SelectContent><SelectItem value="none">No linked requisition</SelectItem>{requisitions.map(r=><SelectItem key={r.id} value={r.id}>{r.requisition_number} · {r.purpose}</SelectItem>)}</SelectContent></Select><Input type="date" value={rfqForm.closing_date} onChange={e=>setRfqForm({...rfqForm,closing_date:e.target.value})}/></div><Button onClick={()=>void saveRfq()}>Open RFQ</Button></section>}{showQuote&&<section className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2"><Select value={quoteForm.rfq_id} onValueChange={v=>{setQuoteForm({...quoteForm,rfq_id:v});const r=rfqs.find(x=>x.id===v);const req=requisitions.find(x=>x.id===r?.requisition_id);const source=req?.purchase_requisition_lines||[];setQuoteLines(source.length?source.map((x:any)=>({description:x.description,quantity:Number(x.quantity),unit:x.unit||"piece",estimated_unit_cost:0})):[{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}]);}}><SelectTrigger><SelectValue placeholder="Select RFQ"/></SelectTrigger><SelectContent>{rfqs.map(r=><SelectItem key={r.id} value={r.id}>{r.rfq_number} · {r.title}</SelectItem>)}</SelectContent></Select><Select value={quoteForm.supplier_id} onValueChange={v=>setQuoteForm({...quoteForm,supplier_id:v})}><SelectTrigger><SelectValue placeholder="Select supplier"/></SelectTrigger><SelectContent>{suppliers.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select><Input placeholder="Supplier quote reference" value={quoteForm.quote_reference} onChange={e=>setQuoteForm({...quoteForm,quote_reference:e.target.value})}/><div className="sm:col-span-2 space-y-2"><p className="text-sm font-semibold">Quoted line items</p>{quoteLines.map((line,i)=><div key={i} className="grid gap-2 sm:grid-cols-[1fr_90px_90px_130px_auto]"><Input placeholder="Description" value={line.description} onChange={e=>setQuoteLines(cur=>cur.map((x,j)=>j===i?{...x,description:e.target.value}:x))}/><Input type="number" min="0.001" value={line.quantity} onChange={e=>setQuoteLines(cur=>cur.map((x,j)=>j===i?{...x,quantity:Number(e.target.value)}:x))}/><Input placeholder="Unit" value={line.unit} onChange={e=>setQuoteLines(cur=>cur.map((x,j)=>j===i?{...x,unit:e.target.value}:x))}/><Input type="number" min="0" placeholder="Unit price" value={line.estimated_unit_cost} onChange={e=>setQuoteLines(cur=>cur.map((x,j)=>j===i?{...x,estimated_unit_cost:Number(e.target.value)}:x))}/><Button size="icon" variant="ghost" onClick={()=>setQuoteLines(cur=>cur.filter((_,j)=>j!==i))}><Trash2 className="h-4 w-4"/></Button></div>)}<Button size="sm" variant="outline" onClick={()=>setQuoteLines(cur=>[...cur,{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}])}>Add quoted line</Button><p className="text-sm font-semibold">Calculated quotation total: {money(quoteLines.reduce((a,x)=>a+x.quantity*x.estimated_unit_cost,0))}</p></div><Input type="number" min="0" placeholder="Delivery days" value={quoteForm.delivery_days} onChange={e=>setQuoteForm({...quoteForm,delivery_days:e.target.value})}/><Input type="date" value={quoteForm.valid_until} onChange={e=>setQuoteForm({...quoteForm,valid_until:e.target.value})}/><Input placeholder="Payment terms" value={quoteForm.payment_terms} onChange={e=>setQuoteForm({...quoteForm,payment_terms:e.target.value})}/><Textarea placeholder="Notes / quote summary" value={quoteForm.notes} onChange={e=>setQuoteForm({...quoteForm,notes:e.target.value})}/><div className="sm:col-span-2"><Button onClick={()=>void saveQuote()}>Save supplier quotation</Button></div></section>}<div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["RFQ","Title","Closing","Status","Supplier offers"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{rfqs.map(r=><tr key={r.id}><td className="p-3 font-mono text-xs">{r.rfq_number}</td><td className="p-3">{r.title}</td><td className="p-3">{r.closing_date||"—"}</td><td className="p-3 capitalize">{r.status}</td><td className="p-3">{(r.procurement_supplier_quotes||[]).length}</td></tr>)}{!rfqs.length&&<tr><td colSpan={5} className="p-5 text-center text-muted-foreground">No RFQs yet.</td></tr>}</tbody></table></div><div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["RFQ","Supplier","Quote ref","Amount","Delivery","Status","Award"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{quotes.map(q=><tr key={q.id}><td className="p-3">{q.procurement_rfqs?.rfq_number||"—"}</td><td className="p-3">{q.suppliers?.name||"—"}</td><td className="p-3">{q.quote_reference||"—"}</td><td className="p-3">{money(q.total_amount)}<div className="mt-1 space-y-1 text-xs text-muted-foreground">{(q.procurement_supplier_quote_lines||[]).map((ln:any)=><div key={ln.id}>{ln.description}: {ln.quantity} {ln.unit} × {money(ln.unit_price)} = {money(ln.line_total)}</div>)}</div></td><td className="p-3">{q.delivery_days??"—"} days</td><td className="p-3 capitalize">{q.status}</td><td className="p-3">{q.status==="received"||q.status==="shortlisted"?<Button size="sm" variant="outline" onClick={()=>void awardQuote(q.id)}>Award</Button>:q.status==="selected"?<span className="font-medium text-emerald-700">Awarded</span>:"—"}</td></tr>)}</tbody></table></div></div>}
+  {tab==="lpos"&&<div className="space-y-3"><p className="text-sm text-muted-foreground">LPOs are created from approved requisitions using the supplier quotation award. Authorised admins may approve their own LPOs; the approver and approval time are recorded.</p><div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["LPO","Supplier","Amount","Approval","Receipt","Document"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{lpos.map(l=><tr key={l.id}><td className="p-3 font-mono text-xs">{l.lpo_number}</td><td className="p-3">{l.suppliers?.name||"—"}</td><td className="p-3">{money(l.total_amount)}</td><td className="p-3"><Select value={l.approval_status} onValueChange={v=>{if(v==="pending"||v==="approved"||v==="rejected")void updateLpo(l.id,v);}}><SelectTrigger className="h-8 w-28"><SelectValue/></SelectTrigger><SelectContent>{["pending","approved","rejected"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></td><td className="p-3 capitalize">{(l as any).receipt_status||"pending"}</td><td className="p-3"><Button size="sm" variant="secondary" onClick={()=>setViewLpo(l)}><FileSearch className="mr-1 h-3.5 w-3.5"/>View document</Button></td></tr>)}{!lpos.length&&<tr><td colSpan={6} className="p-5 text-center text-muted-foreground">No LPOs recorded.</td></tr>}</tbody></table></div></div>}
+  {tab==="suppliers"&&<div className="space-y-3"><Button size="sm" onClick={()=>setShowSupplier(v=>!v)}><Plus className="mr-1 h-4 w-4"/>Add supplier</Button>{showSupplier&&<section className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2"><Input placeholder="Supplier name *" value={supplierForm.name} onChange={e=>setSupplierForm({...supplierForm,name:e.target.value})}/><Input placeholder="Contact person / phone" value={supplierForm.phone} onChange={e=>setSupplierForm({...supplierForm,phone:e.target.value})}/><Input placeholder="Email" value={supplierForm.email} onChange={e=>setSupplierForm({...supplierForm,email:e.target.value})}/><Input placeholder="Address" value={supplierForm.address} onChange={e=>setSupplierForm({...supplierForm,address:e.target.value})}/><div className="sm:col-span-2"><Button onClick={()=>void saveSupplier()}>Save supplier</Button></div></section>}<div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Supplier","Phone","Email","Address","Status"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{suppliers.map(s=><tr key={s.id}><td className="p-3 font-medium">{s.name}</td><td className="p-3">{s.phone||"—"}</td><td className="p-3">{s.email||"—"}</td><td className="p-3">{s.address||"—"}</td><td className="p-3">Active</td></tr>)}{!suppliers.length&&<tr><td colSpan={5} className="p-5 text-center text-muted-foreground">No suppliers.</td></tr>}</tbody></table></div></div>}
+  {tab==="invoices"&&<div className="space-y-3">
+   <section className="space-y-3 rounded-xl border bg-card p-4">
+    <div><h2 className="font-semibold">Record supplier invoice</h2><p className="text-xs text-muted-foreground">Invoices are checked against an approved LPO and posted GRN, then submitted to Accounting for independent approval. Payments remain in Accounting.</p></div>
+    <div className="grid gap-3 sm:grid-cols-2">
+     <Select value={invoiceForm.supplier_id} onValueChange={v=>setInvoiceForm(x=>({...x,supplier_id:v,lpo_id:"",grn_id:""}))}><SelectTrigger><SelectValue placeholder="Select supplier"/></SelectTrigger><SelectContent>{suppliers.filter(s=>s.is_active!==false).map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
+     <Select value={invoiceForm.lpo_id} onValueChange={v=>setInvoiceForm(x=>({...x,lpo_id:v,grn_id:""}))}><SelectTrigger><SelectValue placeholder="Approved LPO"/></SelectTrigger><SelectContent>{lpos.filter(l=>l.supplier_id===invoiceForm.supplier_id&&l.approval_status==="approved").map(l=><SelectItem key={l.id} value={l.id}>{l.lpo_number} · {money(l.total_amount)}</SelectItem>)}</SelectContent></Select>
+     <Select value={invoiceForm.grn_id} onValueChange={v=>setInvoiceForm(x=>({...x,grn_id:v}))}><SelectTrigger><SelectValue placeholder="Posted GRN"/></SelectTrigger><SelectContent>{grns.filter(g=>g.lpo_id===invoiceForm.lpo_id&&g.supplier_id===invoiceForm.supplier_id).map((g:any)=><SelectItem key={g.id} value={g.id}>{g.grn_number}</SelectItem>)}</SelectContent></Select>
+     <Input placeholder="Supplier invoice number *" value={invoiceForm.invoice_number} onChange={e=>setInvoiceForm(x=>({...x,invoice_number:e.target.value}))}/>
+     <Input type="date" value={invoiceForm.invoice_date} onChange={e=>setInvoiceForm(x=>({...x,invoice_date:e.target.value}))}/>
+     <Select value={invoiceForm.purchase_type} onValueChange={v=>setInvoiceForm(x=>({...x,purchase_type:v}))}><SelectTrigger><SelectValue placeholder="Purchase classification"/></SelectTrigger><SelectContent><SelectItem value="inventory">Stock / inventory</SelectItem><SelectItem value="equipment_asset">Equipment / asset</SelectItem><SelectItem value="cleaning_chemicals">Cleaning chemicals</SelectItem><SelectItem value="office_supplies">Office supplies</SelectItem><SelectItem value="service">Services / outsourced work</SelectItem><SelectItem value="repair">Repairs / maintenance</SelectItem><SelectItem value="other">Other purchase</SelectItem></SelectContent></Select>
+     <Input type="number" min="0.01" placeholder="Invoice total (KES)" value={invoiceForm.amount} onChange={e=>setInvoiceForm(x=>({...x,amount:e.target.value}))}/>
+     <Input className="sm:col-span-2" placeholder="Description (optional)" value={invoiceForm.description} onChange={e=>setInvoiceForm(x=>({...x,description:e.target.value}))}/>
     </div>
-  );
+    <Button onClick={()=>void recordSupplierInvoice()}>Submit supplier invoice to Accounting</Button>
+   </section>
+   <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Invoice","Supplier","LPO","GRN","Date","Amount","Accounting status","Payment","Document"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{supplierInvoices.map(e=><tr key={e.id}><td className="p-3 font-mono">{e.supplier_invoice_number}</td><td className="p-3">{e.suppliers?.name||"—"}</td><td className="p-3">{e.lpos?.lpo_number||"—"}</td><td className="p-3">{e.goods_received_notes?.grn_number||"—"}</td><td className="p-3">{e.supplier_invoice_date||e.date}</td><td className="p-3">{money(e.amount)}</td><td className="p-3 capitalize">{e.approval_status?.replace(/_/g," ")}</td><td className="p-3">{e.paid_at?"Paid":"Awaiting Accounting"}</td><td className="p-3"><Button size="sm" variant="secondary" onClick={()=>setViewInvoice(e)}><FileSearch className="mr-1 h-3.5 w-3.5"/>View document</Button></td></tr>)}{!supplierInvoices.length&&<tr><td colSpan={9} className="p-5 text-center text-muted-foreground">No supplier invoices recorded.</td></tr>}</tbody></table></div>
+  </div>}
+  {tab==="budgets"&&<div className="space-y-3"><Button size="sm" onClick={()=>setShowBudget(v=>!v)}><Plus className="mr-1 h-4 w-4"/>New procurement budget</Button>{showBudget&&<section className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2"><Input placeholder="Budget name" value={budgetForm.budget_name} onChange={e=>setBudgetForm({...budgetForm,budget_name:e.target.value})}/><Input placeholder="Department" value={budgetForm.department} onChange={e=>setBudgetForm({...budgetForm,department:e.target.value})}/><Input type="date" value={budgetForm.period_start} onChange={e=>setBudgetForm({...budgetForm,period_start:e.target.value})}/><Input type="date" value={budgetForm.period_end} onChange={e=>setBudgetForm({...budgetForm,period_end:e.target.value})}/><Input type="number" min="0" placeholder="Budget amount (KES)" value={budgetForm.budget_amount} onChange={e=>setBudgetForm({...budgetForm,budget_amount:e.target.value})}/><Textarea placeholder="Notes" value={budgetForm.notes} onChange={e=>setBudgetForm({...budgetForm,notes:e.target.value})}/><div className="sm:col-span-2"><Button onClick={()=>void saveBudget()}>Save budget</Button></div></section>}<div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full text-sm"><thead className="bg-muted/50"><tr>{["Budget","Department","Period","Amount","Status"].map(x=><th key={x} className="p-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y">{budgets.map(b=><tr key={b.id}><td className="p-3">{b.budget_name}</td><td className="p-3">{b.department||"—"}</td><td className="p-3">{b.period_start} – {b.period_end}</td><td className="p-3">{money(b.budget_amount)}</td><td className="p-3 capitalize">{b.status}</td></tr>)}{!budgets.length&&<tr><td colSpan={5} className="p-5 text-center text-muted-foreground">No procurement budgets.</td></tr>}</tbody></table></div></div>}
+ </div>;
 };
-
 export default AdminProcurement;

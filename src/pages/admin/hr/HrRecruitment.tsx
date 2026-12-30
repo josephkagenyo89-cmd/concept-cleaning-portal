@@ -9,6 +9,8 @@ import { BriefcaseBusiness, Plus, Search, Users, Eye, FileDown, X, CheckCircle2,
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import HrSubNav from '@/components/hr/HrSubNav';
+import { useAuth } from '@/contexts/AuthContext';
+import { useErpDraftAutosave } from '@/hooks/useErpDraftAutosave';
 
 const db = supabase as any;
 const statuses = ['received','under_review','shortlisted','interview','selected','rejected','withdrawn'];
@@ -21,13 +23,16 @@ type Application = { id:string; application_number:string; vacancy_id:string; ap
 const emptyJob = { title:'', location:'Nairobi, Kenya', employment_type:'full_time', workplace_type:'on_site', summary:'', description:'', responsibilities:'', requirements:'', benefits:'', experience_required:'', education_required:'', salary_range:'', openings:'1', closes_at:'' };
 
 export default function HrRecruitment() {
+  const { user } = useAuth();
+  const jobDraft = useErpDraftAutosave(user?.id, 'hr-vacancy-editor', emptyJob);
+  const job = jobDraft.value;
+  const setJob = (value: typeof emptyJob) => jobDraft.setValue(value);
   const [tab,setTab] = useState<'vacancies'|'applications'>('vacancies');
   const [vacancies,setVacancies] = useState<Vacancy[]>([]);
   const [applications,setApplications] = useState<Application[]>([]);
   const [loading,setLoading] = useState(true);
   const [showForm,setShowForm] = useState(false);
   const [editing,setEditing] = useState<Vacancy|null>(null);
-  const [job,setJob] = useState(emptyJob);
   const [saving,setSaving] = useState(false);
   const [search,setSearch] = useState('');
   const [filter,setFilter] = useState('all');
@@ -80,7 +85,7 @@ export default function HrRecruitment() {
     setSaving(false);
     if(result.error){toast.error(result.error.message);return;}
     toast.success(editing?'Vacancy updated':'Vacancy created as draft');
-    setShowForm(false); load();
+    setShowForm(false); jobDraft.clearDraft(); load();
   };
 
   const setVacancyStatus = async (v:Vacancy,status:string) => {
@@ -130,6 +135,8 @@ export default function HrRecruitment() {
       <Card className="w-full max-w-3xl my-5 p-5 sm:p-7">
         <div className="flex items-center justify-between mb-5"><div><h2 className="text-xl font-bold">{editing?'Edit vacancy':'Create vacancy'}</h2><p className="text-sm text-muted-foreground">New vacancies are saved as drafts until published.</p></div><Button size="icon" variant="ghost" onClick={()=>setShowForm(false)}><X className="h-4 w-4"/></Button></div>
         <form onSubmit={saveJob} className="space-y-4">
+          {jobDraft.hasRecovery && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900"><span>Recovered an unfinished vacancy draft on this device. Changes are saved automatically ({jobDraft.saveState === 'saving' ? 'saving…' : 'saved'}).</span><Button type="button" size="sm" variant="outline" onClick={() => jobDraft.discardRecovery()}>Discard recovery</Button></div>}
+          {!jobDraft.hasRecovery && <p className="mb-3 text-xs text-muted-foreground">Vacancy form autosave is active on this device.</p>}
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="text-sm font-medium">Job title *<Input required className="mt-1" value={job.title} onChange={e=>setJob({...job,title:e.target.value})}/></label>
             <label className="text-sm font-medium">Location<Input className="mt-1" value={job.location} onChange={e=>setJob({...job,location:e.target.value})}/></label>

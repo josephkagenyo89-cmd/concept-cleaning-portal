@@ -10,11 +10,14 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { formatDiscountLabel } from '@/lib/discounts';
+import { useNavigate } from 'react-router-dom';
+import { Eye } from 'lucide-react';
 
 type Decision = 'approve' | 'reject';
 
 export default function AdminDiscountApprovals() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -50,15 +53,11 @@ export default function AdminDiscountApprovals() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase
-      .from('bookings')
-      .update({
-        discount_approval_status: decision === 'approve' ? 'approved' : 'rejected',
-        discount_approved_by: user?.id,
-        discount_approved_at: new Date().toISOString(),
-        discount_approval_comment: comment.trim(),
-      } as any)
-      .eq('id', active.id);
+    const { error } = await (supabase as any).rpc('decide_booking_discount_approval', {
+      p_booking_id: active.id,
+      p_decision: decision === 'approve' ? 'approved' : 'rejected',
+      p_comment: comment.trim(),
+    });
     setSubmitting(false);
     if (error) {
       toast({ title: 'Failed', description: error.message, variant: 'destructive' });
@@ -112,7 +111,7 @@ export default function AdminDiscountApprovals() {
               <p className="text-xs text-muted-foreground">
                 Requested by {b.created_by_name} on {format(new Date(b.discount_requested_at || b.created_at), 'PPP p')}
               </p>
-              <div className="flex gap-2 pt-2">
+              <div className="flex flex-wrap gap-2 pt-2"><Button size="sm" variant="secondary" onClick={() => navigate(`/admin/bookings/${b.id}`)}><Eye className="mr-1 h-4 w-4"/>View full booking document</Button>
                 <Button size="sm" onClick={() => openDialog(b, 'approve')}>Approve Discount</Button>
                 <Button size="sm" variant="outline" onClick={() => openDialog(b, 'reject')}>Reject Discount</Button>
               </div>

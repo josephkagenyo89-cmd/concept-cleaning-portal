@@ -22,6 +22,7 @@ import ErpInvoices from '@/pages/admin/ErpInvoices';
 import ErpIncome from '@/pages/admin/ErpIncome';
 import ErpExpenses from '@/pages/admin/ErpExpenses';
 import { buildAccountingPdf, downloadAccountingPdfBlob } from '@/lib/accountingPdf';
+import ErpRecordDetailsDialog from '@/components/admin/ErpRecordDetailsDialog';
 
 type Row = Record<string, any>;
 const db = (table: string) => (supabase as any).from(table);
@@ -215,6 +216,7 @@ export default function AccountingFinance() {
   const [toDate, setToDate] = useState(today);
   const [reportType, setReportType] = useState('trial_balance');
   const [approvalTarget, setApprovalTarget] = useState<Row | null>(null);
+  const [viewApproval, setViewApproval] = useState<Row | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<{ url: string; blob: Blob; title: string } | null>(null);
@@ -391,6 +393,7 @@ export default function AccountingFinance() {
             journal: 'journal_entries', petty_cash: 'petty_cash_transactions', payroll: 'payroll_runs',
             asset: 'accounting_fixed_assets', budget: 'accounting_budgets',
             bank_reconciliation: 'accounting_bank_reconciliations',
+            depreciation: 'accounting_asset_depreciation',
           };
           const table = sourceTable[approval.entity_type];
           if (!table) return { ...approval, detail: null };
@@ -854,9 +857,9 @@ export default function AccountingFinance() {
 
       {!loading && section === 'accounts-payable' && (
         <>
-          <Card><CardHeader><CardTitle className="text-base">Approved expenses awaiting payment</CardTitle></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Supplier / Category</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Payment Status</TableHead><TableHead></TableHead></TableRow></TableHeader><TableBody>
-            {(data.expenses || []).filter((e: Row) => e.approval_status === 'approved').map((e: Row) => <TableRow key={e.id}><TableCell>{dateLabel(e.date)}</TableCell><TableCell>{e.supplier_name || e.category}</TableCell><TableCell>{e.description || '—'}</TableCell><TableCell className="text-right">{kes(e.amount)}</TableCell><TableCell><Badge variant={e.paid_at ? 'default' : 'secondary'}>{e.paid_at ? 'Paid' : 'Unpaid'}</Badge></TableCell><TableCell>{!e.paid_at && <Button size="sm" onClick={() => setPayExpense(e)}>Record payment</Button>}</TableCell></TableRow>)}
-            {!(data.expenses || []).filter((e: Row) => e.approval_status === 'approved').length && <TableRow><TableCell colSpan={6}><Empty>No approved expenses awaiting payment.</Empty></TableCell></TableRow>}
+          <Card><CardHeader><CardTitle className="text-base">Approved expenses awaiting payment</CardTitle></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Supplier / Category</TableHead><TableHead>Supplier invoice</TableHead><TableHead>LPO / GRN</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Payment Status</TableHead><TableHead></TableHead></TableRow></TableHeader><TableBody>
+            {(data.expenses || []).filter((e: Row) => e.approval_status === 'approved').map((e: Row) => <TableRow key={e.id}><TableCell>{dateLabel(e.date)}</TableCell><TableCell>{e.supplier_name || e.category}</TableCell><TableCell>{e.supplier_invoice_number || '—'}{e.supplier_invoice_date && <div className="text-xs text-muted-foreground">{dateLabel(e.supplier_invoice_date)}</div>}</TableCell><TableCell>{e.lpo_id ? <span className="text-xs">LPO linked</span> : '—'}{e.grn_id && <div className="text-xs text-muted-foreground">GRN matched</div>}</TableCell><TableCell>{e.description || '—'}</TableCell><TableCell className="text-right">{kes(e.amount)}</TableCell><TableCell><Badge variant={e.paid_at ? 'default' : 'secondary'}>{e.paid_at ? 'Paid' : 'Unpaid'}</Badge></TableCell><TableCell>{!e.paid_at && <Button size="sm" onClick={() => setPayExpense(e)}>Record payment</Button>}</TableCell></TableRow>)}
+            {!(data.expenses || []).filter((e: Row) => e.approval_status === 'approved').length && <TableRow><TableCell colSpan={8}><Empty>No approved expenses awaiting payment.</Empty></TableCell></TableRow>}
           </TableBody></Table></div></CardContent></Card>
           <Card><CardHeader><CardTitle className="text-base">Payroll liabilities</CardTitle></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Payroll</TableHead><TableHead>Period</TableHead><TableHead className="text-right">Net Pay</TableHead><TableHead>Status</TableHead><TableHead>Reference</TableHead></TableRow></TableHeader><TableBody>{(data.payroll || []).map((p: Row) => <TableRow key={p.id}><TableCell>{p.payroll_code}</TableCell><TableCell>{p.period_month}/{p.period_year}</TableCell><TableCell className="text-right">{kes(p.total_net)}</TableCell><TableCell><Badge variant="secondary">{p.status}</Badge></TableCell><TableCell>{p.payment_reference || '—'}</TableCell></TableRow>)}</TableBody></Table></div></CardContent></Card>
         </>
@@ -927,7 +930,8 @@ export default function AccountingFinance() {
             const d = a.detail || {};
             const summary = d.amount != null ? kes(d.amount) : d.total_net != null ? kes(d.total_net) : d.name || d.description || d.invoice_number || d.payroll_code || '—';
             const submittedByMe = a.submitted_by && a.submitted_by === user?.id;
-            return <TableRow key={a.id}><TableCell><Badge variant="secondary" className="capitalize">{a.entity_type.replace(/_/g,' ')}</Badge></TableCell><TableCell className="font-mono text-xs">{a.entity_id.slice(0,8)}</TableCell><TableCell>{dateLabel(a.submitted_at)}</TableCell><TableCell className="font-mono text-xs">{a.submitted_by ? a.submitted_by.slice(0,8) : 'Legacy record'}</TableCell><TableCell>{summary}</TableCell><TableCell className="text-right"><div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={busy || submittedByMe} onClick={() => approve(a,'approved')}><CheckCircle2 className="mr-1 h-3 w-3" />Approve</Button><Button size="sm" variant="destructive" disabled={busy || submittedByMe} onClick={() => setApprovalTarget(a)}><XCircle className="mr-1 h-3 w-3" />Reject</Button></div>{submittedByMe && <p className="mt-1 text-[10px] text-muted-foreground">Another user must review</p>}</TableCell></TableRow>;
+            const selfApprovalBlocked = submittedByMe && !isSuperAdmin;
+            return <TableRow key={a.id}><TableCell><Badge variant="secondary" className="capitalize">{a.entity_type.replace(/_/g,' ')}</Badge></TableCell><TableCell className="font-mono text-xs">{a.entity_id.slice(0,8)}</TableCell><TableCell>{dateLabel(a.submitted_at)}</TableCell><TableCell className="font-mono text-xs">{a.submitted_by ? a.submitted_by.slice(0,8) : 'Legacy record'}</TableCell><TableCell>{summary}</TableCell><TableCell className="text-right"><div className="flex justify-end gap-2"><Button size="sm" variant="secondary" disabled={busy} onClick={() => setViewApproval(a)}><Eye className="mr-1 h-3 w-3" />View document</Button><Button size="sm" variant="outline" disabled={busy || selfApprovalBlocked} onClick={() => approve(a,'approved')}><CheckCircle2 className="mr-1 h-3 w-3" />Approve</Button><Button size="sm" variant="destructive" disabled={busy || selfApprovalBlocked} onClick={() => setApprovalTarget(a)}><XCircle className="mr-1 h-3 w-3" />Reject</Button></div>{selfApprovalBlocked && <p className="mt-1 text-[10px] text-muted-foreground">Another authorised reviewer must review</p>}</TableCell></TableRow>;
           })}
           {!(data.approvals || []).length && <TableRow><TableCell colSpan={6}><Empty>No pending accounting approvals.</Empty></TableCell></TableRow>}
         </TableBody></Table></div></CardContent></Card>
@@ -1036,6 +1040,23 @@ export default function AccountingFinance() {
         <div><Label>Description</Label><Textarea value={accountForm.description} onChange={(e) => setAccountForm((f) => ({ ...f, description: e.target.value }))} /></div>
       </div><DialogFooter><Button variant="outline" onClick={() => setAccountOpen(false)}>Cancel</Button><Button onClick={addAccount}>Add account</Button></DialogFooter></DialogContent></Dialog>
 
+      <ErpRecordDetailsDialog
+        open={!!viewApproval}
+        onOpenChange={(open) => !open && setViewApproval(null)}
+        title={viewApproval ? `${String(viewApproval.entity_type || 'Accounting').replace(/_/g, ' ')} approval document` : 'Approval document'}
+        reference={viewApproval?.detail?.reference || viewApproval?.detail?.invoice_number || viewApproval?.detail?.entry_number || viewApproval?.entity_id}
+        status={viewApproval?.detail?.status || 'pending_approval'}
+        sections={viewApproval ? [
+          { title: 'Approval request', fields: [
+            { label: 'Document type', value: String(viewApproval.entity_type || '').replace(/_/g, ' ') },
+            { label: 'Document ID', value: viewApproval.entity_id },
+            { label: 'Submitted by', value: viewApproval.submitted_by || 'Legacy record' },
+            { label: 'Submitted on', value: dateLabel(viewApproval.submitted_at) },
+            { label: 'Approval status', value: viewApproval.status },
+          ]},
+          { title: 'Document details', fields: Object.entries(viewApproval.detail || {}).filter(([key, value]) => value !== null && value !== undefined && typeof value !== 'object').map(([key, value]) => ({ label: key.replace(/_/g, ' '), value: String(value) })) }
+        ] : []}
+      />
       {/* Rejection reason */}
       <Dialog open={!!approvalTarget} onOpenChange={(open) => !open && setApprovalTarget(null)}><DialogContent><DialogHeader><DialogTitle>Reject accounting submission</DialogTitle></DialogHeader><div><Label>Reason for rejection *</Label><Textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="Explain what needs correction before resubmission." /></div><DialogFooter><Button variant="outline" onClick={() => setApprovalTarget(null)}>Cancel</Button><Button variant="destructive" disabled={!rejectReason.trim() || busy} onClick={() => approvalTarget && approve(approvalTarget,'rejected',rejectReason)}>Reject submission</Button></DialogFooter></DialogContent></Dialog>
       <Dialog open={!!pdfPreview} onOpenChange={(open) => !open && setPdfPreview(null)}>

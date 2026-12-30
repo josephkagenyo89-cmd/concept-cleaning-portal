@@ -16,6 +16,9 @@ type ApprovalCounts = {
   payouts: number;
   profileEdits: number;
   guestRequests: number | null;
+  requisitions: number;
+  contracts: number;
+  lpos: number;
 };
 
 const initialCounts: ApprovalCounts = {
@@ -25,6 +28,9 @@ const initialCounts: ApprovalCounts = {
   payouts: 0,
   profileEdits: 0,
   guestRequests: null,
+  requisitions: 0,
+  contracts: 0,
+  lpos: 0,
 };
 
 export default function AdminApprovalCentre() {
@@ -45,7 +51,7 @@ export default function AdminApprovalCentre() {
     setGuestRequestError(null);
 
     try {
-      const [invoices, income, discounts, payouts, guestRequests] = await Promise.all([
+      const [invoices, income, discounts, payouts, guestRequests, requisitions, contracts, lpos] = await Promise.all([
         supabase.from('invoices').select('id', { count: 'exact', head: true })
           .eq('payment_status', 'pending_approval'),
         isSuperAdmin
@@ -58,13 +64,19 @@ export default function AdminApprovalCentre() {
           .eq('status', 'pending'),
         supabase.from('guest_service_requests').select('id', { count: 'exact', head: true })
           .in('status', ['pending', 'under_review']),
+        supabase.from('purchase_requisitions').select('id', { count: 'exact', head: true })
+          .in('status', ['pending', 'draft']),
+        supabase.from('service_contracts').select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'pending_approval'),
+        supabase.from('lpos').select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'pending'),
       ]);
 
       if (guestRequests.error) {
         setGuestRequestError(guestRequests.error.message);
       }
 
-      const queueErrors = [invoices, income, discounts, payouts]
+      const queueErrors = [invoices, income, discounts, payouts, requisitions, contracts, lpos]
         .filter(result => result.error)
         .map(result => result.error!.message);
 
@@ -122,6 +134,9 @@ export default function AdminApprovalCentre() {
         payouts: payouts.count ?? 0,
         profileEdits: profileEditCount,
         guestRequests: guestRequests.error ? null : guestRequests.count ?? 0,
+        requisitions: requisitions.count ?? 0,
+        contracts: contracts.count ?? 0,
+        lpos: lpos.count ?? 0,
       });
     } catch (error) {
       console.error('Could not load approval counts:', error);
@@ -174,6 +189,33 @@ export default function AdminApprovalCentre() {
       count: counts.payouts,
       to: '/admin/payouts',
       icon: CreditCard,
+      visible: true,
+    },
+    {
+      key: 'requisitions',
+      title: 'Purchase Requisitions',
+      description: 'Purchase requests awaiting approval before sourcing and ordering.',
+      count: counts.requisitions,
+      to: '/admin/procurement',
+      icon: ClipboardCheck,
+      visible: true,
+    },
+    {
+      key: 'lpos',
+      title: 'Purchase Order Approvals',
+      description: 'Local purchase orders awaiting approval before supplier commitment.',
+      count: counts.lpos,
+      to: '/admin/procurement',
+      icon: FileCheck,
+      visible: true,
+    },
+    {
+      key: 'contracts',
+      title: 'Commercial Contracts',
+      description: 'Commercial service agreements awaiting approval.',
+      count: counts.contracts,
+      to: '/admin/commercial-contracts',
+      icon: FileCheck,
       visible: true,
     },
     {

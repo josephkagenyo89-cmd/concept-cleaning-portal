@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Building2, CalendarDays, CheckCircle2, FileText, Plus, RefreshCw, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { useErpDraftAutosave } from '@/hooks/useErpDraftAutosave';
 
 type Row = Record<string, any>;
 const db = (table: string) => (supabase as any).from(table);
@@ -45,7 +46,9 @@ export default function CommercialContracts() {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [visitOpen, setVisitOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
-  const [contractForm, setContractForm] = useState(emptyContract);
+  const contractDraft = useErpDraftAutosave(user?.id, 'commercial-contract-create', emptyContract);
+  const contractForm = contractDraft.value;
+  const setContractForm = contractDraft.setValue;
   const [siteForm, setSiteForm] = useState({ site_name: '', address: '', contact_name: '', contact_phone: '', area_sqm: '', notes: '' });
   const [scheduleForm, setScheduleForm] = useState({ site_id: '', service_description: '', frequency: '', interval_count: '1', visits_per_cycle: '1', weekday: '', preferred_time: '', start_date: '', end_date: '', notes: '' });
   const [visitForm, setVisitForm] = useState({ site_id: '', schedule_id: '', booking_id: '', pest_job_id: '', scheduled_date: today, fixed_staff_cost: '', supplies_cost: '', transport_cost: '', equipment_cost: '', other_cost: '', notes: '' });
@@ -142,7 +145,7 @@ export default function CommercialContracts() {
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success('Contract submitted for independent approval');
-    setContractOpen(false); setContractForm(emptyContract); await loadContracts();
+    setContractOpen(false); contractDraft.clearDraft(); await loadContracts();
   };
 
   const addSite = async () => {
@@ -289,7 +292,7 @@ export default function CommercialContracts() {
         </div>
       </div>
 
-      <Dialog open={contractOpen} onOpenChange={setContractOpen}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Create commercial service contract</DialogTitle></DialogHeader><div className="grid gap-3 sm:grid-cols-2">
+      <Dialog open={contractOpen} onOpenChange={setContractOpen}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Create commercial service contract</DialogTitle></DialogHeader><div className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">{contractDraft.hasRecovery ? 'Recovered unfinished contract draft. ' : 'Unfinished contract details are saved automatically on this device. '}{contractDraft.saveState === 'saving' ? 'Saving…' : contractDraft.saveState === 'saved' ? 'Saved.' : ''}{contractDraft.hasRecovery && <Button type="button" variant="link" size="sm" className="h-auto p-0 ml-2" onClick={contractDraft.discardRecovery}>Discard draft</Button>}</div><div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><Label>Existing company client</Label><Select value={contractForm.client_id} onValueChange={(value) => { const item = clients.find((entry) => entry.id === value); setContractForm((form) => ({ ...form, client_id: value, company_legal_name: item?.full_name || form.company_legal_name, billing_email: item?.email || form.billing_email, billing_phone: item?.phone || form.billing_phone })); }}><SelectTrigger><SelectValue placeholder="Select company client from CRM" /></SelectTrigger><SelectContent>{clients.map((item) => <SelectItem key={item.id} value={item.id}>{item.full_name} · {item.phone}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>Company legal name</Label><Input value={contractForm.company_legal_name} onChange={(e) => setContractForm((f) => ({ ...f, company_legal_name: e.target.value }))} /></div>
         <div><Label>Company registration number</Label><Input value={contractForm.company_registration_number} onChange={(e) => setContractForm((f) => ({ ...f, company_registration_number: e.target.value }))} /></div>

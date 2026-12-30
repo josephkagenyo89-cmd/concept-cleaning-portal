@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 
 type AccountRequest = {
@@ -56,6 +57,7 @@ export default function AdminCustomerAccountVerification() {
   const [savingId, setSavingId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [selectedRequest, setSelectedRequest] = useState<AccountRequest | null>(null);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -200,6 +202,7 @@ export default function AdminCustomerAccountVerification() {
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">{request.email || "No email"} · {request.phone}</p>
                       <p className="mt-1 break-all text-xs text-muted-foreground">Account ID: {request.user_id} · Submitted {new Date(request.created_at).toLocaleString()}</p>
+                      <Button size="sm" variant="outline" className="mt-2" onClick={() => setSelectedRequest(request)}>View full request</Button>
                     </div>
                     {request.reviewed_at && <p className="text-xs text-muted-foreground">Reviewed {new Date(request.reviewed_at).toLocaleString()}</p>}
                   </div>
@@ -244,6 +247,19 @@ export default function AdminCustomerAccountVerification() {
           })}
         </div>
       )}
+      <Dialog open={!!selectedRequest} onOpenChange={(open) => !open && setSelectedRequest(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader><DialogTitle>Customer account verification document</DialogTitle></DialogHeader>
+          {selectedRequest && <div className="grid gap-3 text-sm sm:grid-cols-2">
+            <p><strong>Customer name:</strong> {selectedRequest.full_name}</p><p><strong>Phone:</strong> {selectedRequest.phone}</p>
+            <p><strong>Email:</strong> {selectedRequest.email || "Not supplied"}</p><p><strong>Request status:</strong> {selectedRequest.status}</p>
+            <p><strong>Submitted:</strong> {new Date(selectedRequest.created_at).toLocaleString()}</p><p><strong>Reviewed:</strong> {selectedRequest.reviewed_at ? new Date(selectedRequest.reviewed_at).toLocaleString() : "Not reviewed"}</p>
+            <p className="sm:col-span-2 break-all"><strong>Customer account ID:</strong> <span className="font-mono text-xs">{selectedRequest.user_id}</span></p>
+            <p className="sm:col-span-2 break-all"><strong>Linked CRM client ID:</strong> <span className="font-mono text-xs">{selectedRequest.client_id || "Not linked"}</span></p>
+            <p><strong>Reviewer ID:</strong> {selectedRequest.reviewed_by || "Not reviewed"}</p><p><strong>Review notes:</strong> {selectedRequest.review_notes || "None"}</p>
+          </div>}
+        </DialogContent>
+      </Dialog>
       <p className="text-xs text-muted-foreground">Approval links the selected CRM record only after staff review. A matching phone number or email is never sufficient to approve an account automatically.</p>
     </div>
   );
