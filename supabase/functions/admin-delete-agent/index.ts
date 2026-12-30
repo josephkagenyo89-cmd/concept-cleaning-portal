@@ -140,6 +140,17 @@ Deno.serve(async (req) => {
     }, 409);
   }
 
+  // This project does not define foreign keys from agent profile/role rows to auth.users.
+  // Clean up those identity rows explicitly after the Auth account is successfully removed.
+  const { error: roleCleanupError } = await db.from('user_roles').delete().eq('user_id', targetId);
+  const { error: profileCleanupError } = await db.from('profiles').delete().eq('user_id', targetId);
+  if (roleCleanupError || profileCleanupError) {
+    console.error('Agent Auth account deleted, but profile cleanup failed:', {
+      roleCleanupError: roleCleanupError?.message,
+      profileCleanupError: profileCleanupError?.message,
+    });
+  }
+
   const { error: auditError } = await db.from('audit_logs').insert({
     admin_id: callerData.user.id,
     action: 'agent_permanently_deleted',
@@ -159,5 +170,6 @@ Deno.serve(async (req) => {
   return json({
     success: true,
     audit_warning: auditError ? 'The account was deleted, but the audit log could not be written.' : null,
+    cleanup_warning: roleCleanupError || profileCleanupError ? 'The Auth account was deleted, but one or more profile records require manual cleanup.' : null,
   });
 });
