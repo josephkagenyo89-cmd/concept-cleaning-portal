@@ -219,9 +219,6 @@ Deno.serve(async (req) => {
     .eq('user_id', targetId);
 
   if (targetRoleError) return json({ error: 'Unable to verify the target account role.' }, 500);
-  if (!targetRoles?.some((row) => row.role === 'agent') || targetRoles.some((row) => row.role !== 'agent')) {
-    return json({ error: 'This action is only available for accounts that have the agent role and no other role.' }, 403);
-  }
 
   const { data: profile, error: profileError } = await db
     .from('profiles')
@@ -231,6 +228,15 @@ Deno.serve(async (req) => {
 
   if (profileError) return json({ error: 'Unable to verify the agent profile.' }, 500);
   if (!profile) return json({ error: 'The agent profile could not be found.' }, 404);
+
+  // Older agent profiles predate user_roles entries. Allow those only when they
+  // have the dedicated agent-code format and no conflicting role is assigned.
+  const hasAgentRole = targetRoles?.some((row) => row.role === 'agent') ?? false;
+  const hasConflictingRole = targetRoles?.some((row) => row.role !== 'agent') ?? false;
+  const isLegacyAgent = (targetRoles?.length ?? 0) === 0 && /^CCS-AGT-\d{5}$/.test(profile.agent_code || '');
+  if (hasConflictingRole || (!hasAgentRole && !isLegacyAgent)) {
+    return json({ error: 'This action is only available for agent accounts, not admin or unrelated accounts.' }, 403);
+  }
 
   const checks = await Promise.all(linkedRecords.map(async (reference) => {
     const { count, error } = await db

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import type { Database } from '@/integrations/supabase/types';
 
-type AgentProfile = Database['public']['Tables']['profiles']['Row'] & { cumulativeRevenue: number };
+type AgentProfile = Database['public']['Tables']['profiles']['Row'] & { cumulativeRevenue: number; role: string | null };
 
 type AgentForm = {
   full_name: string;
@@ -50,17 +50,22 @@ export default function AdminAgents() {
       return;
     }
 
-    // Preserve the existing agent listing and revenue calculation.
-    const { data: bookings } = await supabase
-      .from('bookings')
-      .select('agent_id, price')
-      .eq('status', 'completed');
+    // Keep legacy agent profiles visible, but distinguish actual agents from admin accounts.
+    const [{ data: bookings }, { data: roles }] = await Promise.all([
+      supabase.from('bookings').select('agent_id, price').eq('status', 'completed'),
+      supabase.from('user_roles').select('user_id, role'),
+    ]);
 
     const revenueMap: Record<string, number> = {};
     (bookings || []).forEach(b => {
       if (b.agent_id) revenueMap[b.agent_id] = (revenueMap[b.agent_id] || 0) + Number(b.price || 0);
     });
-    setAgents((profiles || []).map(p => ({ ...p, cumulativeRevenue: revenueMap[p.user_id] || 0 })));
+    const roleMap = new Map((roles || []).map(r => [r.user_id, r.role]));
+    setAgents((profiles || []).map(p => ({
+      ...p,
+      role: roleMap.get(p.user_id) ?? null,
+      cumulativeRevenue: revenueMap[p.user_id] || 0,
+    })));
   };
 
   useEffect(() => { void load(); }, []);
@@ -107,7 +112,11 @@ export default function AdminAgents() {
       return;
     }
 
-    toast({ title: 'Agent permanently deleted', description: `${agent.full_name || 'The agent'} no longer has an account.` });
+    const warnings = [data?.audit_warning, data?.cleanup_warning].filter((message): message is string => typeof message === 'string' && message.length > 0);
+    toast({
+      title: warnings.length ? 'Agent deleted — review warning' : 'Agent permanently deleted',
+      description: warnings.join(' ') || `${agent.full_name || 'The agent'} no longer has an account.`,
+    });
     void load();
   };
 
@@ -238,7 +247,7 @@ export default function AdminAgents() {
                 </div>
                 <p className="text-xs text-muted-foreground mb-2">Revenue: Ksh {a.cumulativeRevenue.toLocaleString()}</p>
                 <div className="flex flex-wrap gap-2">
-                  {isSuperAdmin && (
+                  {isSuperAdmin && (a.role === 'agent' || (!a.role && /^CCS-AGT-\d{5}$/.test(a.agent_code || ''))) && (
                     <Button
                       size="sm"
                       variant="outline"
