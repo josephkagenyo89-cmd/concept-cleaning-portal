@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     return json({ error: 'Enter a valid email address.' }, 400);
   }
 
-  const redirectTo = 'https://admin.conceptcleaningservices.co.ke/reset-password';
+  const redirectTo = 'https://concept-cleaning-portal.vercel.app/reset-password';
   const { data: inviteData, error: inviteError } = await db.auth.admin.inviteUserByEmail(email, {
     data: { full_name: fullName, phone, town_estate: townEstate, mpesa_number: mpesaNumber },
     redirectTo,
