@@ -83,7 +83,7 @@ export default function PendingProfileEdits() {
       return;
     }
 
-    if (action === 'approve' && request.user_id === user.id) {
+    if (action === 'approve' && request.user_id === user.id && !isSuperAdmin) {
       toast({ title: 'Approval blocked', description: 'You cannot approve your own profile edit.', variant: 'destructive' });
       return;
     }
