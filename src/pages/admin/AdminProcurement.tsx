@@ -119,7 +119,7 @@ const AdminProcurement = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">Procurement</h2>
+        <div><h1 className="text-xl font-bold">Procurement & Supply Chain</h1><p className="mt-1 text-sm text-muted-foreground">Manage suppliers, purchasing, purchase approvals and the supply of materials into Concept Cleaning stores.</p></div>
         <div className="flex gap-2">
           <Button size="sm" variant={tab === "lpos" ? "default" : "outline"} onClick={() => setTab("lpos")}>LPOs</Button>
           <Button size="sm" variant={tab === "suppliers" ? "default" : "outline"} onClick={() => setTab("suppliers")}>
