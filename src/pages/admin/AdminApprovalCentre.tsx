@@ -15,7 +15,9 @@ type ApprovalCounts = {
   discounts: number;
   payouts: number;
   profileEdits: number;
-  guestRequests: number | null;\n  requisitions: number;\n  contracts: number;
+  guestRequests: number | null;
+  requisitions: number;
+  contracts: number;
 };
 
 const initialCounts: ApprovalCounts = {
@@ -24,7 +26,9 @@ const initialCounts: ApprovalCounts = {
   discounts: 0,
   payouts: 0,
   profileEdits: 0,
-  guestRequests: null,\n  requisitions: 0,\n  contracts: 0,
+  guestRequests: null,
+  requisitions: 0,
+  contracts: 0,
 };
 
 export default function AdminApprovalCentre() {
@@ -58,6 +62,10 @@ export default function AdminApprovalCentre() {
           .eq('status', 'pending'),
         supabase.from('guest_service_requests').select('id', { count: 'exact', head: true })
           .in('status', ['pending', 'under_review']),
+        supabase.from('purchase_requisitions').select('id', { count: 'exact', head: true })
+          .in('status', ['pending', 'draft']),
+        supabase.from('service_contracts').select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'pending_approval'),
       ]);
 
       if (guestRequests.error) {
@@ -121,7 +129,9 @@ export default function AdminApprovalCentre() {
         discounts: discounts.count ?? 0,
         payouts: payouts.count ?? 0,
         profileEdits: profileEditCount,
-        guestRequests: guestRequests.error ? null : guestRequests.count ?? 0,\n        requisitions: requisitions.count ?? 0,\n        contracts: contracts.count ?? 0,
+        guestRequests: guestRequests.error ? null : guestRequests.count ?? 0,
+        requisitions: requisitions.count ?? 0,
+        contracts: contracts.count ?? 0,
       });
     } catch (error) {
       console.error('Could not load approval counts:', error);
@@ -177,7 +187,25 @@ export default function AdminApprovalCentre() {
       visible: true,
     },
     {
-      key: 'requisitions',\n      title: 'Purchase Requisitions',\n      description: 'Purchase requests awaiting approval before sourcing and ordering.',\n      count: counts.requisitions,\n      to: '/admin/procurement',\n      icon: ClipboardCheck,\n      visible: true,\n    },\n    {\n      key: 'contracts',\n      title: 'Commercial Contracts',\n      description: 'Commercial service agreements awaiting approval.',\n      count: counts.contracts,\n      to: '/admin/commercial-contracts',\n      icon: FileCheck,\n      visible: true,\n    },\n    {\n      key: 'guestRequests',
+      key: 'requisitions',
+      title: 'Purchase Requisitions',
+      description: 'Purchase requests awaiting approval before sourcing and ordering.',
+      count: counts.requisitions,
+      to: '/admin/procurement',
+      icon: ClipboardCheck,
+      visible: true,
+    },
+    {
+      key: 'contracts',
+      title: 'Commercial Contracts',
+      description: 'Commercial service agreements awaiting approval.',
+      count: counts.contracts,
+      to: '/admin/commercial-contracts',
+      icon: FileCheck,
+      visible: true,
+    },
+    {
+      key: 'guestRequests',
       title: 'Guest Service Requests',
       description: 'New and under-review guest enquiries awaiting admin review.',
       count: counts.guestRequests,
