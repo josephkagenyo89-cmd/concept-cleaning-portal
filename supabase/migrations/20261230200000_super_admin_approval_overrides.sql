@@ -252,6 +252,21 @@ BEGIN
   WHERE id=p_approval_id
   RETURNING * INTO a;
 
+  INSERT INTO public.audit_logs(admin_id, action, target_type, target_id, details)
+  VALUES (
+    auth.uid(),
+    CASE WHEN p_decision='approved' THEN 'accounting_document_approved' ELSE 'accounting_document_rejected' END,
+    a.entity_type,
+    a.entity_id,
+    jsonb_build_object(
+      'approval_id', p_approval_id,
+      'decision', p_decision,
+      'reason', note_text,
+      'submitted_by', a.submitted_by,
+      'super_admin_override', v_super_admin AND a.submitted_by=auth.uid()
+    )
+  );
+
   RETURN a;
 END;
 $$;
