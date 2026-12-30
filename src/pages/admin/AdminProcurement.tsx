@@ -38,7 +38,8 @@ const AdminProcurement = () => {
  const [supplierForm,setSupplierForm]=useState<ProcurementSupplierForm>({name:"",phone:"",email:"",address:""});
  const [lpoForm,setLpoForm]=useState<ProcurementLpoForm>({supplier_id:"",items:[{description:"",qty:1,unit_price:0}],notes:""});
  const [quoteForm,setQuoteForm]=useState({rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""});
- const [showQuote,setShowQuote]=useState(false);\n const [quoteLines,setQuoteLines]=useState<ReqLine[]>([{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}]);
+ const [showQuote,setShowQuote]=useState(false);
+ const [quoteLines,setQuoteLines]=useState<ReqLine[]>([{description:"",quantity:1,unit:"piece",estimated_unit_cost:0}]);
  const [convertingReq,setConvertingReq]=useState<string|null>(null);
  const [conversionSupplier,setConversionSupplier]=useState("");
  const [conversionQuote,setConversionQuote]=useState("");
