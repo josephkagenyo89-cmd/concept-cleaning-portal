@@ -44,7 +44,7 @@ const AdminProcurement = () => {
    supabase.from("suppliers" as any).select("*").order("name"),
    supabase.from("purchase_requisitions" as any).select("*, purchase_requisition_lines(*)").order("created_at",{ascending:false}),
    supabase.from("procurement_rfqs" as any).select("*, purchase_requisitions(requisition_number), procurement_supplier_quotes(id,total_amount,status,suppliers(name))").order("created_at",{ascending:false}),
-   supabase.from("procurement_supplier_quotes" as any).select("*, suppliers(name), procurement_rfqs(rfq_number,title,requisition_id)").order("created_at",{ascending:false}),
+   supabase.from("procurement_supplier_quotes" as any).select("*, suppliers(id,name), procurement_rfqs(rfq_number,title,requisition_id)").order("created_at",{ascending:false}),
    supabase.from("procurement_budgets" as any).select("*").order("period_start",{ascending:false})
   ]);
   const err=[l,s,r,f,q,b].find(x=>x.error)?.error;
