@@ -725,8 +725,11 @@ export default function AccountingFinance() {
       ['Unposted approved income records', String(unpostedSourceSummary.incomeCount), kes(unpostedSourceSummary.incomeAmount)],
       ['Unposted approved expenses', String(unpostedSourceSummary.expenseCount), kes(unpostedSourceSummary.expenseAmount)],
       ['Unposted approved payroll runs', String(unpostedSourceSummary.payrollCount), 'Runs'],
+      ...businessSummary.paymentMethods.map(([method, amount]: any) => ['Payments by method · ' + method, kes(Number(amount)), 'Approved receipts']),
+      ...businessSummary.expenseCategories.map(([category, amount]: any) => ['Expenses by category · ' + category, kes(Number(amount)), 'Approved expenses']),
+      ...reportRows.map((row: Row) => ['Ledger account · ' + row.code + ' ' + row.name, kes(row.balance), row.account_type]),
     ],
-    ['Payments received and approved expenses are source-record totals, not audited profit or cash-balance calculations. Ledger figures include posted journals only.'],
+    ['Payments received and approved expenses are source-record totals, not audited profit or cash-balance calculations. Unpaid invoice figure is invoice face value, not an exact outstanding balance. Ledger figures include posted journals only.'],
     mode
   );
   const exportLedger = (mode: 'view' | 'download' = 'download') => exportRows('General Ledger', ['Entry No.', 'Date', 'Description', 'Status', 'Approval'], (data.entries || []).map((r: Row) => [String(r.entry_number), dateLabel(r.entry_date), r.description, r.status, r.approval_status]), undefined, mode);
@@ -876,7 +879,7 @@ export default function AccountingFinance() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Stat label="Payments received" value={kes(businessSummary.receiptsTotal)} icon={TrendingUp} note={businessSummary.receipts.length + ' approved records'} />
               <Stat label="Invoices issued" value={kes(businessSummary.invoicesTotal)} icon={FileText} note={businessSummary.invoices.length + ' invoices'} />
-              <Stat label="Unpaid / part-paid invoices" value={kes(businessSummary.unpaidInvoiceFaceValue)} icon={Clock} note={businessSummary.unpaidInvoiceCount + ' invoices · face value, not balance due'} />
+              <Stat label="Unpaid / part-paid invoices" value={kes(businessSummary.unpaidInvoiceFaceValue)} icon={CalendarDays} note={businessSummary.unpaidInvoiceCount + ' invoices · face value, not balance due'} />
               <Stat label="Approved expenses" value={kes(businessSummary.expensesTotal)} icon={TrendingDown} note={businessSummary.expenses.length + ' approved records'} />
             </div>
           </div>
