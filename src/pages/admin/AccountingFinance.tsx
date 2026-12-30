@@ -271,12 +271,14 @@ export default function AccountingFinance() {
     const result: Row = {};
     try {
       if (section === 'overview') {
-        const [entries, accounts, approvals, invoices, expenses] = await Promise.all([
-          db('journal_entries').select('id,entry_date,period_id,description').eq('status', 'posted').gte('entry_date', fromDate).lte('entry_date', toDate).order('entry_date', { ascending: false }).limit(5000),
+        const [entries, accounts, approvals, invoices, expenses, incomeRecords, payrollRuns] = await Promise.all([
+          db('journal_entries').select('id,entry_date,period_id,description,source_type,source_id').eq('status', 'posted').gte('entry_date', fromDate).lte('entry_date', toDate).order('entry_date', { ascending: false }).limit(5000),
           db('accounting_accounts').select('id,code,name,account_type,is_active').eq('is_active', true).order('code'),
           db('accounting_approvals').select('id,entity_type,entity_id,submitted_by,submitted_at').eq('status', 'pending_approval').order('submitted_at', { ascending: false }),
-          db('invoices').select('id,amount,payment_status').not('payment_status', 'in', '("cancelled","void")'),
-          db('expenses').select('id,amount,approval_status,paid_at'),
+          db('invoices').select('id,invoice_number,client_name,date,amount,payment_status').not('payment_status', 'in', '("cancelled","void")'),
+          db('expenses').select('id,amount,approval_status,paid_at,date,category,description,payment_method'),
+          db('income_records').select('id,amount,status,invoice_id,date,payment_method,service,description'),
+          db('payroll_runs').select('id,status,pay_date,end_date'),
         ]);
         const ids = (entries.data || []).map((r: Row) => r.id);
         const lines = ids.length ? await db('journal_lines').select('journal_entry_id,account_id,debit,credit').in('journal_entry_id', ids) : { data: [], error: null };
@@ -286,6 +288,8 @@ export default function AccountingFinance() {
         result.approvals = approvals.data || [];
         result.invoices = invoices.data || [];
         result.expenses = expenses.data || [];
+        result.incomeRecords = incomeRecords.data || [];
+        result.payrollRuns = payrollRuns.data || [];
       } else if (section === 'general-ledger') {
         const [entries, accounts, periods, approvals] = await Promise.all([
           db('journal_entries').select('*').order('entry_date', { ascending: false }).limit(500),
@@ -452,6 +456,53 @@ export default function AccountingFinance() {
     const payable = balanceFor(['2000','2100','2300','2310','2320','2330','2340']);
     return { cash, receivable, payable, income, expense, profit: income - expense };
   }, [reportRows]);
+
+  const unpostedSourceSummary = useMemo(() => {
+    const postedSources = new Set((data.entries || []).map((entry: Row) => entry.source_type && entry.source_id ? entry.source_type + ':' + entry.source_id : '').filter(Boolean));
+    const inRange = (date?: string | null) => !!date && date >= fromDate && date <= toDate;
+    const income = (data.incomeRecords || []).filter((row: Row) =>
+      row.status === 'approved' && !row.invoice_id && inRange(row.date) && !postedSources.has('income:' + row.id)
+    );
+    const expenses = (data.expenses || []).filter((row: Row) =>
+      row.approval_status === 'approved' && inRange(row.date) && !postedSources.has('expense:' + row.id)
+    );
+    const payroll = (data.payrollRuns || []).filter((row: Row) =>
+      row.status === 'approved' && inRange(row.pay_date || row.end_date) && !postedSources.has('payroll_accrual:' + row.id)
+    );
+    return {
+      incomeCount: income.length, incomeAmount: income.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      expenseCount: expenses.length, expenseAmount: expenses.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      payrollCount: payroll.length,
+    };
+  }, [data.entries, data.incomeRecords, data.expenses, data.payrollRuns, fromDate, toDate]);
+
+  const businessSummary = useMemo(() => {
+    const inRange = (date?: string | null) => !!date && date >= fromDate && date <= toDate;
+    const receipts = (data.incomeRecords || []).filter((row: Row) => row.status === 'approved' && inRange(row.date));
+    const invoices = (data.invoices || []).filter((row: Row) => inRange(row.date));
+    const expenses = (data.expenses || []).filter((row: Row) => row.approval_status === 'approved' && inRange(row.date));
+    const unpaidInvoices = invoices.filter((row: Row) => !['paid', 'cancelled', 'void'].includes(String(row.payment_status || '').toLowerCase()));
+    const paymentMethods = receipts.reduce((acc: Row, row: Row) => {
+      const method = String(row.payment_method || 'Unspecified').toLowerCase();
+      acc[method] = (acc[method] || 0) + money(row.amount);
+      return acc;
+    }, {});
+    const expenseCategories = expenses.reduce((acc: Row, row: Row) => {
+      const category = String(row.category || 'Uncategorised').replace(/_/g, ' ');
+      acc[category] = (acc[category] || 0) + money(row.amount);
+      return acc;
+    }, {});
+    return {
+      receipts, invoices, expenses,
+      receiptsTotal: receipts.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      invoicesTotal: invoices.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      unpaidInvoiceFaceValue: unpaidInvoices.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      unpaidInvoiceCount: unpaidInvoices.length,
+      expensesTotal: expenses.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      paymentMethods: Object.entries(paymentMethods).sort((a, b) => Number(b[1]) - Number(a[1])),
+      expenseCategories: Object.entries(expenseCategories).sort((a, b) => Number(b[1]) - Number(a[1])),
+    };
+  }, [data.incomeRecords, data.invoices, data.expenses, fromDate, toDate]);
 
   const exportRows = async (title: string, columns: string[], rows: any[][], totals?: string[], mode: 'view' | 'download' = 'download') => {
     try {
@@ -658,7 +709,29 @@ export default function AccountingFinance() {
     toast.success(year.name + ' closed'); load();
   };
 
-  const exportOverview = (mode: 'view' | 'download' = 'download') => exportRows('Financial Overview', ['Account', 'Debit', 'Credit', 'Balance'], reportRows.map((r: Row) => [r.code + ' ' + r.name, kes(r.debit), kes(r.credit), kes(r.balance)]), undefined, mode);
+  const exportOverview = (mode: 'view' | 'download' = 'download') => exportRows(
+    'Business Financial Overview',
+    ['Business measure', 'Value / amount', 'Records'],
+    [
+      ['Payments received (approved income records)', kes(businessSummary.receiptsTotal), String(businessSummary.receipts.length)],
+      ['Invoices issued', kes(businessSummary.invoicesTotal), String(businessSummary.invoices.length)],
+      ['Unpaid / part-paid invoice face value', kes(businessSummary.unpaidInvoiceFaceValue), String(businessSummary.unpaidInvoiceCount)],
+      ['Approved expenses recorded', kes(businessSummary.expensesTotal), String(businessSummary.expenses.length)],
+      ['Posted ledger revenue', kes(overview.income), 'General ledger'],
+      ['Posted ledger expenses', kes(overview.expense), 'General ledger'],
+      ['Posted ledger cash & bank', kes(overview.cash), 'General ledger'],
+      ['Posted ledger receivables', kes(overview.receivable), 'General ledger'],
+      ['Posted ledger payables', kes(overview.payable), 'General ledger'],
+      ['Unposted approved income records', String(unpostedSourceSummary.incomeCount), kes(unpostedSourceSummary.incomeAmount)],
+      ['Unposted approved expenses', String(unpostedSourceSummary.expenseCount), kes(unpostedSourceSummary.expenseAmount)],
+      ['Unposted approved payroll runs', String(unpostedSourceSummary.payrollCount), 'Runs'],
+      ...businessSummary.paymentMethods.map(([method, amount]: any) => ['Payments by method · ' + method, kes(Number(amount)), 'Approved receipts']),
+      ...businessSummary.expenseCategories.map(([category, amount]: any) => ['Expenses by category · ' + category, kes(Number(amount)), 'Approved expenses']),
+      ...reportRows.map((row: Row) => ['Ledger account · ' + row.code + ' ' + row.name, kes(row.balance), row.account_type]),
+    ],
+    ['Payments received and approved expenses are source-record totals, not audited profit or cash-balance calculations. Unpaid invoice figure is invoice face value, not an exact outstanding balance. Ledger figures include posted journals only.'],
+    mode
+  );
   const exportLedger = (mode: 'view' | 'download' = 'download') => exportRows('General Ledger', ['Entry No.', 'Date', 'Description', 'Status', 'Approval'], (data.entries || []).map((r: Row) => [String(r.entry_number), dateLabel(r.entry_date), r.description, r.status, r.approval_status]), undefined, mode);
   const exportApprovals = (mode: 'view' | 'download' = 'download') => exportRows('Accounting Approvals', ['Type', 'Record ID', 'Submitted', 'Submitted By'], (data.approvals || []).map((r: Row) => [r.entity_type, r.entity_id, dateLabel(r.submitted_at), r.submitted_by]), undefined, mode);
   const exportAr = (mode: 'view' | 'download' = 'download') => exportRows('Accounts Receivable', ['Invoice', 'Client', 'Date', 'Amount', 'Paid', 'Outstanding', 'Status'], (data.invoices || []).map((r: Row) => {
@@ -793,13 +866,41 @@ export default function AccountingFinance() {
 
       {!loading && section === 'overview' && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <Stat label="Cash & Bank" value={kes(overview.cash)} icon={Wallet} note="Posted ledger balances" />
-            <Stat label="Accounts Receivable" value={kes(overview.receivable)} icon={FileText} />
-            <Stat label="Accounts Payable" value={kes(overview.payable)} icon={Building2} />
-            <Stat label="Revenue" value={kes(overview.income)} icon={TrendingUp} />
-            <Stat label="Expenses" value={kes(overview.expense)} icon={TrendingDown} />
-            <Stat label="Net Operating Result" value={kes(overview.profit)} icon={CircleDollarSign} />
+          {(unpostedSourceSummary.incomeCount + unpostedSourceSummary.expenseCount + unpostedSourceSummary.payrollCount) > 0 && (
+            <Alert>
+              <AlertDescription>
+                The ledger totals below are incomplete because approved operational transactions have not yet been posted to the general ledger.
+                This is not evidence that the business had zero income or expenses. The source records remain unchanged; review and reconcile them before relying on financial reports.
+              </AlertDescription>
+            </Alert>
+          )}
+          <div>
+            <h3 className="mb-3 text-sm font-semibold">Business activity · selected period</h3>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Stat label="Payments received" value={kes(businessSummary.receiptsTotal)} icon={TrendingUp} note={businessSummary.receipts.length + ' approved records'} />
+              <Stat label="Invoices issued" value={kes(businessSummary.invoicesTotal)} icon={FileText} note={businessSummary.invoices.length + ' invoices'} />
+              <Stat label="Unpaid / part-paid invoices" value={kes(businessSummary.unpaidInvoiceFaceValue)} icon={CalendarDays} note={businessSummary.unpaidInvoiceCount + ' invoices · face value, not balance due'} />
+              <Stat label="Approved expenses" value={kes(businessSummary.expensesTotal)} icon={TrendingDown} note={businessSummary.expenses.length + ' approved records'} />
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-3 text-sm font-semibold">General ledger · posted journals only</h3>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <Stat label="Cash & Bank" value={kes(overview.cash)} icon={Wallet} note="Posted ledger balances" />
+              <Stat label="Accounts Receivable" value={kes(overview.receivable)} icon={FileText} />
+              <Stat label="Accounts Payable" value={kes(overview.payable)} icon={Building2} />
+              <Stat label="Revenue" value={kes(overview.income)} icon={TrendingUp} />
+              <Stat label="Expenses" value={kes(overview.expense)} icon={TrendingDown} />
+              <Stat label="Net Operating Result" value={kes(overview.profit)} icon={CircleDollarSign} />
+            </div>
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card><CardHeader><CardTitle className="text-base">Income by payment method</CardTitle></CardHeader><CardContent>
+              {businessSummary.paymentMethods.length ? <div className="space-y-3">{businessSummary.paymentMethods.map(([method, amount]: any) => <div key={method} className="flex items-center justify-between gap-3 text-sm"><span className="capitalize">{method}</span><strong className="tabular-nums">{kes(Number(amount))}</strong></div>)}</div> : <Empty>No approved income records in this period.</Empty>}
+            </CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-base">Expenses by category</CardTitle></CardHeader><CardContent>
+              {businessSummary.expenseCategories.length ? <div className="space-y-3">{businessSummary.expenseCategories.map(([category, amount]: any) => <div key={category} className="flex items-center justify-between gap-3 text-sm"><span className="capitalize">{category}</span><strong className="tabular-nums">{kes(Number(amount))}</strong></div>)}</div> : <Empty>No approved expenses in this period.</Empty>}
+            </CardContent></Card>
           </div>
           <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
             <Card><CardHeader><CardTitle className="text-base">Ledger balances</CardTitle></CardHeader><CardContent className="p-0">
@@ -817,7 +918,11 @@ export default function AccountingFinance() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Invoices awaiting approval</span><strong>{(data.invoices || []).filter((r: Row) => r.payment_status === 'pending_approval').length}</strong></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Approved invoices</span><strong>{(data.invoices || []).filter((r: Row) => ['approved','partial','paid'].includes(r.payment_status)).length}</strong></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Expenses awaiting approval</span><strong>{(data.expenses || []).filter((r: Row) => r.approval_status === 'pending_approval').length}</strong></div>
-                <p className="text-xs text-muted-foreground">These are workflow counts, not ledger balances. Approval and payment are tracked separately.</p>
+                <div className="border-t pt-3 font-medium">Approved source transactions not posted</div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Income records</span><strong>{unpostedSourceSummary.incomeCount} · {kes(unpostedSourceSummary.incomeAmount)}</strong></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Expenses</span><strong>{unpostedSourceSummary.expenseCount} · {kes(unpostedSourceSummary.expenseAmount)}</strong></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Payroll accruals</span><strong>{unpostedSourceSummary.payrollCount}</strong></div>
+                <p className="text-xs text-muted-foreground">Counts are limited to the selected date range. Invoice-linked income records are excluded to avoid counting the same revenue twice. These are source records awaiting ledger reconciliation, not posted balances.</p>
               </CardContent></Card>
             </div>
           </div>
