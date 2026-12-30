@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ export default function AdminQuotations() {
   const { isSuperAdmin } = useAuth();
   const [quotations, setQuotations] = useState<any[]>([]);
   const [search, setSearch] = useState('');
+  const [selectedQuotation, setSelectedQuotation] = useState<any | null>(null);
 
   const load = async () => {
     const { data } = await supabase.from('quotations' as any).select('*').order('created_at', { ascending: false });
@@ -119,6 +121,9 @@ export default function AdminQuotations() {
                   </div>
                 </div>
                 <div className="flex gap-2 mt-2">
+                  <Button size="sm" variant="outline" onClick={() => setSelectedQuotation(q)}>
+                    <FileText className="h-3 w-3 mr-1" />View document
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => handleDownload(q)}>
                     <FileText className="h-3 w-3 mr-1" />Download PDF
                   </Button>
@@ -133,6 +138,26 @@ export default function AdminQuotations() {
           ))}
         </div>
       )}
+      <Dialog open={!!selectedQuotation} onOpenChange={(open) => !open && setSelectedQuotation(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader><DialogTitle>Quotation document · {selectedQuotation?.quotation_number || 'Details'}</DialogTitle></DialogHeader>
+          {selectedQuotation && <div className="space-y-4 text-sm">
+            <section className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+              <p><strong>Client:</strong> {selectedQuotation.client_name || '—'}</p><p><strong>Phone:</strong> {selectedQuotation.client_phone || '—'}</p>
+              <p><strong>Location:</strong> {selectedQuotation.client_location || '—'}</p><p><strong>Service:</strong> {selectedQuotation.service_name || '—'}</p>
+              <p><strong>Quotation date:</strong> {selectedQuotation.created_at ? format(new Date(selectedQuotation.created_at), 'PPp') : '—'}</p>
+              <p><strong>Service date:</strong> {selectedQuotation.service_date ? format(new Date(selectedQuotation.service_date), 'PPP') : '—'}</p>
+              <p><strong>Prepared by:</strong> {selectedQuotation.created_by_role || '—'}</p><p><strong>Customer response:</strong> {(selectedQuotation.customer_response_status || 'awaiting response').replaceAll('_',' ')}</p>
+            </section>
+            <section className="rounded-lg border p-3"><h3 className="mb-2 font-semibold">Quoted services</h3>
+              {Array.isArray(selectedQuotation.line_items) && selectedQuotation.line_items.length ? selectedQuotation.line_items.map((line:any,index:number)=><div key={index} className="flex justify-between gap-3 border-b py-2 last:border-0"><span>{line.name || line.service_name || selectedQuotation.service_name} × {Number(line.quantity)||1}</span><span>KES {Number(line.total ?? line.price ?? 0).toLocaleString()}</span></div>) : <p>{selectedQuotation.service_name || 'Service details not recorded'}</p>}
+            </section>
+            <section className="grid gap-2 rounded-lg bg-muted/50 p-3 sm:grid-cols-2"><p><strong>Subtotal:</strong> KES {Number(selectedQuotation.subtotal ?? selectedQuotation.price ?? 0).toLocaleString()}</p><p><strong>Discount:</strong> KES {Number(selectedQuotation.discount_amount || 0).toLocaleString()}</p><p className="text-base font-bold"><strong>Total:</strong> KES {Number(selectedQuotation.price || 0).toLocaleString()}</p><p><strong>Discount approval:</strong> {(selectedQuotation.discount_approval_status || 'Not required').replaceAll('_',' ')}</p></section>
+            {selectedQuotation.customer_response_note && <p><strong>Customer response note:</strong> {selectedQuotation.customer_response_note}</p>}
+            <Button onClick={() => handleDownload(selectedQuotation)}><FileText className="mr-2 h-4 w-4"/>Download quotation PDF</Button>
+          </div>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
