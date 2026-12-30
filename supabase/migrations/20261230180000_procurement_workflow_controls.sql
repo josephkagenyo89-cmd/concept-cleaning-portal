@@ -3,8 +3,8 @@
 
 BEGIN;
 
--- LPO approval is a separate controlled decision; the person creating the LPO
--- cannot approve their own order.
+-- LPO approval is a separate controlled decision. Authorised admins may
+-- approve LPOs they created; the decision remains recorded in the approval audit fields.
 CREATE OR REPLACE FUNCTION public.decide_procurement_lpo(
   p_lpo_id uuid,
   p_approve boolean,
@@ -30,10 +30,6 @@ BEGIN
   IF v_lpo.approval_status NOT IN ('pending','draft','pending_approval') THEN
     RAISE EXCEPTION 'Only pending purchase orders can be decided';
   END IF;
-  IF p_approve AND v_lpo.created_by = auth.uid() THEN
-    RAISE EXCEPTION 'The person who created an LPO cannot approve it';
-  END IF;
-
   UPDATE public.lpos
   SET approval_status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
       approved_by = CASE WHEN p_approve THEN auth.uid() ELSE NULL END,
