@@ -53,7 +53,9 @@ export default function AdminAgents() {
     // Keep legacy agent profiles visible, but distinguish actual agents from admin accounts.
     const [{ data: bookings }, { data: roleResult, error: roleError }] = await Promise.all([
       supabase.from('bookings').select('agent_id, price').eq('status', 'completed'),
-      supabase.functions.invoke('admin-delete-agent', { body: { action: 'list-agent-roles' } }),
+      isSuperAdmin
+        ? supabase.functions.invoke('admin-delete-agent', { body: { action: 'list-agent-roles' } })
+        : Promise.resolve({ data: { roles: [] }, error: null }),
     ]);
 
     const revenueMap: Record<string, number> = {};
