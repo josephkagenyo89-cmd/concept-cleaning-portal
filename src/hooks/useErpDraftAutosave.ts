@@ -25,7 +25,7 @@ export function useErpDraftAutosave<T>(userId: string | undefined, moduleKey: st
   });
 
   useEffect(() => {
-    if (!storageKey || saveState === "restored") return;
+    if (!storageKey) return;
     setSaveState("saving");
     const timer = window.setTimeout(() => {
       try {
@@ -35,7 +35,7 @@ export function useErpDraftAutosave<T>(userId: string | undefined, moduleKey: st
       } catch { setSaveState("idle"); }
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [value, storageKey, delay, saveState]);
+  }, [value, storageKey, delay]);
 
   const clearDraft = useCallback(() => {
     if (storageKey) {
