@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Building2, CalendarDays, CheckCircle2, FileText, Plus, RefreshCw, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { useErpDraftAutosave } from '@/hooks/useErpDraftAutosave';
 
 type Row = Record<string, any>;
 const db = (table: string) => (supabase as any).from(table);
@@ -45,7 +46,9 @@ export default function CommercialContracts() {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [visitOpen, setVisitOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
-  const [contractForm, setContractForm] = useState(emptyContract);
+  const contractDraft = useErpDraftAutosave(user?.id, 'commercial-contract-create', emptyContract);
+  const contractForm = contractDraft.value;
+  const setContractForm = contractDraft.setValue;
   const [siteForm, setSiteForm] = useState({ site_name: '', address: '', contact_name: '', contact_phone: '', area_sqm: '', notes: '' });
   const [scheduleForm, setScheduleForm] = useState({ site_id: '', service_description: '', frequency: '', interval_count: '1', visits_per_cycle: '1', weekday: '', preferred_time: '', start_date: '', end_date: '', notes: '' });
   const [visitForm, setVisitForm] = useState({ site_id: '', schedule_id: '', booking_id: '', pest_job_id: '', scheduled_date: today, fixed_staff_cost: '', supplies_cost: '', transport_cost: '', equipment_cost: '', other_cost: '', notes: '' });
@@ -142,7 +145,7 @@ export default function CommercialContracts() {
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success('Contract submitted for independent approval');
-    setContractOpen(false); setContractForm(emptyContract); await loadContracts();
+    setContractOpen(false); contractDraft.clearDraft(); await loadContracts();
   };
 
   const addSite = async () => {
