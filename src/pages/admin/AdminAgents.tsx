@@ -10,8 +10,10 @@ import { toast } from '@/hooks/use-toast';
 import { getTier } from '@/lib/commission';
 import TierBadge from '@/components/agent/TierBadge';
 import { cn } from '@/lib/utils';
-import { Loader2, Plus, UserPlus, X } from 'lucide-react';
+import { Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import type { Database } from '@/integrations/supabase/types';
+
+type AgentProfile = Database['public']['Tables']['profiles']['Row'] & { cumulativeRevenue: number };
 
 type AgentForm = {
   full_name: string;
@@ -31,9 +33,10 @@ const emptyForm: AgentForm = {
 
 export default function AdminAgents() {
   const { user, isSuperAdmin } = useAuth();
-  const [agents, setAgents] = useState<any[]>([]);
+  const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [deletingAgentId, setDeletingAgentId] = useState<string | null>(null);
   const [form, setForm] = useState<AgentForm>(emptyForm);
 
   const load = async () => {
@@ -77,6 +80,34 @@ export default function AdminAgents() {
       });
     }
     toast({ title: `Agent ${status}` });
+    void load();
+  };
+
+  const handleDeleteAgent = async (agent: AgentProfile) => {
+    if (!isSuperAdmin || !agent?.user_id || deletingAgentId) return;
+
+    const identity = agent.email || agent.agent_code || agent.user_id;
+    const confirmed = window.confirm(
+      `Permanently delete agent account for ${agent.full_name || 'this agent'} ( ${identity} )?\n\nThis can only proceed if the account has no bookings, commissions, payouts or other linked records. This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingAgentId(agent.user_id);
+    const { data, error } = await supabase.functions.invoke('admin-delete-agent', {
+      body: { user_id: agent.user_id },
+    });
+    setDeletingAgentId(null);
+
+    if (error || data?.error) {
+      toast({
+        title: data?.code === 'AGENT_HAS_HISTORY' ? 'Deletion blocked — records retained' : 'Unable to delete agent',
+        description: data?.error || error?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    toast({ title: 'Agent permanently deleted', description: `${agent.full_name || 'The agent'} no longer has an account.` });
     void load();
   };
 
@@ -206,7 +237,19 @@ export default function AdminAgents() {
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground mb-2">Revenue: Ksh {a.cumulativeRevenue.toLocaleString()}</p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {isSuperAdmin && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                      onClick={() => void handleDeleteAgent(a)}
+                      disabled={deletingAgentId !== null}
+                    >
+                      {deletingAgentId === a.user_id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1" />}
+                      {deletingAgentId === a.user_id ? 'Deleting…' : 'Delete'}
+                    </Button>
+                  )}
                   {a.status === 'pending' && (
                     <>
                       <Button size="sm" onClick={() => updateStatus(a.user_id, 'approved')}>Approve</Button>
