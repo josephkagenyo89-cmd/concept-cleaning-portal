@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type SaveState = "saved" | "saving" | "restored" | "idle";
 
@@ -19,6 +19,7 @@ export function useErpDraftAutosave<T>(userId: string | undefined, moduleKey: st
     } catch { return initialValue; }
   });
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const skipNextSave = useRef(false);
   const [hasRecovery, setHasRecovery] = useState(() => {
     if (typeof window === "undefined" || !userId) return false;
     try { return !!window.localStorage.getItem(`erp-draft:${userId}:${moduleKey}`); } catch { return false; }
