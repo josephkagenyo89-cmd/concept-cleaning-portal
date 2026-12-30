@@ -79,7 +79,10 @@ export default function AdminAgents() {
       return;
     }
 
-    const roleMap = new Map((roleResult.roles as Array<{ user_id: string; role: string }>).map(r => [r.user_id, r.role]));
+    const roleMap = new Map<string, string>();
+    (roleResult.roles as Array<{ user_id: string; role: string }>).forEach(r => {
+      roleMap.set(r.user_id, roleMap.has(r.user_id) ? 'conflict' : r.role);
+    });
     setAgents((profiles || []).map(p => ({
       ...p,
       role: roleMap.get(p.user_id) ?? null,
