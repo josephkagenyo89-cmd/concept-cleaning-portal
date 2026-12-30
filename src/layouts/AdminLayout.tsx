@@ -29,69 +29,64 @@ const navItems = [
 
 const moduleGroups = [
   {
-    key: 'sales',
-    label: 'Sales',
+    key: 'sales-crm',
+    label: 'Sales & CRM',
     icon: DollarSign,
     prefix: '/admin',
     items: [
-      { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
-      { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
-      { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
-      { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
+      { to: '/admin/leads', icon: UserCheck, label: 'Lead Management' },
       { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
       { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
       { to: '/admin/quotations', icon: ClipboardList, label: 'Quotations' },
+      { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
+    ],
+  },
+  {
+    key: 'customers',
+    label: 'Customer Management',
+    icon: Users,
+    prefix: '/admin/clients',
+    items: [
+      { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
+      { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
+    ],
+  },
+  {
+    key: 'commercial',
+    label: 'Commercial & Specialist Services',
+    icon: Building2,
+    prefix: '/admin/contracts',
+    items: [
       { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
       { to: '/admin/pest', icon: Bug, label: 'Pest Control' },
+    ],
+  },
+  {
+    key: 'growth',
+    label: 'Sales Channels & Growth',
+    icon: Megaphone,
+    prefix: '/admin/agents',
+    items: [
       { to: '/admin/agents', icon: Users, label: 'Agents' },
       { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
       { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
       { to: '/admin/customer-rewards', icon: Gift, label: 'Customer Rewards' },
       { to: '/admin/discount-approvals', icon: Wallet, label: 'Discount Approvals' },
       { to: '/admin/discount-reports', icon: PieChart, label: 'Discount Report' },
-      { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
     ],
-    sections: [
-      { key: 'lead-management', label: 'Lead Management', items: [
-        { to: '/admin/leads', icon: UserCheck, label: 'Leads' },
-      ]},
-      { key: 'sales-bookings-one', label: '1. Sales & Bookings', items: [
-        { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
-        { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
-        { to: '/admin/quotations', icon: ClipboardList, label: 'Quotations' },
-        { to: '/admin/crm-tasks', icon: ClipboardList, label: 'CRM Follow-ups' },
-      ]},
-      { key: 'customer-management', label: '2. Customer Management', items: [
-        { to: '/admin/clients', icon: Users, label: 'Clients (CRM)' },
-        { to: '/admin/customer-account-verification', icon: ShieldCheck, label: 'Client Account Verification' },
-      ]},
-      { key: 'sales-bookings-three', label: '3. Sales & Bookings', items: [
-        { to: '/admin/bookings', icon: BookOpen, label: 'Bookings' },
-        { to: '/admin/book-service', icon: Plus, label: 'Book Service' },
-        { to: '/admin/quotations', icon: ClipboardList, label: 'Quotations' },
-      ]},
-      { key: 'commercial-specialist-sales', label: '4. Commercial & Specialist Sales', items: [
-        { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
-        { to: '/admin/pest', icon: Bug, label: 'Pest Control' },
-      ]},
-      { key: 'sales-channels-growth', label: '5. Sales Channels & Growth', items: [
-        { to: '/admin/agents', icon: Users, label: 'Agents' },
-        { to: '/admin/commissions', icon: Wallet, label: 'Commissions' },
-        { to: '/admin/payouts', icon: CreditCard, label: 'Payouts' },
-        { to: '/admin/customer-rewards', icon: Gift, label: 'Customer Rewards' },
-      ]},
-      { key: 'pricing-sales-controls', label: 'Pricing & Sales Controls', items: [
-        { to: '/admin/discount-approvals', icon: Wallet, label: 'Discount Approvals' },
-        { to: '/admin/discount-reports', icon: PieChart, label: 'Discount Report' },
-      ]},
-      { key: 'shop-sales', label: '7. Shop Sales', items: [
-        { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
-      ]},
+  },
+  {
+    key: 'shop',
+    label: 'Shop & Fulfilment',
+    icon: Package,
+    prefix: '/admin/website/shop-orders',
+    items: [
+      { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
     ],
   },
   {
     key: 'accounting',
-    label: 'Accounting',
+    label: 'Accounting & Finance',
     icon: Calculator,
     prefix: '/admin/accounting',
     items: [
@@ -123,7 +118,7 @@ const moduleGroups = [
   },
   {
     key: 'hr',
-    label: 'HR',
+    label: 'HR & Workforce',
     icon: Briefcase,
     prefix: '/admin/hr',
     items: [
@@ -142,7 +137,6 @@ const moduleGroups = [
     prefix: '/admin/operations',
     items: [
       { to: '/admin/operations', icon: ClipboardList, label: 'Job Operations', end: true },
-      { to: '/admin/bookings', icon: BookOpen, label: 'Central Bookings' },
     ],
   },
   {
@@ -150,8 +144,7 @@ const moduleGroups = [
     label: 'Website Management',
     icon: Globe,
     prefix: '/admin/website',
-    // These entries bring the original website-admin workspace into the ERP.
-    // Operational screens reuse the ERP's canonical pages and shared records.
+    // Website administration remains a separate workspace using the shared ERP session.
     items: [
       { to: '/admin/website/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/admin/website/bookings', icon: BookOpen, label: 'Bookings' },
@@ -166,7 +159,6 @@ const moduleGroups = [
       { to: '/admin/website/orders', icon: ClipboardList, label: 'Orders' },
       { to: '/admin/website/blog', icon: Newspaper, label: 'Blog' },
       { to: '/admin/website/settings', icon: Settings2, label: 'Settings' },
-      // Website-specific tools already present in the ERP are retained.
       { to: '/admin/website/performance', icon: Activity, label: 'Website Performance' },
       { to: '/admin/website/delivery-zones', icon: MapPin, label: 'Delivery Zones' },
       { to: '/admin/website/catalogue', icon: BookOpen, label: 'Website Packages & Catalogue' },
@@ -186,19 +178,12 @@ export default function AdminLayout() {
     setWorkspace(location.pathname.startsWith('/admin/website') ? 'website' : 'erp');
   }, [location.pathname]);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-  const [expandedSalesSections, setExpandedSalesSections] = useState<Record<string, boolean>>({});
-  useEffect(() => {
+    useEffect(() => {
     const activeGroup = moduleGroups.find((group) =>
       group.items.some((item) => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
     );
     if (activeGroup) setExpandedGroups((current) => ({ ...current, [activeGroup.key]: true }));
-    const activeSalesSection = moduleGroups.find((group) => group.key === 'sales')?.sections?.find((section) =>
-      section.items.some((item) => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
-    );
-    if (activeSalesSection) {
-      setExpandedSalesSections((current) => ({ ...current, [activeSalesSection.key]: true }));
-    }
-  }, [location.pathname]);
+      }, [location.pathname]);
   const { blockingNotices, refresh } = useBlockingNotices();
 
   // Preload system settings into PDF generator + cache on admin entry
@@ -311,47 +296,14 @@ export default function AdminLayout() {
                 </button>
                 {expanded && (
                   <div className="ml-3 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-3">
-                    {key === 'sales' ? (
-                      moduleGroups.find((group) => group.key === 'sales')?.sections?.map((section) => {
-                        const sectionExpanded = Boolean(expandedSalesSections[section.key]);
-                        const sectionActive = section.items.some((item) =>
-                          location.pathname === item.to || location.pathname.startsWith(item.to + '/')
-                        );
-                        return (
-                          <div key={section.key} className="flex flex-col">
-                            <button type="button"
-                              onClick={() => setExpandedSalesSections((current) => ({ ...current, [section.key]: !current[section.key] }))}
-                              aria-expanded={sectionExpanded}
-                              className={cn('flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-semibold transition-colors',
-                                sectionActive ? 'text-primary' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-                              <span className="flex-1 text-left">{section.label}</span>
-                              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', sectionExpanded ? 'rotate-180' : '')} />
-                            </button>
-                            {sectionExpanded && (
-                              <div className="ml-2 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-                                {section.items.map(({ to, icon: ItemIcon, label: itemLabel, end }, itemIndex) => (
-                                  <NavLink key={section.key + '-' + to + '-' + itemIndex} to={to} end={end} onClick={() => setSidebarOpen(false)}
-                                    className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-2.5 py-2 text-xs transition-colors',
-                                      isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-                                    {ItemIcon && <ItemIcon className="h-3.5 w-3.5 shrink-0" />}
-                                    <span className="block truncate">{itemLabel}</span>
-                                  </NavLink>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })
-                    ) : (
-                      items.map(({ to, icon: ItemIcon, label: itemLabel, end }) => (
-                        <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
-                          className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors',
-                            isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-                          {ItemIcon && <ItemIcon className="h-3.5 w-3.5 shrink-0" />}
-                          <span className="block truncate">{itemLabel}</span>
-                        </NavLink>
-                      ))
-                    )}
+                    {items.map(({ to, icon: ItemIcon, label: itemLabel, end }) => (
+                      <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors',
+                          isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+                        {ItemIcon && <ItemIcon className="h-3.5 w-3.5 shrink-0" />}
+                        <span className="block truncate">{itemLabel}</span>
+                      </NavLink>
+                    ))}
                   </div>
                 )}
               </div>
@@ -360,7 +312,7 @@ export default function AdminLayout() {
 
           {workspace === 'erp' && (
             <>
-              <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Other ERP</p>
+              <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Management & Administration</p>
               {navItems.map(({ to, icon: Icon, label, end }) => (
                 <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
