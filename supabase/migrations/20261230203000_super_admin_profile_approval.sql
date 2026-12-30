@@ -38,7 +38,7 @@ BEGIN
     RAISE EXCEPTION 'Only a Super Admin may approve their own profile edit';
   END IF;
 
-  IF requester_role = 'admin' AND NOT reviewer_is_super THEN
+  IF requester_role IN ('admin','super_admin') AND NOT reviewer_is_super THEN
     RAISE EXCEPTION 'Only Super Admins can approve admin profile edits';
   END IF;
 
