@@ -1,31 +1,77 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { getTier } from '@/lib/commission';
 import TierBadge from '@/components/agent/TierBadge';
 import { cn } from '@/lib/utils';
+import { Loader2, Plus, UserPlus, X } from 'lucide-react';
 import type { Database } from '@/integrations/supabase/types';
 
+type AgentForm = {
+  full_name: string;
+  email: string;
+  phone: string;
+  town_estate: string;
+  mpesa_number: string;
+};
+
+const emptyForm: AgentForm = {
+  full_name: '',
+  email: '',
+  phone: '',
+  town_estate: '',
+  mpesa_number: '',
+};
+
 export default function AdminAgents() {
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const [agents, setAgents] = useState<any[]>([]);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState<AgentForm>(emptyForm);
 
   const load = async () => {
-    const { data: profiles } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-    // Get cumulative revenue for each agent
-    const { data: bookings } = await supabase.from('bookings').select('agent_id, price').eq('status', 'completed');
+    // Only accounts explicitly assigned the agent role belong in this module.
+    const { data: agentRoles, error: rolesError } = await supabase
+      .from('user_roles')
+      .select('user_id')
+      .eq('role', 'agent');
+
+    if (rolesError) {
+      toast({ title: 'Unable to load agents', description: rolesError.message, variant: 'destructive' });
+      return;
+    }
+
+    const agentIds = (agentRoles || []).map(row => row.user_id);
+    if (agentIds.length === 0) {
+      setAgents([]);
+      return;
+    }
+
+    const [{ data: profiles, error: profilesError }, { data: bookings }] = await Promise.all([
+      supabase.from('profiles').select('*').in('user_id', agentIds).order('created_at', { ascending: false }),
+      supabase.from('bookings').select('agent_id, price').eq('status', 'completed').in('agent_id', agentIds),
+    ]);
+
+    if (profilesError) {
+      toast({ title: 'Unable to load agents', description: profilesError.message, variant: 'destructive' });
+      return;
+    }
+
     const revenueMap: Record<string, number> = {};
     (bookings || []).forEach(b => {
-      revenueMap[b.agent_id] = (revenueMap[b.agent_id] || 0) + Number(b.price);
+      if (b.agent_id) revenueMap[b.agent_id] = (revenueMap[b.agent_id] || 0) + Number(b.price || 0);
     });
     setAgents((profiles || []).map(p => ({ ...p, cumulativeRevenue: revenueMap[p.user_id] || 0 })));
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, []);
 
   const updateStatus = async (agentUserId: string, status: Database['public']['Enums']['agent_status']) => {
     const { error } = await supabase.from('profiles').update({ status }).eq('user_id', agentUserId);
@@ -42,7 +88,44 @@ export default function AdminAgents() {
       });
     }
     toast({ title: `Agent ${status}` });
-    load();
+    void load();
+  };
+
+  const handleCreateAgent = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!isSuperAdmin) {
+      toast({ title: 'Access denied', description: 'Only a Super Admin can register an agent.', variant: 'destructive' });
+      return;
+    }
+
+    setCreating(true);
+    const { data, error } = await supabase.functions.invoke('admin-create-agent', {
+      body: {
+        full_name: form.full_name.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+        town_estate: form.town_estate.trim(),
+        mpesa_number: form.mpesa_number.trim(),
+      },
+    });
+    setCreating(false);
+
+    if (error || data?.error) {
+      toast({
+        title: 'Agent registration failed',
+        description: data?.error || error?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    toast({
+      title: 'Agent registered',
+      description: `An invitation has been sent to ${form.email.trim()}.`,
+    });
+    setForm(emptyForm);
+    setShowAddForm(false);
+    void load();
   };
 
   const statusColor = (s: string) => {
@@ -52,21 +135,81 @@ export default function AdminAgents() {
   };
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Agents</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Agents</h1>
+          <p className="text-sm text-muted-foreground mt-1">Manage agent accounts, approval status and sales performance.</p>
+        </div>
+        {isSuperAdmin && (
+          <Button onClick={() => setShowAddForm(value => !value)}>
+            {showAddForm ? <X className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+            {showAddForm ? 'Close' : 'Add Agent'}
+          </Button>
+        )}
+      </div>
+
+      {showAddForm && isSuperAdmin && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-primary/10 p-2"><UserPlus className="h-5 w-5 text-primary" /></div>
+              <div>
+                <CardTitle>Register a new agent</CardTitle>
+                <CardDescription>The agent will receive an email invitation to set their password. Their account will be activated after registration.</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateAgent} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="agent-full-name">Full name</Label>
+                  <Input id="agent-full-name" value={form.full_name} onChange={e => setForm(v => ({ ...v, full_name: e.target.value }))} autoComplete="name" required maxLength={120} placeholder="Agent's full name" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agent-email">Email address</Label>
+                  <Input id="agent-email" type="email" value={form.email} onChange={e => setForm(v => ({ ...v, email: e.target.value }))} autoComplete="email" required maxLength={254} placeholder="agent@example.com" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agent-phone">Phone number</Label>
+                  <Input id="agent-phone" type="tel" value={form.phone} onChange={e => setForm(v => ({ ...v, phone: e.target.value }))} autoComplete="tel" required maxLength={30} placeholder="07XX XXX XXX" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agent-location">Town / Estate</Label>
+                  <Input id="agent-location" value={form.town_estate} onChange={e => setForm(v => ({ ...v, town_estate: e.target.value }))} required maxLength={120} placeholder="e.g. Ruaka" />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="agent-mpesa">M-Pesa number</Label>
+                  <Input id="agent-mpesa" type="tel" value={form.mpesa_number} onChange={e => setForm(v => ({ ...v, mpesa_number: e.target.value }))} required maxLength={30} placeholder="Number used for commission payments" />
+                </div>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => { setShowAddForm(false); setForm(emptyForm); }} disabled={creating}>Cancel</Button>
+                <Button type="submit" disabled={creating}>
+                  {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  {creating ? 'Registering…' : 'Register Agent & Send Invitation'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       {agents.length === 0 ? (
-        <Card><CardContent className="p-6 text-center text-muted-foreground">No agents</CardContent></Card>
+        <Card><CardContent className="p-6 text-center text-muted-foreground">No agents registered yet.</CardContent></Card>
       ) : (
         <div className="space-y-3">
           {agents.map(a => (
             <Card key={a.id}>
               <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-2">
+                <div className="flex items-start justify-between mb-2 gap-3">
                   <div>
                     <p className="font-semibold">{a.full_name}</p>
                     <p className="text-xs font-mono text-primary mt-0.5">Agent ID: {a.agent_code || 'Code pending'}</p>
                     <p className="text-xs text-muted-foreground">{a.phone} · {a.town_estate}</p>
                     <p className="text-xs text-muted-foreground">M-Pesa: {a.mpesa_number}</p>
+                    {a.email && <p className="text-xs text-muted-foreground">{a.email}</p>}
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <Badge className={cn('capitalize', statusColor(a.status))}>{a.status}</Badge>
