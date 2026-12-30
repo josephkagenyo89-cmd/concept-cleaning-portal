@@ -35,7 +35,7 @@ BEGIN
   IF req.user_id=auth.uid() AND NOT reviewer_is_super THEN
     RAISE EXCEPTION 'Only a Super Admin may reject their own profile edit';
   END IF;
-  IF requester_role='admin' AND NOT reviewer_is_super THEN
+  IF requester_role IN ('admin','super_admin') AND NOT reviewer_is_super THEN
     RAISE EXCEPTION 'Only Super Admins can reject admin profile edits';
   END IF;
 
