@@ -209,6 +209,12 @@ Deno.serve(async (req) => {
     return json({ error: 'Invalid request body.' }, 400);
   }
 
+  if (input.action === 'list-agent-roles') {
+    const { data: roles, error: rolesError } = await db.from('user_roles').select('user_id, role');
+    if (rolesError) return json({ error: 'Unable to load account roles.' }, 500);
+    return json({ roles: roles || [] });
+  }
+
   const targetId = typeof input.user_id === 'string' ? input.user_id.trim() : '';
   if (!targetId || targetId.length > 64) return json({ error: 'A valid agent account ID is required.' }, 400);
   if (targetId === callerData.user.id) return json({ error: 'You cannot delete your own account.' }, 400);
