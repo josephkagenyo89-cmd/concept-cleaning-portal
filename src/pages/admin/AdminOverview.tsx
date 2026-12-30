@@ -58,8 +58,9 @@ export default function AdminOverview() {
     setLoadError('');
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
-    const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1).toISOString().slice(0, 10);
+    const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const monthStart = dateKey(new Date(today.getFullYear(), today.getMonth(), 1));
+    const nextMonthStart = dateKey(new Date(today.getFullYear(), today.getMonth() + 1, 1));
     try {
       const [bookingsResult, activeJobsResult, completedMonthResult, leadsResult, profilesResult, payoutsResult, invoicesResult] = await Promise.all([
         supabase.from('bookings').select('id,status,created_at').gte('created_at', today.toISOString()),
@@ -102,7 +103,7 @@ export default function AdminOverview() {
     return (
       <div className="space-y-5 pb-8">
         <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-slate-100" />)}</div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[1, 2, 3, 4, 5, 6, 7, 8].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-slate-100" />)}</div>
         <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
       </div>
     );
