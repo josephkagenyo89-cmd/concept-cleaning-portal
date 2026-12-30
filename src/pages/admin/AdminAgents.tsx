@@ -51,16 +51,38 @@ export default function AdminAgents() {
     }
 
     // Keep legacy agent profiles visible, but distinguish actual agents from admin accounts.
-    const [{ data: bookings }, { data: roles }] = await Promise.all([
+    const [{ data: bookings }, { data: roleResult, error: roleError }] = await Promise.all([
       supabase.from('bookings').select('agent_id, price').eq('status', 'completed'),
-      supabase.from('user_roles').select('user_id, role'),
+      isSuperAdmin
+        ? supabase.functions.invoke('admin-delete-agent', { body: { action: 'list-agent-roles' } })
+        : Promise.resolve({ data: { roles: [] }, error: null }),
     ]);
 
     const revenueMap: Record<string, number> = {};
     (bookings || []).forEach(b => {
       if (b.agent_id) revenueMap[b.agent_id] = (revenueMap[b.agent_id] || 0) + Number(b.price || 0);
     });
-    const roleMap = new Map((roles || []).map(r => [r.user_id, r.role]));
+
+    if (roleError || roleResult?.error || !Array.isArray(roleResult?.roles)) {
+      if (isSuperAdmin) {
+        toast({
+          title: 'Unable to verify agent roles',
+          description: 'Permanent deletion is disabled until the system can verify account roles.',
+          variant: 'destructive',
+        });
+      }
+      setAgents((profiles || []).map(p => ({
+        ...p,
+        role: 'unknown',
+        cumulativeRevenue: revenueMap[p.user_id] || 0,
+      })));
+      return;
+    }
+
+    const roleMap = new Map<string, string>();
+    (roleResult.roles as Array<{ user_id: string; role: string }>).forEach(r => {
+      roleMap.set(r.user_id, roleMap.has(r.user_id) ? 'conflict' : r.role);
+    });
     setAgents((profiles || []).map(p => ({
       ...p,
       role: roleMap.get(p.user_id) ?? null,
