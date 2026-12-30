@@ -149,7 +149,7 @@ const moduleGroups = [
       { to: '/admin/website/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/admin/website/bookings', icon: BookOpen, label: 'Bookings' },
       { to: '/admin/website/services', icon: Settings, label: 'Services & Pricing' },
-      { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Portfolio' },
+      { to: '/admin/website/portfolio', icon: FolderOpen, label: 'Website Gallery' },
       { to: '/admin/website/invoices', icon: Receipt, label: 'Invoices' },
       { to: '/admin/website/clients', icon: Users, label: 'Clients' },
       { to: '/admin/website/accounting', icon: Calculator, label: 'Accounting' },

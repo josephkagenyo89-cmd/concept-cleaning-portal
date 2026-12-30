@@ -9,6 +9,20 @@ import ImageCompareSlider, { type ImageComparison } from "@/components/ImageComp
 
 const INITIAL_COUNT = 6;
 
+const getComparisons = (item: any): ImageComparison[] => {
+  const before: string[] = item.before_image_urls?.length ? item.before_image_urls : item.before_image_url ? [item.before_image_url] : [];
+  const after: string[] = item.after_image_urls?.length ? item.after_image_urls : item.after_image_url ? [item.after_image_url] : [];
+  const count = Math.max(before.length, after.length, 1);
+  return Array.from({ length: count }, (_, index) => ({
+    id: String(item.id) + "-" + index,
+    label: count > 1 ? "Set " + (index + 1) : (item.category || "Before & after"),
+    beforeImage: before[index] ?? null,
+    afterImage: after[index] ?? null,
+    beforeAlt: "Before " + (index + 1) + ": " + item.title,
+    afterAlt: "After " + (index + 1) + ": " + item.title,
+  }));
+};
+
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
@@ -56,7 +70,7 @@ const Portfolio = () => {
         <div className="max-w-7xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="max-w-2xl">
             <h1 className="text-4xl sm:text-5xl font-extrabold mb-4">Our <span className="text-primary">Work</span></h1>
-            <p className="text-background/60 text-lg">See the difference we make — before and after.</p>
+            <p className="text-background/60 text-lg">Explore our cleaning transformations, with multiple before-and-after views for every project.</p>
           </motion.div>
         </div>
       </section>
@@ -93,21 +107,14 @@ const Portfolio = () => {
                 <ImageCompareSlider
                   showHint={false}
                   aspectClassName="aspect-[3/2]"
-                  comparisons={[{
-                    id: String(item.id),
-                    label: item.category,
-                    beforeImage: item.before_image_url,
-                    afterImage: item.after_image_url,
-                    beforeAlt: `Before: ${item.title}`,
-                    afterAlt: `After: ${item.title}`,
-                  } satisfies ImageComparison]}
+                  comparisons={getComparisons(item).slice(0, 1)}
                 />
                 <div className="p-4">
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="font-semibold text-sm">{item.title}</h3>
                     <span className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</span>
                   </div>
-                  <p className="text-muted-foreground text-xs">{item.category}{item.location ? ` • ${item.location}` : ""}</p>
+                  <p className="text-muted-foreground text-xs">{item.category}{item.location_label ? ` • ${item.location_label}` : ""}</p>
                 </div>
               </motion.div>
             ))}
@@ -147,23 +154,16 @@ const Portfolio = () => {
               <div className="px-4 pt-4">
                 <ImageCompareSlider
                   aspectClassName="aspect-[4/3]"
-                  comparisons={[{
-                    id: String(selected.id),
-                    label: selected.category,
-                    beforeImage: selected.before_image_url,
-                    afterImage: selected.after_image_url,
-                    beforeAlt: `Before: ${selected.title}`,
-                    afterAlt: `After: ${selected.title}`,
-                  }]}
+                  comparisons={getComparisons(selected)}
                 />
               </div>
               <div className="p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-xs font-medium bg-accent text-accent-foreground px-2.5 py-1 rounded-full">{selected.category}</span>
-                  {selected.location && <span className="text-xs text-muted-foreground">{selected.location}</span>}
+                  {selected.location_label && <span className="text-xs text-muted-foreground">{selected.location_label}</span>}
                   <span className="text-xs text-muted-foreground">{new Date(selected.created_at).toLocaleDateString()}</span>
                 </div>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-4">{selected.description}</p>
+                <p className="text-muted-foreground text-sm leading-relaxed mb-4">{selected.summary ?? selected.content}</p>
                 <div className="flex gap-2">
                   <Button asChild size="sm"><Link to="/booking">Book Similar Service</Link></Button>
                   <Button asChild size="sm" variant="outline"><Link to="/services">View Services</Link></Button>
