@@ -79,7 +79,7 @@ const InventoryStores = () => {
   if(he||!h){toast.error(he?.message||"Could not create GRN.");setSaving(false);return;}
   const payload=lines.map(x=>({grn_id:h.id,lpo_item_index:x.lpo_item_index,inventory_item_id:x.inventory_item_id,description:x.description,unit:x.unit||"piece",ordered_quantity:x.ordered_quantity,delivered_quantity:Number(x.delivered_quantity),accepted_quantity:Number(x.accepted_quantity),rejected_quantity:Number(x.rejected_quantity),unit_cost:x.unit_cost,rejection_reason:String(x.rejection_reason||"").trim()||null}));
   const {error:le}=editingGrnId
-   ? await (async()=>{const d=await supabase.from("goods_received_note_lines" as any).delete().eq("grn_id",h.id);if(d.error)return d;return supabase.from("goods_received_note_lines" as any).insert(payload);})()
+   ? await (async()=>{const results=await Promise.all(lines.map((x:any)=>supabase.from("goods_received_note_lines" as any).update({inventory_item_id:x.inventory_item_id,description:x.description,unit:x.unit||"piece",delivered_quantity:Number(x.delivered_quantity),accepted_quantity:Number(x.accepted_quantity),rejected_quantity:Number(x.rejected_quantity),unit_cost:x.unit_cost,rejection_reason:String(x.rejection_reason||"").trim()||null}).eq("id",x.id).eq("grn_id",h.id)));return {error:results.find((r:any)=>r.error)?.error||null};})()
    : await supabase.from("goods_received_note_lines" as any).insert(payload);
   if(le){toast.error("GRN draft saved; lines failed: "+le.message);setSaving(false);void load();return;}
   const {error:pe}=await supabase.rpc("post_goods_received_note" as any,{p_grn_id:h.id});
