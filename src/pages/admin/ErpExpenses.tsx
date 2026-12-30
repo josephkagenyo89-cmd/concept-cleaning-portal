@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
+import { useErpDraftAutosave } from '@/hooks/useErpDraftAutosave';
 
 interface Expense {
   id: string;
@@ -25,13 +26,16 @@ interface Expense {
 }
 
 const CATEGORIES = ['fuel', 'cleaning_chemicals', 'equipment', 'marketing', 'staff_payment', 'transport', 'utilities', 'rent', 'other'];
+const EMPTY_EXPENSE_FORM = { date: new Date().toISOString().split('T')[0], amount: '', category: 'other', description: '' };
 
 export default function ErpExpenses() {
   const { user } = useAuth();
   const [records, setRecords] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ date: new Date().toISOString().split('T')[0], amount: '', category: 'other', description: '' });
+  const expenseDraft = useErpDraftAutosave(user?.id, 'finance-expense-entry', EMPTY_EXPENSE_FORM);
+  const form = expenseDraft.value;
+  const setForm = expenseDraft.setValue;
 
   const fetchData = async () => {
     const { data } = await supabase.from('expenses').select('*').order('date', { ascending: false });
@@ -49,7 +53,7 @@ export default function ErpExpenses() {
     if (error) { toast({ title: 'Error', description: error.message, variant: 'destructive' }); return; }
     toast({ title: 'Expense submitted for independent approval' });
     setOpen(false);
-    setForm({ date: new Date().toISOString().split('T')[0], amount: '', category: 'other', description: '' });
+    expenseDraft.clearDraft();
     fetchData();
   };
 
@@ -83,6 +87,11 @@ export default function ErpExpenses() {
           <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-2" />Record Expense</Button></DialogTrigger>
           <DialogContent>
             <DialogHeader><DialogTitle>Record Expense</DialogTitle></DialogHeader>
+            <div className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {expenseDraft.hasRecovery ? 'Recovered unfinished expense draft. ' : 'Your unfinished expense is saved automatically on this device. '}
+              {expenseDraft.saveState === 'saving' ? 'Saving…' : expenseDraft.saveState === 'saved' ? 'Saved.' : ''}
+              {expenseDraft.hasRecovery && <Button type="button" variant="link" size="sm" className="h-auto p-0 ml-2" onClick={expenseDraft.discardRecovery}>Discard draft</Button>}
+            </div>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div><Label>Date</Label><Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
