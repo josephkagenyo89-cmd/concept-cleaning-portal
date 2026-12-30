@@ -271,12 +271,14 @@ export default function AccountingFinance() {
     const result: Row = {};
     try {
       if (section === 'overview') {
-        const [entries, accounts, approvals, invoices, expenses] = await Promise.all([
-          db('journal_entries').select('id,entry_date,period_id,description').eq('status', 'posted').gte('entry_date', fromDate).lte('entry_date', toDate).order('entry_date', { ascending: false }).limit(5000),
+        const [entries, accounts, approvals, invoices, expenses, incomeRecords, payrollRuns] = await Promise.all([
+          db('journal_entries').select('id,entry_date,period_id,description,source_type,source_id').eq('status', 'posted').gte('entry_date', fromDate).lte('entry_date', toDate).order('entry_date', { ascending: false }).limit(5000),
           db('accounting_accounts').select('id,code,name,account_type,is_active').eq('is_active', true).order('code'),
           db('accounting_approvals').select('id,entity_type,entity_id,submitted_by,submitted_at').eq('status', 'pending_approval').order('submitted_at', { ascending: false }),
           db('invoices').select('id,amount,payment_status').not('payment_status', 'in', '("cancelled","void")'),
           db('expenses').select('id,amount,approval_status,paid_at'),
+          db('income_records').select('id,amount,status,invoice_id'),
+          db('payroll_runs').select('id,status'),
         ]);
         const ids = (entries.data || []).map((r: Row) => r.id);
         const lines = ids.length ? await db('journal_lines').select('journal_entry_id,account_id,debit,credit').in('journal_entry_id', ids) : { data: [], error: null };
@@ -286,6 +288,8 @@ export default function AccountingFinance() {
         result.approvals = approvals.data || [];
         result.invoices = invoices.data || [];
         result.expenses = expenses.data || [];
+        result.incomeRecords = incomeRecords.data || [];
+        result.payrollRuns = payrollRuns.data || [];
       } else if (section === 'general-ledger') {
         const [entries, accounts, periods, approvals] = await Promise.all([
           db('journal_entries').select('*').order('entry_date', { ascending: false }).limit(500),
