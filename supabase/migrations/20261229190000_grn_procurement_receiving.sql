@@ -43,6 +43,8 @@ create table if not exists public.goods_received_note_lines (
 );
 
 alter table public.inventory_movements
+  drop constraint if exists inventory_movement_grn_line_fk;
+alter table public.inventory_movements
   add constraint inventory_movement_grn_line_fk
   foreign key (grn_line_id) references public.goods_received_note_lines(id) on delete restrict;
 
