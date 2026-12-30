@@ -104,9 +104,15 @@ const AdminProcurement = () => {
   if(error)toast.error(error.message);else{toast.success("RFQ opened");setShowRfq(false);rfqDraft.clearDraft();void load();}
  };
  const saveQuote=async()=>{
-  if(!quoteForm.rfq_id||!quoteForm.supplier_id||Number(quoteForm.total_amount)<0){toast.error("Select an RFQ and supplier and enter a valid amount");return;}
-  const {error}=await supabase.from("procurement_supplier_quotes" as any).insert({rfq_id:quoteForm.rfq_id,supplier_id:quoteForm.supplier_id,quote_reference:quoteForm.quote_reference||null,total_amount:Number(quoteForm.total_amount),delivery_days:quoteForm.delivery_days?Number(quoteForm.delivery_days):null,payment_terms:quoteForm.payment_terms||null,valid_until:quoteForm.valid_until||null,notes:quoteForm.notes||null,created_by:user?.id});
-  if(error)toast.error(error.message);else{toast.success("Supplier quotation recorded");setShowQuote(false);setQuoteForm({rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""});void load();}
+  const validLines=quoteLines.filter(line=>line.description.trim()&&Number(line.quantity)>0&&Number(line.estimated_unit_cost)>=0);
+  if(!quoteForm.rfq_id||!quoteForm.supplier_id||validLines.length===0||validLines.length!==quoteLines.length){toast.error("Select an RFQ and supplier, then complete every quoted line item.");return;}
+  const calculatedTotal=validLines.reduce((sum,line)=>sum+Number(line.quantity)*Number(line.estimated_unit_cost),0);
+  if(!Number.isFinite(calculatedTotal)||calculatedTotal<=0){toast.error("Enter valid quoted line prices greater than zero.");return;}
+  const {data,error}=await supabase.from("procurement_supplier_quotes" as any).insert({rfq_id:quoteForm.rfq_id,supplier_id:quoteForm.supplier_id,quote_reference:quoteForm.quote_reference||null,total_amount:calculatedTotal,delivery_days:quoteForm.delivery_days?Number(quoteForm.delivery_days):null,payment_terms:quoteForm.payment_terms||null,valid_until:quoteForm.valid_until||null,notes:quoteForm.notes||null,created_by:user?.id}).select("id").single();
+  if(error||!data){toast.error(error?.message||"Could not save supplier quotation");return;}
+  const {error:lineError}=await supabase.from("procurement_supplier_quote_lines" as any).insert(validLines.map(line=>({supplier_quote_id:data.id,description:line.description.trim(),quantity:Number(line.quantity),unit:line.unit||"piece",unit_price:Number(line.estimated_unit_cost),line_total:Number(line.quantity)*Number(line.estimated_unit_cost)})));
+  if(lineError){const {error:rollbackError}=await supabase.from("procurement_supplier_quotes" as any).delete().eq("id",data.id);toast.error("Quotation lines could not be saved: "+lineError.message+(rollbackError? " The incomplete quotation header needs admin review.":""));return;}
+  toast.success("Supplier quotation and line items recorded");setShowQuote(false);quoteDraft.clearDraft();quoteLinesDraft.clearDraft();setQuoteForm({rfq_id:"",supplier_id:"",quote_reference:"",total_amount:"",delivery_days:"",payment_terms:"",valid_until:"",notes:""});void load();
  };
  const awardQuote=async(id:string)=>{
   if(!window.confirm("Award this supplier quotation? Other quotations for this RFQ will be marked unsuccessful."))return;
