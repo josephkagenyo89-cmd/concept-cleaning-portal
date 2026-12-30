@@ -276,9 +276,9 @@ export default function AccountingFinance() {
           db('accounting_accounts').select('id,code,name,account_type,is_active').eq('is_active', true).order('code'),
           db('accounting_approvals').select('id,entity_type,entity_id,submitted_by,submitted_at').eq('status', 'pending_approval').order('submitted_at', { ascending: false }),
           db('invoices').select('id,amount,payment_status').not('payment_status', 'in', '("cancelled","void")'),
-          db('expenses').select('id,amount,approval_status,paid_at'),
-          db('income_records').select('id,amount,status,invoice_id'),
-          db('payroll_runs').select('id,status'),
+          db('expenses').select('id,amount,approval_status,paid_at,date'),
+          db('income_records').select('id,amount,status,invoice_id,date'),
+          db('payroll_runs').select('id,status,pay_date,end_date'),
         ]);
         const ids = (entries.data || []).map((r: Row) => r.id);
         const lines = ids.length ? await db('journal_lines').select('journal_entry_id,account_id,debit,credit').in('journal_entry_id', ids) : { data: [], error: null };
@@ -456,6 +456,25 @@ export default function AccountingFinance() {
     const payable = balanceFor(['2000','2100','2300','2310','2320','2330','2340']);
     return { cash, receivable, payable, income, expense, profit: income - expense };
   }, [reportRows]);
+
+  const unpostedSourceSummary = useMemo(() => {
+    const postedSources = new Set((data.entries || []).map((entry: Row) => entry.source_type && entry.source_id ? entry.source_type + ':' + entry.source_id : '').filter(Boolean));
+    const inRange = (date?: string | null) => !!date && date >= fromDate && date <= toDate;
+    const income = (data.incomeRecords || []).filter((row: Row) =>
+      row.status === 'approved' && !row.invoice_id && inRange(row.date) && !postedSources.has('income:' + row.id)
+    );
+    const expenses = (data.expenses || []).filter((row: Row) =>
+      row.approval_status === 'approved' && inRange(row.date) && !postedSources.has('expense:' + row.id)
+    );
+    const payroll = (data.payrollRuns || []).filter((row: Row) =>
+      row.status === 'approved' && inRange(row.pay_date || row.end_date) && !postedSources.has('payroll_accrual:' + row.id)
+    );
+    return {
+      incomeCount: income.length, incomeAmount: income.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      expenseCount: expenses.length, expenseAmount: expenses.reduce((sum: number, row: Row) => sum + money(row.amount), 0),
+      payrollCount: payroll.length,
+    };
+  }, [data.entries, data.incomeRecords, data.expenses, data.payrollRuns, fromDate, toDate]);
 
   const exportRows = async (title: string, columns: string[], rows: any[][], totals?: string[], mode: 'view' | 'download' = 'download') => {
     try {
@@ -797,6 +816,14 @@ export default function AccountingFinance() {
 
       {!loading && section === 'overview' && (
         <>
+          {(unpostedSourceSummary.incomeCount + unpostedSourceSummary.expenseCount + unpostedSourceSummary.payrollCount) > 0 && (
+            <Alert>
+              <AlertDescription>
+                The ledger totals below are incomplete because approved operational transactions have not yet been posted to the general ledger.
+                This is not evidence that the business had zero income or expenses. The source records remain unchanged; review and reconcile them before relying on financial reports.
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Stat label="Cash & Bank" value={kes(overview.cash)} icon={Wallet} note="Posted ledger balances" />
             <Stat label="Accounts Receivable" value={kes(overview.receivable)} icon={FileText} />
@@ -821,7 +848,11 @@ export default function AccountingFinance() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Invoices awaiting approval</span><strong>{(data.invoices || []).filter((r: Row) => r.payment_status === 'pending_approval').length}</strong></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Approved invoices</span><strong>{(data.invoices || []).filter((r: Row) => ['approved','partial','paid'].includes(r.payment_status)).length}</strong></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Expenses awaiting approval</span><strong>{(data.expenses || []).filter((r: Row) => r.approval_status === 'pending_approval').length}</strong></div>
-                <p className="text-xs text-muted-foreground">These are workflow counts, not ledger balances. Approval and payment are tracked separately.</p>
+                <div className="border-t pt-3 font-medium">Approved source transactions not posted</div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Income records</span><strong>{unpostedSourceSummary.incomeCount} · {kes(unpostedSourceSummary.incomeAmount)}</strong></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Expenses</span><strong>{unpostedSourceSummary.expenseCount} · {kes(unpostedSourceSummary.expenseAmount)}</strong></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Payroll accruals</span><strong>{unpostedSourceSummary.payrollCount}</strong></div>
+                <p className="text-xs text-muted-foreground">Counts are limited to the selected date range. Invoice-linked income records are excluded to avoid counting the same revenue twice. These are source records awaiting ledger reconciliation, not posted balances.</p>
               </CardContent></Card>
             </div>
           </div>
