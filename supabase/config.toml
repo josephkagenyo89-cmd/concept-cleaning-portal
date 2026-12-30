@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.commercial-enquiry-submit]
 verify_jwt = false
+
+[functions.admin-create-agent]
+verify_jwt = true
