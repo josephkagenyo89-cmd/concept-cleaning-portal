@@ -18,6 +18,7 @@ type ApprovalCounts = {
   guestRequests: number | null;
   requisitions: number;
   contracts: number;
+  lpos: number;
 };
 
 const initialCounts: ApprovalCounts = {
@@ -29,6 +30,7 @@ const initialCounts: ApprovalCounts = {
   guestRequests: null,
   requisitions: 0,
   contracts: 0,
+  lpos: 0,
 };
 
 export default function AdminApprovalCentre() {
@@ -49,7 +51,7 @@ export default function AdminApprovalCentre() {
     setGuestRequestError(null);
 
     try {
-      const [invoices, income, discounts, payouts, guestRequests, requisitions, contracts] = await Promise.all([
+      const [invoices, income, discounts, payouts, guestRequests, requisitions, contracts, lpos] = await Promise.all([
         supabase.from('invoices').select('id', { count: 'exact', head: true })
           .eq('payment_status', 'pending_approval'),
         isSuperAdmin
@@ -66,13 +68,15 @@ export default function AdminApprovalCentre() {
           .in('status', ['pending', 'draft']),
         supabase.from('service_contracts').select('id', { count: 'exact', head: true })
           .eq('approval_status', 'pending_approval'),
+        supabase.from('lpos').select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'pending'),
       ]);
 
       if (guestRequests.error) {
         setGuestRequestError(guestRequests.error.message);
       }
 
-      const queueErrors = [invoices, income, discounts, payouts, requisitions, contracts]
+      const queueErrors = [invoices, income, discounts, payouts, requisitions, contracts, lpos]
         .filter(result => result.error)
         .map(result => result.error!.message);
 
@@ -132,6 +136,7 @@ export default function AdminApprovalCentre() {
         guestRequests: guestRequests.error ? null : guestRequests.count ?? 0,
         requisitions: requisitions.count ?? 0,
         contracts: contracts.count ?? 0,
+        lpos: lpos.count ?? 0,
       });
     } catch (error) {
       console.error('Could not load approval counts:', error);
@@ -193,6 +198,15 @@ export default function AdminApprovalCentre() {
       count: counts.requisitions,
       to: '/admin/procurement',
       icon: ClipboardCheck,
+      visible: true,
+    },
+    {
+      key: 'lpos',
+      title: 'Purchase Order Approvals',
+      description: 'Local purchase orders awaiting approval before supplier commitment.',
+      count: counts.lpos,
+      to: '/admin/procurement',
+      icon: FileCheck,
       visible: true,
     },
     {
