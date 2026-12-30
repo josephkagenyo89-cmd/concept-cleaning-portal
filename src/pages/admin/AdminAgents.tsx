@@ -13,6 +13,8 @@ import { cn } from '@/lib/utils';
 import { Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import type { Database } from '@/integrations/supabase/types';
 
+type AgentProfile = Database['public']['Tables']['profiles']['Row'] & { cumulativeRevenue: number };
+
 type AgentForm = {
   full_name: string;
   email: string;
@@ -31,7 +33,7 @@ const emptyForm: AgentForm = {
 
 export default function AdminAgents() {
   const { user, isSuperAdmin } = useAuth();
-  const [agents, setAgents] = useState<any[]>([]);
+  const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deletingAgentId, setDeletingAgentId] = useState<string | null>(null);
@@ -81,7 +83,7 @@ export default function AdminAgents() {
     void load();
   };
 
-  const handleDeleteAgent = async (agent: any) => {
+  const handleDeleteAgent = async (agent: AgentProfile) => {
     if (!isSuperAdmin || !agent?.user_id || deletingAgentId) return;
 
     const identity = agent.email || agent.agent_code || agent.user_id;
