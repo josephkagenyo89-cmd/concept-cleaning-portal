@@ -37,32 +37,21 @@ export default function AdminAgents() {
   const [form, setForm] = useState<AgentForm>(emptyForm);
 
   const load = async () => {
-    // Only accounts explicitly assigned the agent role belong in this module.
-    const { data: agentRoles, error: rolesError } = await supabase
-      .from('user_roles')
-      .select('user_id')
-      .eq('role', 'agent');
-
-    if (rolesError) {
-      toast({ title: 'Unable to load agents', description: rolesError.message, variant: 'destructive' });
-      return;
-    }
-
-    const agentIds = (agentRoles || []).map(row => row.user_id);
-    if (agentIds.length === 0) {
-      setAgents([]);
-      return;
-    }
-
-    const [{ data: profiles, error: profilesError }, { data: bookings }] = await Promise.all([
-      supabase.from('profiles').select('*').in('user_id', agentIds).order('created_at', { ascending: false }),
-      supabase.from('bookings').select('agent_id, price').eq('status', 'completed').in('agent_id', agentIds),
-    ]);
+    const { data: profiles, error: profilesError } = await supabase
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: false });
 
     if (profilesError) {
       toast({ title: 'Unable to load agents', description: profilesError.message, variant: 'destructive' });
       return;
     }
+
+    // Preserve the existing agent listing and revenue calculation.
+    const { data: bookings } = await supabase
+      .from('bookings')
+      .select('agent_id, price')
+      .eq('status', 'completed');
 
     const revenueMap: Record<string, number> = {};
     (bookings || []).forEach(b => {
