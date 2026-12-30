@@ -214,7 +214,7 @@ const AdminPortfolio = () => {
       toast.error(`Could not save portfolio post: ${result.error.message}`);
       setSaving(false); return;
     }
-    toast.success(editingId ? "Portfolio post updated and published." : "Portfolio post published.");
+    toast.success(editingId ? "Gallery project updated on the website." : "Gallery project published to the website.");
     resetForm();
     await load();
     setSaving(false);
@@ -252,7 +252,7 @@ const AdminPortfolio = () => {
     <div className="space-y-2">
       <label className="text-sm font-medium block">{label} images</label>
       <Input type="file" accept="image/*" multiple onChange={e => void handleImageUpload(e, field)} disabled={uploading} />
-      <p className="text-xs text-muted-foreground">Select multiple photos at once. You can add more later. Each image is stripped of metadata, converted to WebP and must be 30 KB or less.</p>
+      <p className="text-xs text-muted-foreground">Upload multiple photos at once or add more whenever needed. Each image is converted to WebP and compressed to 30 KB or less before upload.</p>
       <div className="flex flex-wrap gap-2">
         {form[field].map((url, index) => (
           <div key={url} className="relative">
@@ -268,10 +268,10 @@ const AdminPortfolio = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">Portfolio / Post Work</h2>
+          <h2 className="text-lg font-bold">Website Gallery</h2>
           {bookingId && <p className="text-xs text-muted-foreground">Linked to completed booking. Saving publishes the post automatically.</p>}
         </div>
-        {!bookingId && <Button size="sm" onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}><Plus className="w-4 h-4 mr-1" /> Add Post</Button>}
+        {!bookingId && <Button size="sm" onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}><Plus className="w-4 h-4 mr-1" /> Add Gallery Project</Button>}
       </div>
       {showForm && (
         <div className="bg-card border border-border rounded-xl p-5 space-y-4">
@@ -297,7 +297,7 @@ const AdminPortfolio = () => {
           {bookingId && <p className="text-xs text-muted-foreground">Booking details are prefilled. Customer identity, contact details, exact address, invoice and payment information are never published.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{imageField("Before", "before_image_urls")}{imageField("After", "after_image_urls")}</div>
           <div className="flex gap-2">
-            <Button onClick={() => void handleSave()} disabled={uploading || saving}>{saving ? "Saving..." : editingId ? "Save & Publish Updates" : "Publish Post"}</Button>
+            <Button onClick={() => void handleSave()} disabled={uploading || saving}>{saving ? "Saving..." : editingId ? "Save & Publish Updates" : "Publish to Website"}</Button>
             {!bookingId && <Button variant="outline" onClick={resetForm} disabled={saving}>Cancel</Button>}
           </div>
         </div>
