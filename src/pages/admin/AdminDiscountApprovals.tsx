@@ -53,15 +53,11 @@ export default function AdminDiscountApprovals() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase
-      .from('bookings')
-      .update({
-        discount_approval_status: decision === 'approve' ? 'approved' : 'rejected',
-        discount_approved_by: user?.id,
-        discount_approved_at: new Date().toISOString(),
-        discount_approval_comment: comment.trim(),
-      } as any)
-      .eq('id', active.id);
+    const { error } = await (supabase as any).rpc('decide_booking_discount_approval', {
+      p_booking_id: active.id,
+      p_decision: decision === 'approve' ? 'approved' : 'rejected',
+      p_comment: comment.trim(),
+    });
     setSubmitting(false);
     if (error) {
       toast({ title: 'Failed', description: error.message, variant: 'destructive' });
