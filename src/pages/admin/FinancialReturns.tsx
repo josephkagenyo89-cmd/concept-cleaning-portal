@@ -125,6 +125,19 @@ export default function FinancialReturns() {
   const returnForPeriod = (periodId: string) => returns.find((r) => r.return_type === 'monthly' && r.period_id === periodId);
   const returnForYear = (yearId: string) => returns.find((r) => r.return_type === 'annual' && r.financial_year_id === yearId);
   const exceptionCount = (s: Row) => ['draft_journal_count','pending_journal_approval_count','unposted_approved_income_count','unposted_approved_expense_count','unposted_approved_payroll_count','unposted_approved_invoice_count','pending_income_approval_count','pending_expense_approval_count','pending_invoice_approval_count','pending_payroll_approval_count'].reduce((total, key) => total + money(s[key]), 0) + (s.monthly_periods_count ? Math.max(0, 12 - money(s.approved_monthly_returns_count)) : 0);
+  const readinessLines = (s: Row) => [
+    ['Unposted approved invoices', s.unposted_approved_invoice_count, s.unposted_approved_invoice_amount],
+    ['Unposted approved income', s.unposted_approved_income_count, s.unposted_approved_income_amount],
+    ['Unposted approved expenses', s.unposted_approved_expense_count, s.unposted_approved_expense_amount],
+    ['Unposted approved payroll', s.unposted_approved_payroll_count, s.unposted_approved_payroll_amount],
+    ['Pending income approvals', s.pending_income_approval_count, 0],
+    ['Pending expense approvals', s.pending_expense_approval_count, 0],
+    ['Pending invoice approvals', s.pending_invoice_approval_count, 0],
+    ['Pending payroll approvals', s.pending_payroll_approval_count, 0],
+    ['Draft journals', s.draft_journal_count, 0],
+    ['Pending journal approvals', s.pending_journal_approval_count, 0],
+    ['Monthly returns awaiting approval', s.monthly_periods_count ? Math.max(0, 12 - money(s.approved_monthly_returns_count)) : 0, 0],
+  ].filter(([, count]) => money(count) > 0);
 
   const actionButtons = (item: Row | undefined, label: string, parent: Row, type: 'monthly' | 'annual') => {
     if (!item) return <Button size="sm" variant="outline" disabled={busyId === parent.id || parent.ends_on > today || parent.status === 'closed'} onClick={() => type === 'monthly' ? generateMonth(parent) : generateYear(parent)}><FileText className="mr-1 h-3.5 w-3.5" />Generate return</Button>;
@@ -152,7 +165,7 @@ export default function FinancialReturns() {
           const item = returnForPeriod(p.id), s = item?.snapshot || {};
           return <TableRow key={p.id}>
             <TableCell className="font-medium">{p.name}</TableCell><TableCell>{dateLabel(p.ends_on)}</TableCell>
-            <TableCell><div className="space-y-1"><Status value={item?.status || 'not generated'} /><div className="text-[11px] text-muted-foreground">Period: {p.status}</div>{item?.snapshot?.return_ready === false && <div className="max-w-48 text-[11px] text-amber-700">{exceptionCount(item.snapshot)} reconciliation item(s) remain</div>}</div></TableCell>
+            <TableCell><div className="space-y-1"><Status value={item?.status || 'not generated'} /><div className="text-[11px] text-muted-foreground">Period: {p.status}</div>{item?.snapshot?.return_ready === false && <div className="max-w-52 space-y-0.5 text-[11px] text-amber-700">{readinessLines(item.snapshot).slice(0,2).map(([label,count,amount]: any) => <div key={label}>{label}: {count}{money(amount)>0 ? ' · '+kes(amount) : ''}</div>)}{readinessLines(item.snapshot).length>2 && <div>+ {readinessLines(item.snapshot).length-2} more checks</div>}</div>}</div></TableCell>
             <TableCell className="text-right tabular-nums">{item ? kes(s.income) : '—'}</TableCell><TableCell className="text-right tabular-nums">{item ? kes(s.expenses) : '—'}</TableCell><TableCell className="text-right font-semibold tabular-nums">{item ? kes(s.profit_loss) : '—'}</TableCell>
             <TableCell className="min-w-52 text-right"><div className="flex flex-wrap justify-end gap-2">{actionButtons(item, p.name + ' Financial Return', p, 'monthly')}{item?.status === 'approved' && p.status === 'open' && <Button size="sm" variant="outline" disabled={busyId === p.id} onClick={() => closeMonth(p)}>Close month</Button>}{p.status === 'closed' && <Badge variant="default"><ShieldCheck className="mr-1 h-3 w-3" />Closed</Badge>}</div></TableCell>
           </TableRow>;
@@ -170,7 +183,7 @@ export default function FinancialReturns() {
         return <div key={y.id} className="rounded-lg border p-4 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{y.name}</h3><p className="text-xs text-muted-foreground">{dateLabel(y.starts_on)} – {dateLabel(y.ends_on)} · {approvedMonths}/12 monthly returns approved</p></div><Status value={y.status} /></div>
           <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Income</p><p className="font-semibold">{item ? kes(s.income) : '—'}</p></div><div className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Expenses</p><p className="font-semibold">{item ? kes(s.expenses) : '—'}</p></div><div className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Profit / (Loss)</p><p className="font-semibold">{item ? kes(s.profit_loss) : '—'}</p></div></div>
-          {item?.snapshot?.return_ready === false && <Alert><AlertDescription>Annual return is not ready for review. Resolve outstanding source approvals, unposted transactions and draft journals, then approve all 12 monthly returns. {exceptionCount(item.snapshot)} item(s) remain.</AlertDescription></Alert>}
+          {item?.snapshot?.return_ready === false && <Alert><AlertDescription><div className="space-y-1"><p>Annual return is not ready for review. Resolve the following before submitting it:</p><ul className="list-disc pl-5">{readinessLines(item.snapshot).map(([label,count,amount]: any) => <li key={label}>{label}: {count}{money(amount)>0 ? ' · '+kes(amount) : ''}</li>)}</ul></div></AlertDescription></Alert>}
           <div className="flex flex-wrap justify-end gap-2">{actionButtons(item, y.name + ' Annual Financial Return', y, 'annual')}{y.status === 'open' && item?.status === 'approved' && allMonthsClosed && <Button size="sm" onClick={() => closeYear(y)}>Close financial year</Button>}{y.status === 'closed' && <Badge variant="default"><ShieldCheck className="mr-1 h-3 w-3" />Financial year closed</Badge>}</div>
         </div>;
       })}
