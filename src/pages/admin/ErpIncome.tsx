@@ -82,10 +82,6 @@ export default function ErpIncome() {
   };
 
   const postIncome = async (record: IncomeRecord) => {
-    if (record.invoice_id) {
-      toast({ title: 'Invoice-linked income', description: 'Post the invoice revenue first. This receipt must be posted as a payment against that invoice, not as new income.', variant: 'destructive' });
-      return;
-    }
     const note = window.prompt('Posting note: confirm the approved income record and its supporting details.');
     if (!note?.trim()) return;
     setPostingIncomeId(record.id);
