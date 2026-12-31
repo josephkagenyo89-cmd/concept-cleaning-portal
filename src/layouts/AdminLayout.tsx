@@ -57,6 +57,7 @@ const moduleGroups = [
     icon: Building2,
     prefix: '/admin/contracts',
     items: [
+      { to: '/admin/site-assessments', icon: ClipboardCheck, label: 'Site Assessments' },
       { to: '/admin/proposals', icon: FileText, label: 'Business Proposals' },
       { to: '/admin/contracts', icon: Building2, label: 'Commercial Contracts' },
       { to: '/admin/pest', icon: Bug, label: 'Pest Control' },
