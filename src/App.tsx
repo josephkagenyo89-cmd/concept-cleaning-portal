@@ -91,7 +91,15 @@ const HrPayrollRun = lazy(() => import("@/pages/admin/hr/HrPayrollRun"));
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Keep ERP data current without reloading the page or interrupting forms.
+      refetchInterval: 3_000,
+      refetchIntervalInBackground: false,
+    },
+  },
+});
 
 function AdminGate() {
   const { user, loading, isAdmin } = useAuth();
