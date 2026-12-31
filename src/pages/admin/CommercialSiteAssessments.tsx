@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -310,7 +310,7 @@ export default function CommercialSiteAssessments() {
             </section>
 
             <section className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-              <div><Label>Assessment workflow status</Label><Select value={form.status} onValueChange={(value: FormState['status']) => patch('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="draft">Draft</SelectItem><SelectItem value="scheduled">Scheduled</SelectItem><SelectItem value="completed">Completed</SelectItem><SelectItem value="archived">Archived</SelectItem></SelectContent></Select></div>
+              <div><Label>Assessment workflow status</Label><Select value={form.status} onValueChange={(value) => patch('status', value as FormState['status'])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="draft">Draft</SelectItem><SelectItem value="scheduled">Scheduled</SelectItem><SelectItem value="completed">Completed</SelectItem><SelectItem value="archived">Archived</SelectItem></SelectContent></Select></div>
               <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">Saving an assessment does not create a booking, convert a prospect into a client, or activate a contract. Use <strong>Prepare Proposal</strong> after saving to carry the recorded information into a business proposal.</div>
             </section>
 
