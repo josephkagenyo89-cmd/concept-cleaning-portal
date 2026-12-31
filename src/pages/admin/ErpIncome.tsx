@@ -76,9 +76,13 @@ export default function ErpIncome() {
     const note = window.prompt('Posting note: confirm the approved income record and its supporting details.');
     if (!note?.trim()) return;
     setPostingIncomeId(record.id);
-    const { error } = await (supabase as any).rpc('accounting_review_historical_posting', {
-      p_source_type: 'income', p_source_id: record.id, p_decision: 'post', p_note: note.trim(),
-    });
+    const { error } = record.invoice_id
+      ? await (supabase as any).rpc('accounting_post_historical_invoice_linked_income', {
+          p_income_id: record.id, p_note: note.trim(),
+        })
+      : await (supabase as any).rpc('accounting_review_historical_posting', {
+          p_source_type: 'income', p_source_id: record.id, p_decision: 'post', p_note: note.trim(),
+        });
     setPostingIncomeId('');
     if (error) return toast({ title: 'Income posting failed', description: error.message, variant: 'destructive' });
     toast({ title: 'Approved income posted to the ledger' });
