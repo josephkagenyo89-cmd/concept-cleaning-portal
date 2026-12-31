@@ -186,6 +186,8 @@ export default function CommercialSiteAssessments() {
   };
 
   const moneyArea = (value: string) => value ? value + ' m²' : 'Area not recorded';
+  const fieldClass = 'h-8 text-xs rounded border-input bg-background';
+  const sectionTitle = 'flex items-center gap-2 border-b pb-2 text-xs font-bold uppercase text-primary';
 
   return (
     <>
@@ -275,43 +277,37 @@ export default function CommercialSiteAssessments() {
           <div className="flex items-center gap-2 text-[10px] text-muted-foreground"><Building2 className="h-8 w-8 text-primary" /><span>Commercial premises inspection record</span></div>
         </section>
         <div className="space-y-5 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 p-3">
-              <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Assessment Reference</p><p className="font-mono text-sm font-bold text-primary">{editingId ? rows.find((row) => row.id === editingId)?.assessment_number : 'Generated on save'}</p></div>
-              <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Status</p><Badge variant="outline">{statusLabel[form.status]}</Badge></div>
-              <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Assessment Date</p><p className="text-sm font-semibold">{form.assessment_date}</p></div>
-            </div>
-
             <section className="space-y-3">
-              <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-primary"><UserRound className="h-4 w-4" />Company & Contact Information</h3>
+              <h3 className={sectionTitle}><UserRound className="h-4 w-4" />Company & Contact Information</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="sm:col-span-2 lg:col-span-1"><Label>Existing CRM client (optional)</Label><Select value={form.client_id || 'none'} onValueChange={(value) => selectClient(value === 'none' ? '' : value)}><SelectTrigger><SelectValue placeholder="Prospect / not yet a client" /></SelectTrigger><SelectContent><SelectItem value="none">Prospect / not yet a client</SelectItem>{clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.full_name} · {client.client_code || client.phone}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label>Company / organisation name *</Label><Input value={form.company_legal_name} onChange={(event) => patch('company_legal_name', event.target.value)} /></div>
-                <div><Label>Registration number</Label><Input value={form.company_registration_number} onChange={(event) => patch('company_registration_number', event.target.value)} /></div>
-                <div><Label>Contact person *</Label><Input value={form.contact_person} onChange={(event) => patch('contact_person', event.target.value)} /></div>
-                <div><Label>Contact phone</Label><Input value={form.contact_phone} onChange={(event) => patch('contact_phone', event.target.value)} /></div>
-                <div><Label>Contact email</Label><Input type="email" value={form.contact_email} onChange={(event) => patch('contact_email', event.target.value)} /></div>
-                <div><Label>Industry / business type</Label><Input placeholder="e.g. Professional services, healthcare, education" value={form.industry} onChange={(event) => patch('industry', event.target.value)} /></div>
-                <div className="sm:col-span-2"><Label>Site address *</Label><Input placeholder="Building, street, area, town" value={form.site_address} onChange={(event) => patch('site_address', event.target.value)} /></div>
+                <div className="sm:col-span-2 lg:col-span-1"><Label className="text-[10px]">Existing CRM client (optional)</Label><Select value={form.client_id || 'none'} onValueChange={(value) => selectClient(value === 'none' ? '' : value)}><SelectTrigger className={fieldClass}><SelectValue placeholder="Prospect / not yet a client" /></SelectTrigger><SelectContent><SelectItem value="none">Prospect / not yet a client</SelectItem>{clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.full_name} · {client.client_code || client.phone}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label className="text-[10px]">Company / organisation name *</Label><Input className={fieldClass} value={form.company_legal_name} onChange={(event) => patch('company_legal_name', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Registration number</Label><Input className={fieldClass} value={form.company_registration_number} onChange={(event) => patch('company_registration_number', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Contact person *</Label><Input className={fieldClass} value={form.contact_person} onChange={(event) => patch('contact_person', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Contact phone</Label><Input className={fieldClass} value={form.contact_phone} onChange={(event) => patch('contact_phone', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Contact email</Label><Input className={fieldClass} type="email" value={form.contact_email} onChange={(event) => patch('contact_email', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Industry / business type</Label><Input className={fieldClass} placeholder="e.g. Professional services, healthcare, education" value={form.industry} onChange={(event) => patch('industry', event.target.value)} /></div>
+                <div className="sm:col-span-2"><Label className="text-[10px]">Site address *</Label><Input className={fieldClass} placeholder="Building, street, area, town" value={form.site_address} onChange={(event) => patch('site_address', event.target.value)} /></div>
               </div>
             </section>
 
             <section className="space-y-3 border-t pt-4">
-              <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-primary"><MapPin className="h-4 w-4" />Premises Profile</h3>
+              <h3 className={sectionTitle}><MapPin className="h-4 w-4" />Premises Profile</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div><Label>Assessment date</Label><Input type="date" value={form.assessment_date} onChange={(event) => patch('assessment_date', event.target.value)} /></div>
-                <div><Label>Building type</Label><Select value={form.assessment_data.building_type || 'unspecified'} onValueChange={(value) => patchData('building_type', value === 'unspecified' ? '' : value)}><SelectTrigger><SelectValue placeholder="Select building type" /></SelectTrigger><SelectContent><SelectItem value="unspecified">Not specified</SelectItem><SelectItem value="office">Office</SelectItem><SelectItem value="commercial_building">Commercial building</SelectItem><SelectItem value="retail">Retail / showroom</SelectItem><SelectItem value="industrial">Industrial / warehouse</SelectItem><SelectItem value="healthcare">Healthcare</SelectItem><SelectItem value="education">Education</SelectItem><SelectItem value="mixed_use">Mixed use</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
-                <div><Label>Approx. floor area (m²)</Label><Input type="number" min="0" value={form.assessment_data.area_sqm} onChange={(event) => patchData('area_sqm', event.target.value)} /></div>
-                <div><Label>Number of floors</Label><Input type="number" min="0" value={form.assessment_data.floors} onChange={(event) => patchData('floors', event.target.value)} /></div>
-                <div><Label>Washrooms</Label><Input type="number" min="0" value={form.assessment_data.washrooms} onChange={(event) => patchData('washrooms', event.target.value)} /></div>
-                <div><Label>Workstations</Label><Input type="number" min="0" value={form.assessment_data.workstations} onChange={(event) => patchData('workstations', event.target.value)} /></div>
-                <div><Label>Estimated staff / daily users</Label><Input type="number" min="0" value={form.assessment_data.staff_count} onChange={(event) => patchData('staff_count', event.target.value)} /></div>
-                <div><Label>Operating hours</Label><Input placeholder="e.g. Mon–Fri, 8am–6pm" value={form.assessment_data.operating_hours} onChange={(event) => patchData('operating_hours', event.target.value)} /></div>
-                <div><Label>Preferred cleaning frequency</Label><Select value={form.assessment_data.preferred_cleaning_frequency || 'unspecified'} onValueChange={(value) => patchData('preferred_cleaning_frequency', value === 'unspecified' ? '' : value)}><SelectTrigger><SelectValue placeholder="Select frequency" /></SelectTrigger><SelectContent><SelectItem value="unspecified">To be agreed</SelectItem><SelectItem value="daily">Daily</SelectItem><SelectItem value="weekdays">Weekdays</SelectItem><SelectItem value="weekly">Weekly</SelectItem><SelectItem value="multiple_weekly">Multiple times per week</SelectItem><SelectItem value="custom">Custom schedule</SelectItem></SelectContent></Select></div>
+                <div><Label className="text-[10px]">Assessment date</Label><Input className={fieldClass} type="date" value={form.assessment_date} onChange={(event) => patch('assessment_date', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Building type</Label><Select value={form.assessment_data.building_type || 'unspecified'} onValueChange={(value) => patchData('building_type', value === 'unspecified' ? '' : value)}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select building type" /></SelectTrigger><SelectContent><SelectItem value="unspecified">Not specified</SelectItem><SelectItem value="office">Office</SelectItem><SelectItem value="commercial_building">Commercial building</SelectItem><SelectItem value="retail">Retail / showroom</SelectItem><SelectItem value="industrial">Industrial / warehouse</SelectItem><SelectItem value="healthcare">Healthcare</SelectItem><SelectItem value="education">Education</SelectItem><SelectItem value="mixed_use">Mixed use</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
+                <div><Label className="text-[10px]">Approx. floor area (m²)</Label><Input className={fieldClass} type="number" min="0" value={form.assessment_data.area_sqm} onChange={(event) => patchData('area_sqm', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Number of floors</Label><Input className={fieldClass} type="number" min="0" value={form.assessment_data.floors} onChange={(event) => patchData('floors', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Washrooms</Label><Input className={fieldClass} type="number" min="0" value={form.assessment_data.washrooms} onChange={(event) => patchData('washrooms', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Workstations</Label><Input className={fieldClass} type="number" min="0" value={form.assessment_data.workstations} onChange={(event) => patchData('workstations', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Estimated staff / daily users</Label><Input className={fieldClass} type="number" min="0" value={form.assessment_data.staff_count} onChange={(event) => patchData('staff_count', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Operating hours</Label><Input className={fieldClass} placeholder="e.g. Mon–Fri, 8am–6pm" value={form.assessment_data.operating_hours} onChange={(event) => patchData('operating_hours', event.target.value)} /></div>
+                <div><Label className="text-[10px]">Preferred cleaning frequency</Label><Select value={form.assessment_data.preferred_cleaning_frequency || 'unspecified'} onValueChange={(value) => patchData('preferred_cleaning_frequency', value === 'unspecified' ? '' : value)}><SelectTrigger className={fieldClass}><SelectValue placeholder="Select frequency" /></SelectTrigger><SelectContent><SelectItem value="unspecified">To be agreed</SelectItem><SelectItem value="daily">Daily</SelectItem><SelectItem value="weekdays">Weekdays</SelectItem><SelectItem value="weekly">Weekly</SelectItem><SelectItem value="multiple_weekly">Multiple times per week</SelectItem><SelectItem value="custom">Custom schedule</SelectItem></SelectContent></Select></div>
               </div>
             </section>
 
             <section className="space-y-3 border-t pt-4">
-              <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-primary"><ClipboardCheck className="h-4 w-4" />Cleaning Requirements & Site Conditions</h3>
+              <h3 className={sectionTitle}><ClipboardCheck className="h-4 w-4" />Cleaning Requirements & Site Conditions</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 {([
                   ['current_condition', 'Current cleanliness / condition'],
@@ -324,14 +320,14 @@ export default function CommercialSiteAssessments() {
                   ['equipment_notes', 'Equipment and materials required / available'],
                   ['assessor_notes', 'Assessor observations and recommendations'],
                 ] as [keyof AssessmentData, string][]).map(([key, label]) => (
-                  <div key={key}><Label>{label}</Label><Textarea rows={key === 'areas' || key === 'special_requirements' ? 3 : 2} value={form.assessment_data[key]} onChange={(event) => patchData(key, event.target.value)} /></div>
+                  <div key={key}><Label className="text-[10px]">{label}</Label><Textarea className="text-xs" rows={key === 'areas' || key === 'special_requirements' ? 3 : 2} value={form.assessment_data[key]} onChange={(event) => patchData(key, event.target.value)} /></div>
                 ))}
-                <div><Label>Site photography permission</Label><Select value={form.assessment_data.photo_permission} onValueChange={(value) => patchData('photo_permission', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="not_requested">Not requested</SelectItem><SelectItem value="granted">Permission granted</SelectItem><SelectItem value="declined">Permission declined</SelectItem></SelectContent></Select><p className="mt-1 text-xs text-muted-foreground">Record permission before taking or storing site photographs. Photo uploads are not enabled in this module.</p></div>
+                <div><Label className="text-[10px]">Site photography permission</Label><Select value={form.assessment_data.photo_permission} onValueChange={(value) => patchData('photo_permission', value)}><SelectTrigger className={fieldClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="not_requested">Not requested</SelectItem><SelectItem value="granted">Permission granted</SelectItem><SelectItem value="declined">Permission declined</SelectItem></SelectContent></Select><p className="mt-1 text-xs text-muted-foreground">Record permission before taking or storing site photographs. Photo uploads are not enabled in this module.</p></div>
               </div>
             </section>
 
             <section className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-              <div><Label>Assessment workflow status</Label><Select value={form.status} onValueChange={(value) => patch('status', value as FormState['status'])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="draft">Draft</SelectItem><SelectItem value="scheduled">Scheduled</SelectItem><SelectItem value="completed">Completed</SelectItem><SelectItem value="archived">Archived</SelectItem></SelectContent></Select></div>
+              <div><Label className="text-[10px]">Assessment workflow status</Label><Select value={form.status} onValueChange={(value) => patch('status', value as FormState['status'])}><SelectTrigger className={fieldClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="draft">Draft</SelectItem><SelectItem value="scheduled">Scheduled</SelectItem><SelectItem value="completed">Completed</SelectItem><SelectItem value="archived">Archived</SelectItem></SelectContent></Select></div>
               <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">Saving an assessment does not create a booking, convert a prospect into a client, or activate a contract. Use <strong>Prepare Proposal</strong> after saving to carry the recorded information into a business proposal.</div>
             </section>
 
