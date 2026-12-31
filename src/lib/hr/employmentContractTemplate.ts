@@ -1,4 +1,4 @@
-export const EMPLOYMENT_TEMPLATE_VERSION = 'CCS-EMPLOYMENT-V1';
+export const EMPLOYMENT_TEMPLATE_VERSION = 'CCS-EMPLOYMENT-V2';
 
 export type EmploymentTemplateData = Record<string, string>;
 
@@ -37,12 +37,11 @@ Permanent address: {{employee_permanent_address}}
 1.7 Hours of work: {{working_hours}}, with a mandatory rest day of {{rest_day}} each week. Normal working hours shall not exceed 52 hours per week.
 
 1.8 Remuneration:
-Basic monthly wage: KES {{basic_salary}}
-Housing allowance (where applicable): KES {{housing_allowance}}
-Other allowances (if any): KES {{other_allowances}}
-Gross monthly remuneration: KES {{gross_salary}}
+Gross monthly salary (before statutory deductions): KES {{gross_salary}}
 
-The Employee's wage shall not be less than the statutory minimum wage applicable to the Employee's category and work location under the Regulation of Wages (General) (Amendment) Order, 2026, currently KES 18,047.40 per month for a general labourer in major cities (Nairobi, Mombasa, Kisumu, Nakuru and Eldoret). Where a different category or location applies, the applicable statutory minimum shall apply.
+The Parties agree that the gross monthly salary is a consolidated wage and includes the housing element contemplated under Section 31 of the Employment Act, 2007. No separate housing or other allowance is itemised or payable in addition to the gross monthly salary recorded above. Statutory deductions shall be made from the gross salary as required by law.
+
+The Employee's wage shall not be less than the statutory minimum remuneration applicable to the Employee's category and work location under the Regulation of Wages (General) (Amendment) Order, 2026. Where a different category or location applies, the applicable statutory minimum shall apply.
 
 1.9 Method and interval of payment: Remuneration shall be paid by {{payment_method}} on or before the {{payment_day}} day of each month, subject to statutory deductions.
 
@@ -233,12 +232,7 @@ export function renderEmploymentAgreement(
   const start = contract.start_date || '';
   const date = new Date();
   const fmt = (v: string) => v ? new Date(v + 'T00:00:00').toLocaleDateString('en-KE', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
-  const basic = contract.salary_amount == null ? '' : String(Number(contract.salary_amount).toFixed(2));
-  const housing = details.housing_allowance || '';
-  const other = details.other_allowances || '0.00';
-  const computedGross = basic && housing !== '' && Number.isFinite(Number(basic)) && Number.isFinite(Number(housing)) && Number.isFinite(Number(other))
-    ? (Number(basic) + Number(housing) + Number(other)).toFixed(2) : '';
-  const gross = computedGross;
+  const gross = contract.salary_amount == null ? '' : String(Number(contract.salary_amount).toFixed(2));
   const probation = String(contract.probation_period || '').match(/[0-9]+/)?.[0] || '';
   const values: Record<string, string> = {
     agreement_date: String(date.getDate()),
@@ -263,9 +257,6 @@ export function renderEmploymentAgreement(
     work_region: details.work_region || '',
     working_hours: contract.working_hours || '',
     rest_day: details.rest_day || '',
-    basic_salary: basic,
-    housing_allowance: housing,
-    other_allowances: other,
     gross_salary: gross,
     payment_method: details.payment_method || '',
     payment_day: details.payment_day || '',
@@ -278,16 +269,12 @@ export function renderEmploymentAgreement(
   const required = [
     'employer_pobox','employer_town','employee_full_name','employee_id_number','employee_pobox','employee_town','employee_age','employee_sex',
     'employee_permanent_address','employer_address','job_title','start_date','contract_type','contract_duration',
-    'principal_work_location','work_region','working_hours','rest_day','basic_salary','housing_allowance',
-    'gross_salary','payment_method','payment_day','continuous_employment_date','probation_months',
+    'principal_work_location','work_region','working_hours','rest_day','gross_salary','payment_method','payment_day','continuous_employment_date','probation_months',
     'employer_signatory_name','employer_signatory_title','supervisor_title',
   ];
   const missing = required.filter((key) => !String(values[key] || '').trim());
   if (contract.end_date && /ongoing|indefinite/i.test(String(details.contract_duration || ''))) missing.push('contract_duration_must_match_fixed_term');
-  if (details.gross_salary && computedGross && Math.abs(Number(details.gross_salary) - Number(computedGross)) > 0.01) missing.push('gross_salary_does_not_match_basic_plus_allowances');
-  if (!Number.isFinite(Number(basic)) || Number(basic) <= 0) missing.push('basic_salary_must_be_a_valid_positive_amount');
-  if (housing !== '' && (!Number.isFinite(Number(housing)) || Number(housing) <= 0)) missing.push('housing_allowance_must_be_positive_or_a_compliant_housing_arrangement_must_be_recorded');
-  if (!Number.isFinite(Number(other)) || Number(other) < 0) missing.push('other_allowances_must_be_a_valid_amount');
+  if (!Number.isFinite(Number(gross)) || Number(gross) <= 0) missing.push('gross_monthly_salary_must_be_a_valid_positive_amount');
   const text = agreementTemplate.replace(/\{\{([a-z_]+)\}\}/g, (_match, key: string) => values[key] ?? '');
   return { text, missing, values };
 }
