@@ -79,8 +79,11 @@ function drawContractPdf(record: Row, settings: AllSettings) {
     if (contact) doc.text(contact, left, 32, { maxWidth: pageW - left - margin });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...brand);
     doc.text('COMMERCIAL SERVICE CONTRACT', margin, 57);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...accent);
+    const isApproved = record.approval_status === 'approved' || record.status === 'active';
+    doc.text(isApproved ? 'APPROVED CONTRACT' : 'DRAFT — NOT APPROVED FOR EXECUTION', margin, 64);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...muted);
-    doc.text(String(record.contract_number || 'CONTRACT'), margin, 64);
+    doc.text(String(record.contract_number || 'CONTRACT'), pageW - margin, 64, { align: 'right' });
     doc.text('PREPARED: ' + new Date(record.created_at || Date.now()).toLocaleDateString('en-KE'), pageW - margin, 64, { align: 'right' });
     y = 76;
   };
@@ -129,11 +132,8 @@ function drawContractPdf(record: Row, settings: AllSettings) {
     'Payment terms: ' + (record.payment_terms_days ?? 'Not specified') + ' days',
     'VAT is not charged.',
   ].join('\n'));
-  section('4. Service locations & operating arrangements', 'The service locations, access arrangements, recurring schedules, visit records and any site-specific instructions will be maintained in the parties’ approved service records and agreed in writing. Any material change to the service scope or schedule must be agreed by both parties.');
-  section('5. Responsibilities & service coordination', 'The service provider will deliver the agreed cleaning services using appropriately briefed personnel, suitable equipment and responsible handling of cleaning materials. The client will provide reasonable site access, communicate site rules and identify any special safety or security requirements before service delivery.');
-  section('6. Variations, additional work & communication', 'Work outside the scope stated in this contract, changes to service frequency or material changes to site requirements must be documented and approved by both parties before implementation. Operational communications should be directed to the authorised contacts recorded for this contract.');
-  section('7. Termination & renewal', 'The parties will follow the agreed notice period and any applicable termination or renewal provisions formally agreed in writing. Any outstanding approved charges for services already delivered remain payable under the agreed payment terms.');
-  section('8. Approval & execution', 'This contract is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.');
+  section('4. Additional agreed terms', 'No additional clauses have been entered in this ERP contract record. Any separate terms agreed by the parties should be documented and attached to the contract before execution.');
+  section('5. Approval & execution', 'This document is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.');
   ensure(42);
   doc.setDrawColor(210, 213, 222);
   doc.rect(margin, y, contentW / 2 - 4, 31);
