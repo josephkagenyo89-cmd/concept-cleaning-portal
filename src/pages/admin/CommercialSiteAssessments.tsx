@@ -9,7 +9,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Building2, ClipboardCheck, FilePlus2, Plus, Search, Save, MapPin, CalendarDays, UserRound, RefreshCw, Archive } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -189,7 +188,8 @@ export default function CommercialSiteAssessments() {
   const moneyArea = (value: string) => value ? value + ' m²' : 'Area not recorded';
 
   return (
-    <div className="space-y-4">
+    <>
+    {!open && <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Commercial Site Assessments</h1>
@@ -248,12 +248,33 @@ export default function CommercialSiteAssessments() {
           ))}
         </div>}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl overflow-y-auto p-0">
-          <DialogHeader className="sticky top-0 z-10 border-b bg-background px-4 py-3 text-left">
-            <DialogTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-primary" />{editingId ? 'Edit Site Assessment' : 'New Commercial Site Assessment'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-5 p-4 sm:p-5">
+    </div>}
+    {open && <div className="-m-4 md:-m-6 min-h-screen bg-muted/45 p-2 sm:p-3">
+      <div className="mx-auto max-w-[1600px] overflow-hidden rounded-md border bg-card shadow-sm">
+        <header className="border-b bg-card px-3 py-3 lg:px-5">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold text-foreground">{editingId ? 'Edit Site Assessment' : 'New Site Assessment'}</h1>
+              <nav className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground" aria-label="Breadcrumb">
+                <button type="button" className="hover:text-primary" onClick={() => setOpen(false)}>Commercial Site Assessments</button><span>/</span><span className="font-medium text-primary">{editingId ? 'Edit Assessment' : 'New Assessment'}</span>
+              </nav>
+            </div>
+            <div className="flex gap-1.5">
+              <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={save} disabled={busy}><Save className="mr-1 h-3.5 w-3.5" />{busy ? 'Saving…' : 'Save Assessment'}</Button>
+            </div>
+          </div>
+        </header>
+        <section className="flex flex-col gap-3 border-b bg-muted/25 px-3 py-3 sm:flex-row sm:items-center sm:justify-between lg:px-5">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-xs sm:flex sm:items-center sm:gap-8">
+            <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Assessment No.</p><p className="font-mono text-base font-bold text-primary">{editingId ? rows.find((row) => row.id === editingId)?.assessment_number : 'Generated on save'}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Assessment Date</p><p className="font-semibold">{form.assessment_date}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Status</p><Badge variant="secondary" className="mt-0.5 text-[10px]">{statusLabel[form.status]}</Badge></div>
+            <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Created By</p><p className="font-semibold">{user?.email || 'Administrator'}</p></div>
+          </div>
+          <div className="flex items-center gap-2 text-[10px] text-muted-foreground"><Building2 className="h-8 w-8 text-primary" /><span>Commercial premises inspection record</span></div>
+        </section>
+        <div className="space-y-5 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 p-3">
               <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Assessment Reference</p><p className="font-mono text-sm font-bold text-primary">{editingId ? rows.find((row) => row.id === editingId)?.assessment_number : 'Generated on save'}</p></div>
               <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Status</p><Badge variant="outline">{statusLabel[form.status]}</Badge></div>
@@ -319,8 +340,8 @@ export default function CommercialSiteAssessments() {
               <Button type="button" disabled={busy} onClick={save}><Save className="mr-2 h-4 w-4" />{busy ? 'Saving…' : 'Save Site Assessment'}</Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </div>
+      </div>}
+    </>
   );
 }
