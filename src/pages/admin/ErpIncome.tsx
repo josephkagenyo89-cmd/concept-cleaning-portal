@@ -40,6 +40,7 @@ export default function ErpIncome() {
   const [records, setRecords] = useState<IncomeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [postingIncomeId, setPostingIncomeId] = useState('');
+  const [incomePostingReviews, setIncomePostingReviews] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
   const incomeDraft = useErpDraftAutosave(user?.id, 'finance-income-entry', EMPTY_INCOME_FORM);
   const form = incomeDraft.value;
@@ -64,7 +65,19 @@ export default function ErpIncome() {
     if (filterDateFrom) query = query.gte('date', filterDateFrom);
     if (filterDateTo) query = query.lte('date', filterDateTo);
     const { data } = await query;
-    setRecords((data || []) as IncomeRecord[]);
+    const rows = (data || []) as IncomeRecord[];
+    setRecords(rows);
+    const ids = rows.map((row) => row.id);
+    if (ids.length) {
+      const [journals, reviews] = await Promise.all([
+        (supabase as any).from('journal_entries').select('source_id').eq('source_type', 'income').eq('status', 'posted').in('source_id', ids),
+        (supabase as any).from('accounting_historical_posting_reviews').select('source_id,decision').eq('source_type', 'income').in('source_id', ids),
+      ]);
+      const states: Record<string, string> = {};
+      (journals.data || []).forEach((row: any) => { states[row.source_id] = 'posted'; });
+      (reviews.data || []).forEach((row: any) => { states[row.source_id] = row.decision; });
+      setIncomePostingReviews(states);
+    } else setIncomePostingReviews({});
     setLoading(false);
   };
 
@@ -279,13 +292,14 @@ export default function ErpIncome() {
                               </Button>
                             </>
                           )}
-                          {r.status === 'approved' && !r.invoice_id && (
-                            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={postingIncomeId === r.id} onClick={() => postIncome(r)}>
-                              {postingIncomeId === r.id ? 'Posting…' : 'Post'}
-                            </Button>
-                          )}
-                          {r.status === 'approved' && !!r.invoice_id && (
-                            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => postIncome(r)}>Post payment</Button>
+                          {r.status === 'approved' && (
+                            incomePostingReviews[r.id] === 'posted'
+                              ? <Badge variant="outline" className="text-emerald-600">Posted</Badge>
+                              : incomePostingReviews[r.id] === 'excluded'
+                                ? <Badge variant="outline">Excluded</Badge>
+                                : <Button variant="outline" size="sm" className="h-7 text-xs" disabled={postingIncomeId === r.id} onClick={() => postIncome(r)}>
+                                    {postingIncomeId === r.id ? 'Posting…' : r.invoice_id ? 'Post payment' : 'Post'}
+                                  </Button>
                           )}
                           {r.status === 'rejected' && (
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDelete(r.id)}>
