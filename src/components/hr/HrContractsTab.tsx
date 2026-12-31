@@ -51,58 +51,43 @@ function makeForm(employee: Employee, jobTitle: string, departmentName: string, 
   };
 }
 
-function buildPdf(contract: Contract | ContractForm, employee: Employee, employeeSignature?: string | null, managementSignature?: string | null) {
+function buildPdf(contract: Contract | ContractForm, employee: Employee, employeeSignature?: string | null, managementSignature?: string | null, agreementText?: string | null) {
   const doc = new jsPDF();
   const c = contract as any;
-  let y = 20;
-  const page = () => { if (y > 265) { doc.addPage(); y = 20; } };
-  const block = (heading: string, value?: string | number | null) => {
-    page(); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(heading, 15, y); y += 6;
-    doc.setFont('helvetica', 'normal');
-    const lines = doc.splitTextToSize(value == null || value === '' ? 'Not specified' : String(value), 180);
-    doc.text(lines, 15, y); y += lines.length * 5 + 5;
+  let y = 18;
+  const pageIfNeeded = (height = 5) => { if (y + height > 278) { doc.addPage(); y = 18; } };
+  const writeText = (value: string, fontSize = 9, lineHeight = 4.5) => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(fontSize);
+    const lines = doc.splitTextToSize(value, 180);
+    lines.forEach((line: string) => { pageIfNeeded(lineHeight); doc.text(line, 15, y); y += lineHeight; });
   };
-  doc.setFillColor(36, 43, 43); doc.rect(0, 0, 210, 9, 'F');
-  doc.setTextColor(36, 43, 43); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-  doc.text('CONCEPT CLEANING SERVICES', 15, y); y += 9; doc.setFontSize(13);
-  doc.text(c.contract_title || 'EMPLOYMENT AGREEMENT', 15, y); y += 7;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-  doc.text('Reference: ' + (c.contract_number || 'DRAFT') + '     Prepared: ' + new Date().toLocaleDateString('en-KE'), 15, y); y += 10;
-  block('EMPLOYEE', (employee.full_name || employee.first_name + ' ' + employee.last_name) + ' (' + employee.employee_code + ')');
-  block('POSITION & DEPARTMENT', (c.job_title || 'Not specified') + ' · ' + (c.department_name || 'Not specified'));
-  block('EMPLOYMENT TYPE', c.employment_type); block('WORK LOCATION', c.work_location);
-  block('CONTRACT PERIOD', dateLabel(c.start_date) + ' to ' + (c.end_date ? dateLabel(c.end_date) : 'Ongoing / not fixed'));
-  block('REMUNERATION', money(c.salary_amount == null || c.salary_amount === '' ? null : Number(c.salary_amount)) + ' (' + (c.salary_frequency || 'frequency not specified') + ')');
-  block('WORKING HOURS', c.working_hours); block('PROBATION', c.probation_period);
-  block('ANNUAL LEAVE ENTITLEMENT', c.annual_leave_days ? c.annual_leave_days + ' days' : 'Not specified');
-  block('NOTICE PERIOD', c.notice_period); block('DUTIES & RESPONSIBILITIES', c.responsibilities);
-  block('TERMS AND CONDITIONS', c.terms_and_conditions); if (c.notes) block('ADDITIONAL NOTES', c.notes);
-  if (employeeSignature || managementSignature) {
-    if (c.employee_acknowledgement_text) block('EMPLOYEE ACKNOWLEDGEMENT', c.employee_acknowledgement_text);
-    if (c.employee_acknowledged_at) block('ACKNOWLEDGEMENT RECORDED', new Date(c.employee_acknowledged_at).toLocaleString('en-KE'));
-    page(); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('ACKNOWLEDGEMENTS & SIGNATURES', 15, y); y += 9;
+  doc.setTextColor(35, 35, 35); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+  doc.text('CONCEPT CLEANING SERVICES', 15, y); y += 10; doc.setDrawColor(190); doc.line(15, y, 195, y); y += 8;
+  writeText(agreementText || 'EMPLOYMENT AGREEMENT DRAFT — complete all required particulars before sending.', 9, 4.5);
+  if (c.employee_acknowledgement_text || employeeSignature || managementSignature) {
+    y += 5; pageIfNeeded(10); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+    doc.text('EMPLOYEE ACKNOWLEDGEMENT & SIGNATURE RECORD', 15, y); y += 8;
+    if (c.employee_acknowledgement_text) writeText(c.employee_acknowledgement_text, 8, 4);
+    if (c.employee_acknowledged_at) writeText('Acknowledged: ' + new Date(c.employee_acknowledged_at).toLocaleString('en-KE'), 8, 4);
     if (employeeSignature) {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-      doc.text('Employee: ' + (c.employee_signed_name || employee.full_name || ''), 15, y); y += 4;
-      doc.addImage(employeeSignature, 'PNG', 15, y, 58, 20); y += 25;
-      doc.text('Signed: ' + (c.employee_signed_at ? new Date(c.employee_signed_at).toLocaleString('en-KE') : 'Recorded electronically'), 15, y); y += 10;
+      pageIfNeeded(35); writeText('Employee: ' + (c.employee_signed_name || employee.full_name || ''), 8, 4);
+      doc.addImage(employeeSignature, 'PNG', 15, y, 58, 20); y += 24;
+      writeText('Employee signed: ' + (c.employee_signed_at ? new Date(c.employee_signed_at).toLocaleString('en-KE') : 'Recorded electronically'), 8, 4);
     }
     if (managementSignature) {
-      page(); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-      doc.text('For Concept Cleaning Services: ' + (c.management_signed_name || ''), 15, y); y += 4;
-      doc.addImage(managementSignature, 'PNG', 15, y, 58, 20); y += 25;
-      doc.text('Countersigned: ' + (c.management_signed_at ? new Date(c.management_signed_at).toLocaleString('en-KE') : 'Recorded electronically'), 15, y); y += 10;
+      pageIfNeeded(35); writeText('For Concept Cleaning Services: ' + (c.management_signed_name || ''), 8, 4);
+      doc.addImage(managementSignature, 'PNG', 15, y, 58, 20); y += 24;
+      writeText('Management countersigned: ' + (c.management_signed_at ? new Date(c.management_signed_at).toLocaleString('en-KE') : 'Recorded electronically'), 8, 4);
     }
   }
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120);
-    doc.text('Concept Cleaning Services · Confidential employment record', 15, 287);
+    doc.text('Concept Cleaning Services · Confidential employment record · ' + (c.employment_template_version || EMPLOYMENT_TEMPLATE_VERSION), 15, 287);
     doc.text('Page ' + i + ' of ' + pages, 195, 287, { align: 'right' });
   }
   return doc;
 }
-
 function SignaturePad({ title, onChange }: { title: string; onChange: (value: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -239,7 +224,8 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
     try {
       const signedAt = new Date().toISOString();
       const signedContract = { ...c, management_signed_name: managementName.trim(), management_signed_at: signedAt };
-      const pdf = buildPdf(signedContract, employee, c.employee_signature_data, managementSignature);
+      if (!c.employment_agreement_snapshot || !c.employment_template_version) throw new Error('The saved employment agreement snapshot is missing. Recreate this draft before signing.');
+      const pdf = buildPdf(signedContract, employee, c.employee_signature_data, managementSignature, c.employment_agreement_snapshot);
       const blob = pdf.output('blob');
       const path = employee.id + '/' + c.id + '/' + c.contract_number + '.pdf';
       const { error: uploadError } = await supabase.storage.from('hr-employee-contracts').upload(path, blob, { contentType: 'application/pdf', upsert: true });
@@ -257,7 +243,8 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
   };
 
   const downloadDraft = (c: Contract) => {
-    const pdf = buildPdf(c, employee, c.employee_signature_data);
+    const agreement = c.employment_agreement_snapshot || renderEmploymentAgreement(c as any, employee as any, c.employment_template_data || {}).text;
+    const pdf = buildPdf(c, employee, c.employee_signature_data, null, agreement);
     pdf.save(c.contract_number + '-draft.pdf');
   };
   const downloadExecuted = async (c: Contract) => {
