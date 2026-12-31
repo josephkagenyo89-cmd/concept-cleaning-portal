@@ -191,13 +191,23 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
     }
     return h;
   };
-  const providerH = party(margin, 'Service provider', settings.general.company_name || 'Concept Cleaning Services', [settings.general.phone, settings.general.email, settings.general.website]);
+  const providerH = party(margin, 'Service provider', settings.general.company_name || 'Concept Cleaning Services', [
+    'Registered office: ' + (settings.general.address || 'Not recorded'),
+    'Phone: ' + (settings.general.phone || 'Not recorded'),
+    'Email: ' + (settings.general.email || 'Not recorded'),
+    'BRS / registration number: Not recorded in company settings',
+    'KRA PIN: Not recorded in company settings',
+    'Authorised signatory and title: To be completed before execution',
+  ]);
   const clientH = party(margin + half + 5, 'Client', record.company_legal_name || 'Not specified', [
-    record.company_registration_number ? 'Registration: ' + record.company_registration_number : '',
-    record.billing_contact_name ? 'Contact: ' + record.billing_contact_name : '',
-    record.billing_email ? 'Email: ' + record.billing_email : '',
-    record.billing_phone ? 'Phone: ' + record.billing_phone : '',
-    record.billing_address ? 'Address: ' + record.billing_address : '',
+    'Registration: ' + (record.company_registration_number || 'Not recorded'),
+    'KRA PIN: Not recorded in ERP client record',
+    'Billing address: ' + (record.billing_address || 'Not recorded'),
+    'Billing contact: ' + (record.billing_contact_name || 'Not recorded'),
+    'Email: ' + (record.billing_email || 'Not recorded'),
+    'Phone: ' + (record.billing_phone || 'Not recorded'),
+    'Service site(s): ' + (sites.map((site) => [site.site_name, site.address].filter(Boolean).join(', ')).filter(Boolean).join('; ') || 'See Annex A — not yet recorded'),
+    'Client authorised signatory and title: To be completed before execution',
   ]);
   y += Math.max(providerH, clientH) + 9;
 
@@ -209,11 +219,11 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
     site.area_sqm != null ? String(site.area_sqm) : 'Not specified',
     [site.contact_name, site.contact_phone].filter(Boolean).join(' · ') || 'Not specified',
   ]));
-  annexTable('Annex B · Recurring service schedule', ['Service', 'Frequency', 'Visits / cycle', 'Service period'], schedules.map((schedule) => [
+  annexTable('Annex B · Recurring service schedule', ['Service / zone', 'Frequency', 'Visits / cycle', 'Operating hours / period'], schedules.map((schedule) => [
     schedule.service_description || 'Not specified',
     [schedule.frequency, Number(schedule.interval_count || 1) > 1 ? 'Every ' + schedule.interval_count + ' cycles' : ''].filter(Boolean).join(' · '),
     String(schedule.visits_per_cycle || 1),
-    [schedule.start_date || 'Not specified', schedule.end_date || 'No end date'].join(' to '),
+    [schedule.preferred_time || 'Operating hours not recorded', schedule.start_date || 'Not specified', schedule.end_date || 'No end date'].join(' · '),
   ]));
   section('03', 'Service term');
   cards([
