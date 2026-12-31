@@ -68,6 +68,7 @@ export default function ErpInvoices() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [postingInvoiceId, setPostingInvoiceId] = useState('');
+  const [invoicePostingReviews, setInvoicePostingReviews] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
   const [services, setServices] = useState<any[]>([]);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
@@ -98,6 +99,17 @@ export default function ErpInvoices() {
       await supabase.from('invoices').select('*').order('created_at', { ascending: false })
     );
     setInvoices(data);
+    const ids = data.map((row) => row.id);
+    if (ids.length) {
+      const [journals, reviews] = await Promise.all([
+        (supabase as any).from('journal_entries').select('source_id').eq('source_type', 'invoice').eq('status', 'posted').in('source_id', ids),
+        (supabase as any).from('accounting_historical_posting_reviews').select('source_id,decision').eq('source_type', 'invoice').in('source_id', ids),
+      ]);
+      const states: Record<string, string> = {};
+      (journals.data || []).forEach((row: any) => { states[row.source_id] = 'posted'; });
+      (reviews.data || []).forEach((row: any) => { states[row.source_id] = row.decision; });
+      setInvoicePostingReviews(states);
+    } else setInvoicePostingReviews({});
     setLoading(false);
   };
 
@@ -421,9 +433,13 @@ export default function ErpInvoices() {
                             </Badge>
                           )}
                           {['approved', 'partial', 'paid'].includes(inv.payment_status) && (
-                            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={postingInvoiceId === inv.id} onClick={() => postInvoice(inv)}>
-                              {postingInvoiceId === inv.id ? 'Posting…' : 'Post'}
-                            </Button>
+                            invoicePostingReviews[inv.id] === 'posted'
+                              ? <Badge variant="outline" className="text-emerald-600">Posted</Badge>
+                              : invoicePostingReviews[inv.id] === 'excluded'
+                                ? <Badge variant="outline">Excluded</Badge>
+                                : <Button size="sm" variant="outline" className="h-7 text-xs" disabled={postingInvoiceId === inv.id} onClick={() => postInvoice(inv)}>
+                                    {postingInvoiceId === inv.id ? 'Posting…' : 'Post'}
+                                  </Button>
                           )}
                           {inv.payment_status === 'paid' && inv.booking_id && (
                             <GenerateCertificateButton bookingId={inv.booking_id} onGenerated={fetchData} />
