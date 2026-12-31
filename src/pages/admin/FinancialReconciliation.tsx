@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
-import { CheckCircle2, ClipboardCheck, FileText, History, RefreshCw, Search, ShieldAlert } from 'lucide-react';
+import { ClipboardCheck, History, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
 type Row = Record<string, any>;
@@ -104,7 +104,7 @@ export default function FinancialReconciliation() {
     db('accounting_reconciliation_audit').select('id,action,old_values,new_values,changed_at,changed_by')
       .eq('reconciliation_item_id', selectedRecon.id).order('changed_at', { ascending: false }).limit(20)
       .then(({ data, error }: any) => { if (error) toast.error(error.message); setHistory(data || []); });
-  }, [selectedKey, selectedRecon?.id]);
+  }, [selectedKey, selectedRecon?.id, selectedRecon?.updated_at]);
 
   const filtered = useMemo(() => records.filter(r => {
     const item = items.find(i => i.source_type === r.source_type && i.source_id === r.source_id);
