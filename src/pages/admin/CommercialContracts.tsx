@@ -390,7 +390,7 @@ export default function CommercialContracts() {
   const shareContractWhatsApp = (record: Row) => {
     if (!record.billing_phone) return toast.error('Add the client billing phone before sharing.');
     downloadContractPdf(record);
-    const phone = String(record.billing_phone).replace(/\\s+/g, '').replace(/^0/, '254').replace(/^\\+/, '');
+    const phone = String(record.billing_phone).replace(/\s+/g, '').replace(/^0/, '254').replace(/^\+/, '');
     const message = encodeURIComponent(
       'Hello ' + (record.billing_contact_name || record.company_legal_name) +
       ', please find the commercial service contract ' + record.contract_number +
@@ -406,8 +406,8 @@ export default function CommercialContracts() {
     const subject = encodeURIComponent('Commercial Service Contract ' + record.contract_number + ' - Concept Cleaning Services');
     const body = encodeURIComponent(
       'Dear ' + (record.billing_contact_name || record.company_legal_name) +
-      ',\\n\\nPlease find our commercial service contract attached. The PDF has been downloaded; kindly attach it to this email before sending.\\n\\nPlease note that this document remains subject to the existing approval and formal signing process.\\n\\nKind regards,\\n' +
-      (settings.general.company_name || 'Concept Cleaning Services') + '\\n' + (settings.general.phone || '')
+      ',\n\nPlease find our commercial service contract attached. The PDF has been downloaded; kindly attach it to this email before sending.\n\nPlease note that this document remains subject to the existing approval and formal signing process.\n\nKind regards,\n' +
+      (settings.general.company_name || 'Concept Cleaning Services') + '\n' + (settings.general.phone || '')
     );
     window.location.href = 'mailto:' + record.billing_email + '?subject=' + subject + '&body=' + body;
   };
