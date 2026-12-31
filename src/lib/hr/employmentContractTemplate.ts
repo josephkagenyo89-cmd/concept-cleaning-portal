@@ -256,7 +256,7 @@ export function renderEmploymentAgreement(
     employer_address: details.employer_address || '',
     job_title: contract.job_title || '',
     start_date: fmt(start),
-    contract_type: contract.contract_type || contract.employment_type || '',
+    contract_type: contract.employment_type || contract.contract_type || '',
     contract_duration: details.contract_duration || (contract.end_date ? 'fixed term' : 'ongoing / indefinite'),
     end_date: contract.end_date ? fmt(contract.end_date) : 'Not applicable (ongoing contract)',
     principal_work_location: details.principal_work_location || contract.work_location || '',
