@@ -45,13 +45,13 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
   const approved = record.approval_status === 'approved' || record.status === 'active';
   let y = 18;
 
-  const write = (value: string, x: number, top: number, size = 9, color: [number, number, number] = ink, bold = false, maxWidth = width) => {
+  const write = (value: string, x: number, top: number, size = 8.5, color: [number, number, number] = ink, bold = false, maxWidth = width) => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
     doc.setTextColor(...color);
     const lines = doc.splitTextToSize(String(value || '—'), maxWidth);
     doc.text(lines, x, top);
-    return lines.length * size * 0.5;
+    return lines.length * size * 0.48;
   };
   const newPage = () => {
     doc.addPage();
@@ -67,83 +67,83 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
     write('COMMERCIAL CLEANING SERVICES AGREEMENT', headerLeft, 16, 6.5, [229, 232, 240], true, pageW - headerLeft - margin);
     doc.setDrawColor(...border); doc.line(margin, 25, pageW - margin, 25);
   };
-  const ensure = (height: number) => { if (y + height > pageH - 25) newPage(); };
-  const section = (number: string, title: string) => {
-    ensure(17);
-    doc.setFillColor(...pale); doc.roundedRect(margin, y, width, 10, 2, 2, 'F');
-    doc.setFillColor(...violet); doc.roundedRect(margin, y, 2, 10, 1, 1, 'F');
-    write(number, margin + 6, y + 6.7, 7, violet, true, 12);
-    write(title.toUpperCase(), margin + 17, y + 6.7, 8, navy, true, width - 22);
-    y += 15;
-  };
-  const paragraph = (value: string, size = 9) => {
-    const lines = doc.splitTextToSize(String(value || '—'), width - 2);
-    const height = lines.length * size * 0.52 + 5;
-    ensure(height);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(size); doc.setTextColor(...ink);
-    doc.text(lines, margin + 1, y);
-    y += height;
-  };
-  const cards = (rows: Array<[string, string]>) => {
-    const gap = 5, columns = 2, cardW = (width - gap) / columns;
-    rows.forEach((row, i) => {
-      const col = i % columns;
-      if (col === 0) ensure(21);
-      const x = margin + col * (cardW + gap), top = y;
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(...border);
-      doc.roundedRect(x, top, cardW, 17, 1.5, 1.5, 'FD');
-      write(row[0].toUpperCase(), x + 3, top + 5.5, 6, muted, true, cardW - 6);
-      const valueLines = doc.splitTextToSize(String(row[1] || 'Not specified'), cardW - 6);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...ink);
-      doc.text(valueLines.slice(0, 2), x + 3, top + 11.5);
-      if (col === 1 || i === rows.length - 1) y = top + 21;
-    });
-  };
-
-  const annexTable = (title: string, headers: string[], rows: string[][]) => {
-    section('ANNEX', title);
-    if (!rows.length) {
-      paragraph('No details have been recorded for this section.', 8);
-      return;
+  const ensure = (height: number) => { if (y + height > pageH - 24) newPage(); };
+  const paragraph = (value: string, size = 8.2) => {
+    const lines = doc.splitTextToSize(String(value || ''), width - 2);
+    const lineHeight = size * 0.48;
+    let offset = 0;
+    while (offset < lines.length) {
+      const available = Math.max(1, Math.floor((pageH - 25 - y) / lineHeight));
+      if (available < 2) { newPage(); continue; }
+      const chunk = lines.slice(offset, offset + available);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(size); doc.setTextColor(...ink);
+      doc.text(chunk, margin + 1, y);
+      y += chunk.length * lineHeight + 3.5;
+      offset += chunk.length;
+      if (offset < lines.length) newPage();
     }
-    const weights = headers.map(() => 1);
-    const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-    const colWidths = weights.map((value) => width * value / totalWeight);
+  };
+  const heading = (value: string) => {
+    ensure(17);
+    doc.setFillColor(...pale); doc.roundedRect(margin, y, width, 9, 2, 2, 'F');
+    doc.setFillColor(...violet); doc.roundedRect(margin, y, 2, 9, 1, 1, 'F');
+    write(value.toUpperCase(), margin + 6, y + 6.2, 8, navy, true);
+    y += 14;
+  };
+  const table = (title: string, headers: string[], rows: string[][]) => {
+    paragraph(title, 8.2);
+    const colW = width / headers.length;
     const drawHeader = () => {
       ensure(12);
-      doc.setFillColor(...pale);
-      doc.setDrawColor(...border);
+      doc.setFillColor(...pale); doc.setDrawColor(...border);
       doc.rect(margin, y, width, 10, 'FD');
-      let x = margin;
-      headers.forEach((header, index) => {
-        write(header.toUpperCase(), x + 3, y + 6.5, 6, navy, true, colWidths[index] - 6);
-        x += colWidths[index];
-      });
+      headers.forEach((h, i) => write(h, margin + i * colW + 2, y + 6.5, 6, navy, true, colW - 4));
       y += 10;
     };
     drawHeader();
-    rows.forEach((row, rowIndex) => {
-      const wrapped = row.map((value, index) => doc.splitTextToSize(String(value || 'Not specified'), colWidths[index] - 6));
-      const rowHeight = Math.max(9, ...wrapped.map((lines) => lines.length * 3.8 + 5));
-      if (y + rowHeight > pageH - 25) {
-        newPage();
-        drawHeader();
-      }
-      doc.setFillColor(...(rowIndex % 2 === 0 ? [255, 255, 255] as [number, number, number] : pale));
-      doc.setDrawColor(...border);
-      doc.rect(margin, y, width, rowHeight, 'FD');
-      let x = margin;
-      wrapped.forEach((lines, index) => {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7);
-        doc.setTextColor(...ink);
-        doc.text(lines, x + 3, y + 5.5);
-        x += colWidths[index];
+    rows.forEach((row, index) => {
+      const wrapped = row.map((v, i) => doc.splitTextToSize(String(v || '—'), colW - 4));
+      const h = Math.max(9, ...wrapped.map(lines => lines.length * 3.5 + 4));
+      if (y + h > pageH - 24) { newPage(); drawHeader(); }
+      doc.setFillColor(...(index % 2 === 0 ? [255, 255, 255] as [number, number, number] : pale));
+      doc.setDrawColor(...border); doc.rect(margin, y, width, h, 'FD');
+      wrapped.forEach((lines, i) => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(...ink);
+        doc.text(lines, margin + i * colW + 2, y + 5);
       });
-      y += rowHeight;
+      y += h;
     });
     y += 5;
   };
+
+  const clientName = record.company_legal_name || record.client_name || '{{client_name}}';
+  const date = new Date(record.created_at || Date.now());
+  const tokenValues: Record<string, string> = {
+    agreement_date: String(date.getDate()),
+    agreement_month: date.toLocaleString('en-KE', { month: 'long' }),
+    agreement_year: String(date.getFullYear()),
+    client_name: clientName,
+    client_reg_no: record.company_registration_number || '{{client_reg_no}}',
+    client_pobox: record.client_pobox || '{{client_pobox}}',
+    client_town: record.client_town || '{{client_town}}',
+    premises_address: sites.map(s => s.address).filter(Boolean).join('; ') || '{{premises_address}}',
+    start_date: record.start_date || '{{start_date}}',
+    notice_days: record.renewal_notice_days != null ? String(record.renewal_notice_days) : '{{notice_days}}',
+    invoicing_frequency: record.billing_frequency || '{{invoicing_frequency}}',
+    payment_days: record.payment_terms_days != null ? String(record.payment_terms_days) : '{{payment_days}}',
+    service_hours: schedules.map(s => s.preferred_time).filter(Boolean).join('; ') || '{{service_hours}}',
+    staffing_summary: record.staffing_summary || '{{staffing_summary}}',
+    equipment_summary: record.equipment_summary || '{{equipment_summary}}',
+    exclusions: record.exclusions || '{{exclusions}}',
+    core_rate: record.per_sqm_rate != null ? String(record.per_sqm_rate) : '{{core_rate}}',
+    core_amount: record.fixed_monthly_fee != null ? String(record.fixed_monthly_fee) : '{{core_amount}}',
+    subtotal: record.subtotal != null ? String(record.subtotal) : '{{subtotal}}',
+    vat_amount: record.vat_amount != null ? String(record.vat_amount) : '{{vat_amount}}',
+    monthly_total: record.monthly_total != null ? String(record.monthly_total) : '{{monthly_total}}',
+  };
+  const fill = (value: string) => value.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (match, key) => tokenValues[key] ?? match);
+  const provider = settings.general.company_name || 'CONCEPT CLEANING SERVICES';
+  const contact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('   •   ');
 
   doc.setFillColor(...navy); doc.rect(0, 0, pageW, 49, 'F');
   doc.setFillColor(...violet); doc.rect(0, 49, pageW, 2, 'F');
@@ -152,166 +152,198 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
     try { doc.addImage(logo, logo.startsWith('data:image/png') ? 'PNG' : 'JPEG', margin, 10, 20, 20); } catch { /* optional logo */ }
   }
   const left = logo && logo.startsWith('data:image') ? margin + 26 : margin;
-  write((settings.general.company_name || 'Concept Cleaning Services').toUpperCase(), left, 17, 13, [255, 255, 255], true, pageW - left - margin);
-  write('COMMERCIAL CLEANING  |  FACILITY HYGIENE', left, 25, 7, [218, 222, 234], true, pageW - left - margin);
-  const contact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('   •   ');
-  if (contact) write(contact, left, 35, 7, [229, 232, 240], false, pageW - left - margin);
-
-  y = 63;
-  write('SERVICE AGREEMENT', margin, y, 17, navy, true);
-  y += 7;
-  write('COMMERCIAL CLEANING CONTRACT', margin, y, 8, muted, true);
-  const pillW = approved ? 43 : 69;
-  doc.setFillColor(...(approved ? [232, 246, 239] as [number, number, number] : [255, 245, 226] as [number, number, number]));
-  doc.roundedRect(pageW - margin - pillW, 57, pillW, 10, 3, 3, 'F');
-  write(approved ? 'APPROVED CONTRACT' : 'DRAFT • NOT APPROVED FOR EXECUTION', pageW - margin - pillW + 3, 63.5, 5.8, approved ? [35, 116, 78] : [151, 98, 20], true, pillW - 6);
-  y += 10;
-  doc.setDrawColor(...border); doc.line(margin, y, pageW - margin, y);
+  write(provider.toUpperCase(), left, 17, 13, [255, 255, 255], true, pageW - left - margin);
+  write('COMMERCIAL CLEANING SERVICES AGREEMENT', left, 26, 8, [229, 232, 240], true, pageW - left - margin);
+  if (contact) write(contact, left, 36, 6.5, [229, 232, 240], false, pageW - left - margin);
+  y = 62;
+  write('COMMERCIAL CLEANING SERVICES AGREEMENT', margin, y, 13, navy, true);
   y += 8;
-  const gap = 5, cardW = (width - gap * 2) / 3;
-  const summary = [
-    ['CONTRACT REFERENCE', String(record.contract_number || 'Not assigned')],
-    ['PREPARED ON', new Date(record.created_at || Date.now()).toLocaleDateString('en-KE')],
-    ['BILLING CYCLE', String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')],
+  write('CONTRACT REF: ' + String(record.contract_number || 'Pending') + '   |   ' + (approved ? 'APPROVED' : 'DRAFT — NOT APPROVED FOR EXECUTION'), margin, y, 7, approved ? [35, 116, 78] : [151, 98, 20], true);
+  y += 9;
+  paragraph(fill('This Cleaning Services Agreement (the "Agreement") is made on this {{agreement_date}} day of {{agreement_month}}, {{agreement_year}}'), 8.5);
+  paragraph('BETWEEN:', 8.5);
+  paragraph(fill(provider + ', a business registered in Kenya under {{service_provider_reg_no}}, of P.O. Box {{service_provider_pobox}}, {{service_provider_town}}, Kenya (the "Service Provider");'), 8.5);
+  paragraph('AND', 8.5);
+  paragraph(fill('{{client_name}}, a {{client_entity_type}} registered in Kenya under {{client_reg_no}}, of P.O. Box {{client_pobox}}, {{client_town}}, Kenya (the "Client").'), 8.5);
+  paragraph('The Service Provider and the Client are each a "Party" and together the "Parties".');
+  heading('RECITALS');
+  paragraph('A. The Client requires commercial cleaning and related services at the premises described in Schedule A.');
+  paragraph('B. The Service Provider carries on the business of providing professional cleaning services and has the personnel, equipment and compliance arrangements to perform the Services.');
+  paragraph('C. The Parties wish to record the terms on which the Service Provider shall provide the Services to the Client.');
+  paragraph('NOW THEREFORE, in consideration of the mutual covenants below, the Parties agree as follows:');
+
+  const clauses: Array<[string, string[]]> = [
+    ['1. DEFINITIONS AND INTERPRETATION', [
+      '1.1 "Services" means the cleaning services described in Schedule A (Scope of Work), performed in accordance with Schedule B (Service Level Agreement).',
+      '1.2 "Premises" means the Client\\'s premises specified in Schedule A.',
+      '1.3 "Service Charges" means the fees set out in Schedule C (Pricing).',
+      '1.4 "Service Level Agreement" or "SLA" means the service standards, response times and remedies in Schedule B.',
+      '1.5 "Extra Works" means any work requested by the Client that is outside the Scope of Work, including event cleaning, post-construction cleaning, emergency call-outs and additional consumables.',
+      '1.6 "Staff" means any person employed or engaged by the Service Provider to perform the Services.',
+      '1.7 Headings are for convenience only. The singular includes the plural. A reference to a statute includes that statute as amended or replaced.',
+    ]],
+    ['2. TERM AND RENEWAL', [
+      '2.1 This Agreement commences on {{start_date}} and continues for an initial term of {{initial_term_months}} (the "Initial Term"), unless terminated earlier in accordance with this Agreement.',
+      '2.2 After the Initial Term, this Agreement may be renewed for further periods as agreed in writing by the Parties, subject to satisfactory performance review.',
+      '2.3 Either Party may terminate this Agreement at the end of the Initial Term or any renewal term by giving the other Party not less than {{notice_days}} written notice.',
+      '2.4 Any renewal shall be on the terms of this Agreement unless the Parties agree otherwise in writing.',
+    ]],
+    ['3. SCOPE OF WORK AND SERVICE LEVELS', [
+      '3.1 The Service Provider shall perform the Services at the Premises in accordance with Schedule A and Schedule B.',
+      '3.2 The Service Provider shall provide sufficient trained Staff, supervision, equipment, cleaning materials and personal protective equipment (PPE) to perform the Services to the standards in Schedule B.',
+      '3.3 The Client shall provide the Service Provider and its Staff with reasonable access to the Premises, water, power, secure storage for equipment and materials, and a designated contact person for day-to-day coordination.',
+      '3.4 The Service Provider shall maintain a daily cleaning checklist and inspection record, and shall make these available to the Client on request.',
+      '3.5 Service Level Agreement: The SLA in Schedule B forms part of this Agreement. Where the Service Provider fails to meet an SLA target, the Client may notify the Service Provider in writing, and the Service Provider shall provide a written corrective action plan within the period stated in Schedule B. Persistent failure after written notice may constitute a material breach under Clause 12.',
+    ]],
+    ['4. SERVICE CHARGES, INVOICING AND PAYMENT', [
+      '4.1 The Client shall pay the Service Charges set out in Schedule C, exclusive of VAT. VAT shall be added at the prevailing rate (currently 16%) where applicable.',
+      '4.2 Invoices shall be submitted {{invoicing_frequency}} and shall be payable within {{payment_days}} days of receipt of a valid invoice, by bank transfer to the account nominated by the Service Provider.',
+      '4.3 The Service Charges are based on the Scope of Work, staffing levels and frequencies in Schedule A. Any material change to the Premises, scope, frequency or staffing requested by the Client shall be agreed in writing and may result in an adjustment to the Service Charges.',
+      '4.4 Late payment: Where an undisputed invoice remains unpaid after the due date, the Service Provider may charge interest at {{late_interest_rate}} per month on the outstanding amount, calculated from the due date until payment.',
+      '4.5 Price review: The Service Charges may be reviewed after {{price_review_months}} by written agreement of the Parties, taking into account documented changes in statutory minimum wage, statutory employment costs, insurance premiums and other material input costs. No review shall take effect unless agreed in writing.',
+      '4.6 Withholding tax: Where the Client is required by law to deduct withholding tax, it shall do so and provide the Service Provider with the relevant withholding tax certificate.',
+    ]],
+    ['5. EXTRA WORKS', [
+      '5.1 Extra Works shall be requested by the Client in writing or by email and shall be charged at the rates in Schedule C or at a rate agreed in writing before the work is performed.',
+      '5.2 The Service Provider is not obliged to perform Extra Works unless it has confirmed availability and the applicable charge in writing.',
+      '5.3 Extra Works shall be invoiced separately and paid in accordance with Clause 4.',
+    ]],
+    ['6. PERSONNEL AND EMPLOYMENT', [
+      '6.1 The Staff are employees or engaged personnel of the Service Provider, and not of the Client. The Service Provider is solely responsible for their wages, statutory deductions, discipline, supervision and termination.',
+      '6.2 The Service Provider shall ensure that all Staff: (a) are paid at least the statutory minimum wage applicable to their category; (b) have written employment contracts where required by law; (c) are registered and paid up under NSSF and SHIF (or the applicable statutory health scheme); (d) are covered under WIBA insurance as required by law; (e) undergo a criminal background check (DCI police clearance) where required by the Client or by the nature of the Premises; (f) receive induction training on site rules, health and safety, and confidentiality.',
+      '6.3 Replacement right: The Client may request, in writing, the replacement of any Staff member who, in the Client\\'s reasonable opinion, has engaged in serious misconduct, is repeatedly negligent, or is unsuitable for the Premises. The Service Provider shall use reasonable efforts to replace that person within {{replacement_days}} working days, at no additional charge to the Client, provided the request is based on reasonable grounds.',
+      '6.4 The Service Provider shall maintain a supervisor responsible for quality control and client liaison at the Premises at the frequency stated in Schedule B.',
+    ]],
+    ['7. STATUTORY COMPLIANCE AND INSURANCE', [
+      '7.1 The Service Provider shall, throughout the term: (a) maintain a valid business permit and any sector-specific licence required for the Services; (b) maintain a valid WIBA insurance policy covering all Staff; (c) maintain third-party liability insurance with cover of not less than KES {{liability_cover_amount}} per occurrence, and shall use reasonable efforts to include an indemnity to principals clause in favour of the Client; (d) remain compliant with KRA tax obligations and provide a valid tax compliance certificate on request; (e) maintain NSSF and SHIF compliance and provide contribution evidence on request; (f) comply with the Occupational Safety and Health Act, 2007 and provide Staff with appropriate PPE and safety training; (g) where waste removal or disposal forms part of the Services, hold the relevant NEMA licence or engage a NEMA-licensed waste handler.',
+      '7.2 The Service Provider shall provide the Client with copies of the insurance certificates and statutory compliance documents listed in Schedule D before commencement of the Services, and shall notify the Client promptly of any material change, lapse or cancellation.',
+      '7.3 The Service Provider shall indemnify the Client against any claim, loss, fine or liability arising from the Service Provider\\'s failure to comply with its statutory employment, tax, insurance or environmental obligations.',
+    ]],
+    ['8. HEALTH, SAFETY AND ENVIRONMENT', [
+      '8.1 The Service Provider shall: (a) provide and require Staff to use appropriate PPE; (b) use cleaning chemicals in accordance with the manufacturer\\'s instructions and safe handling procedures; (c) report any accident, injury or dangerous occurrence at the Premises to the Client\\'s designated contact person immediately and, where required, to DOSHS; (d) ensure that its Staff do not interfere with the Client\\'s electrical, fire-safety or security systems.',
+      '8.2 The Client shall inform the Service Provider of any known site hazards, restricted areas, security procedures and emergency arrangements relevant to the Services.',
+    ]],
+    ['9. DATA PROTECTION AND CONFIDENTIALITY', [
+      '9.1 The Service Provider acknowledges that, in performing the Services, its Staff may come into contact with personal data or confidential information of the Client. The Service Provider shall: (a) process any personal data only on the Client\\'s documented instructions and only for the purpose of performing the Services; (b) ensure that Staff are bound by confidentiality obligations; (c) implement reasonable technical and organisational security measures to protect personal data; (d) not disclose confidential information to any third party without the Client\\'s prior written consent; (e) notify the Client without undue delay upon becoming aware of any personal data breach; (f) return or securely destroy personal data and confidential information at the end of the Agreement, as directed by the Client.',
+      '9.2 This Clause 9 survives termination of the Agreement.',
+    ]],
+    ['10. INDEMNITY AND LIABILITY', [
+      '10.1 The Service Provider shall indemnify the Client against direct loss, damage or injury to persons or property caused by the negligent acts or omissions of the Service Provider or its Staff in the performance of the Services.',
+      '10.2 The Client shall indemnify the Service Provider against direct loss, damage or injury caused by the negligent acts or omissions of the Client or its employees or agents.',
+      '10.3 Neither Party shall be liable to the other for indirect or consequential loss, including loss of profit, loss of business or loss of goodwill.',
+      '10.4 The Service Provider\\'s aggregate liability under this Agreement shall not exceed the total Service Charges paid or payable in the 12 months preceding the event giving rise to the claim, except in cases of fraud, wilful misconduct, death or personal injury caused by negligence.',
+      '10.5 The Service Provider shall not be liable for pre-existing damage or defects in the Premises, or for loss or damage caused by the Client\\'s failure to provide safe access, water, power or accurate information about the Premises.',
+    ]],
+    ['11. FORCE MAJEURE', [
+      '11.1 Neither Party shall be liable for failure or delay in performing its obligations (other than payment obligations) to the extent caused by an event beyond its reasonable control, including natural disaster, epidemic, civil unrest, government action, or failure of utilities not caused by that Party.',
+      '11.2 The affected Party shall notify the other Party promptly and use reasonable efforts to mitigate the effects. If the event continues for more than {{force_majeure_days}} days, either Party may terminate this Agreement by written notice.',
+    ]],
+    ['12. TERMINATION', [
+      '12.1 Either Party may terminate this Agreement immediately by written notice if the other Party: (a) commits a material breach and fails to remedy it within {{breach_cure_days}} days of written notice specifying the breach; (b) becomes insolvent, enters administration or is unable to pay its debts as they fall due; (c) engages in fraud or wilful misconduct in connection with this Agreement.',
+      '12.2 The Client may terminate this Agreement by written notice if the Service Provider fails to meet the SLA persistently after written notice and a reasonable opportunity to remedy.',
+      '12.3 On termination, the Service Provider shall: (a) cease performing the Services; (b) hand over keys, access cards, equipment belonging to the Client and cleaning records; (c) return or destroy confidential information and personal data as directed by the Client; (d) be paid for Services properly performed and Extra Works authorised up to the termination date, subject to any set-off for remediable defects.',
+    ]],
+    ['13. DISPUTE RESOLUTION', [
+      '13.1 The Parties shall first attempt to resolve any dispute by good-faith negotiation between their respective authorised representatives within {{negotiation_days}} days of written notice of the dispute.',
+      '13.2 If the dispute is not resolved by negotiation, the Parties shall refer it to mediation at {{mediation_body}}.',
+      '13.3 If mediation fails, the dispute shall be resolved by {{dispute_forum}}.',
+      '13.4 This Agreement is governed by the laws of Kenya.',
+    ]],
+    ['14. GENERAL', [
+      '14.1 Entire agreement: This Agreement, including its Schedules, constitutes the entire agreement between the Parties and supersedes prior proposals, tenders and understandings relating to the Services.',
+      '14.2 Variation: No variation is effective unless agreed in writing and signed by both Parties.',
+      '14.3 Assignment: Neither Party may assign this Agreement without the other Party\\'s prior written consent, except to an affiliate or successor in title.',
+      '14.4 Notices: Notices shall be in writing and sent to the addresses or email addresses on the signature page, and shall be deemed received on delivery or, if emailed, on the next working day.',
+      '14.5 Severability: If any provision is found invalid or unenforceable, the remaining provisions continue in full force.',
+      '14.6 Waiver: A failure to exercise a right is not a waiver of that right.',
+      '14.7 Counterparts: This Agreement may be signed in counterparts, each of which is an original.',
+    ]],
   ];
-  summary.forEach((item, i) => {
-    const x = margin + i * (cardW + gap);
-    doc.setFillColor(255, 255, 255); doc.setDrawColor(...border);
-    doc.roundedRect(x, y, cardW, 20, 2, 2, 'FD');
-    write(item[0], x + 4, y + 6, 6, muted, true, cardW - 8);
-    write(item[1], x + 4, y + 14, 8, navy, true, cardW - 8);
+  clauses.forEach(([title, paragraphs]) => {
+    heading(title);
+    paragraphs.forEach(text => paragraph(fill(text)));
   });
-  y += 28;
 
-  section('01', 'Parties to the agreement');
-  const half = (width - 5) / 2, partyTop = y;
-  const party = (x: number, label: string, name: string, details: string[]) => {
-    const lines = doc.splitTextToSize(details.filter(Boolean).join('\n'), half - 10);
-    const h = Math.max(34, 20 + lines.length * 4);
-    doc.setFillColor(255, 255, 255); doc.setDrawColor(...border);
-    doc.roundedRect(x, partyTop, half, h, 2, 2, 'FD');
-    write(label.toUpperCase(), x + 5, partyTop + 7, 6.5, violet, true, half - 10);
-    write(name, x + 5, partyTop + 15, 9, navy, true, half - 10);
-    if (lines.length) {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...muted);
-      doc.text(lines, x + 5, partyTop + 21);
-    }
-    return h;
-  };
-  const providerH = party(margin, 'Service provider', settings.general.company_name || 'Concept Cleaning Services', [
-    'Registered office: ' + (settings.general.address || 'Not recorded'),
-    'Phone: ' + (settings.general.phone || 'Not recorded'),
-    'Email: ' + (settings.general.email || 'Not recorded'),
-    'BRS / registration number: Not recorded in company settings',
-    'KRA PIN: Not recorded in company settings',
-    'Authorised signatory and title: To be completed before execution',
+  heading('SIGNED BY THE PARTIES');
+  paragraph('For and on behalf of CONCEPT CLEANING SERVICES');
+  paragraph('Signature: ______________________________');
+  paragraph(fill('Name: {{provider_signatory_name}}'));
+  paragraph(fill('Title: {{provider_signatory_title}}'));
+  paragraph('Date: __________________________________');
+  paragraph('For and on behalf of ' + clientName);
+  paragraph('Signature: ______________________________');
+  paragraph(fill('Name: {{client_signatory_name}}'));
+  paragraph(fill('Title: {{client_signatory_title}}'));
+  paragraph('Date: __________________________________');
+
+  heading('SCHEDULE A – SCOPE OF WORK');
+  paragraph(fill('Premises: {{premises_address}}'));
+  paragraph(fill('Service days and hours: {{service_hours}}'));
+  paragraph(fill('Staffing: {{staffing_summary}}'));
+  paragraph(fill('Equipment and materials: {{equipment_summary}}'));
+  paragraph(fill('Exclusions: {{exclusions}}'));
+  table('Areas and tasks:', ['Area', 'Frequency', 'Tasks'], [
+    ['{{area_1}}', '{{freq_1}}', '{{tasks_1}}'],
+    ['{{area_2}}', '{{freq_2}}', '{{tasks_2}}'],
+    ['{{area_3}}', '{{freq_3}}', '{{tasks_3}}'],
+    ['{{area_4}}', '{{freq_4}}', '{{tasks_4}}'],
+    ['{{area_5}}', '{{freq_5}}', '{{tasks_5}}'],
   ]);
-  const clientH = party(margin + half + 5, 'Client', record.company_legal_name || 'Not specified', [
-    'Registration: ' + (record.company_registration_number || 'Not recorded'),
-    'KRA PIN: Not recorded in ERP client record',
-    'Billing address: ' + (record.billing_address || 'Not recorded'),
-    'Billing contact: ' + (record.billing_contact_name || 'Not recorded'),
-    'Email: ' + (record.billing_email || 'Not recorded'),
-    'Phone: ' + (record.billing_phone || 'Not recorded'),
-    'Service site(s): ' + (sites.map((site) => [site.site_name, site.address].filter(Boolean).join(', ')).filter(Boolean).join('; ') || 'See Annex A — not yet recorded'),
-    'Client authorised signatory and title: To be completed before execution',
+
+  heading('SCHEDULE B – SERVICE LEVEL AGREEMENT');
+  table('1. Performance standards', ['Service area', 'Standard', 'Measurement'], [
+    ['General cleaning', 'Premises left clean and tidy at end of shift', 'Supervisor daily inspection'],
+    ['Washrooms', 'Clean, dry, stocked, odour-free', 'Checklist twice daily'],
+    ['Complaint response', 'Acknowledged same working day; corrective action within {{complaint_fix_hours}} hours', 'Complaint log'],
+    ['Supervisor inspection', '{{inspection_frequency}} documented inspection', 'Inspection report'],
+    ['Staff attendance', 'Replacement arranged within {{absence_replace_hours}} hours for absence', 'Attendance record'],
   ]);
-  y += Math.max(providerH, clientH) + 9;
+  paragraph('2. Reporting: The Service Provider shall provide a {{report_frequency}} service report summarising work done, SLA performance, complaints and corrective actions.');
+  paragraph('3. Remedies: Where an SLA target is missed, the Service Provider shall submit a written corrective action plan within {{capa_days}} working days. Repeated failure after written notice may lead to termination under Clause 12.2. Liquidated damages, if any, are as stated in Schedule C.');
 
-  section('02', 'Scope of services');
-  paragraph(String(record.scope_of_work || 'No scope of work has been recorded.'));
-  annexTable('Annex A · Service locations', ['Location / site', 'Address', 'Area (m²)', 'Site contact'], sites.map((site) => [
-    site.site_name || 'Not specified',
-    site.address || 'Not specified',
-    site.area_sqm != null ? String(site.area_sqm) : 'Not specified',
-    [site.contact_name, site.contact_phone].filter(Boolean).join(' · ') || 'Not specified',
-  ]));
-  annexTable('Annex B · Recurring service schedule', ['Service / zone', 'Frequency', 'Visits / cycle', 'Operating hours / period'], schedules.map((schedule) => [
-    schedule.service_description || 'Not specified',
-    [schedule.frequency, Number(schedule.interval_count || 1) > 1 ? 'Every ' + schedule.interval_count + ' cycles' : ''].filter(Boolean).join(' · '),
-    String(schedule.visits_per_cycle || 1),
-    [schedule.preferred_time || 'Operating hours not recorded', schedule.start_date || 'Not specified', schedule.end_date || 'No end date'].join(' · '),
-  ]));
-  section('03', 'Service term');
-  cards([
-    ['Commencement date', record.start_date || 'To be agreed'],
-    ['Expiry / end date', record.end_date || 'Not specified'],
-    ['Renewal notice', record.renewal_notice_days != null ? record.renewal_notice_days + ' days' : 'Not specified'],
+  heading('SCHEDULE C – PRICING');
+  table('1. Service Charges', ['Description', 'Unit', 'Rate (KES)', 'Monthly amount (KES)'], [
+    ['Core cleaning', 'KES/m²/month', '{{core_rate}}', '{{core_amount}}'],
+    ['Supervisor', 'Per month', '{{supervisor_rate}}', '{{supervisor_amount}}'],
+    ['Consumables (if included)', 'Per month', '{{consumables_rate}}', '{{consumables_amount}}'],
+    ['Subtotal', '', '', '{{subtotal}}'],
+    ['VAT (16%)', '', '', '{{vat_amount}}'],
+    ['Total monthly (incl. VAT)', '', '', '{{monthly_total}}'],
   ]);
-  section('04', 'Pricing & billing');
-  const pricing: Array<[string, string]> = [['Pricing method', String(record.pricing_model || 'Not specified').replaceAll('_', ' ')]];
-  if (record.pricing_model === 'fixed_monthly') pricing.push(['Fixed monthly fee', kes(record.fixed_monthly_fee)]);
-  if (record.pricing_model === 'per_visit') pricing.push(['Rate per visit', kes(record.per_visit_rate)]);
-  if (record.pricing_model === 'per_sqm') pricing.push(['Rate per square metre', kes(record.per_sqm_rate)]);
-  if (record.pricing_model === 'hybrid') pricing.push(['Fixed component', kes(record.hybrid_fixed_fee)], ['Per-visit component', kes(record.hybrid_visit_rate)], ['Per-square-metre component', kes(record.hybrid_per_sqm_rate)]);
-  pricing.push(['Billing frequency', String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')], ['Payment terms', record.payment_terms_days != null ? record.payment_terms_days + ' days' : 'Not specified'], ['Tax note', 'VAT is not charged']);
-  cards(pricing);
-  section('05', 'Renewal, adjustments & termination');
-  paragraph('Contract duration: ' + (record.start_date && record.end_date ? record.start_date + ' to ' + record.end_date : 'The recorded commencement / expiry dates are incomplete; confirm the fixed or rolling term before execution.') + '. Renewal mechanism: NOT RECORDED — the parties must expressly select automatic renewal or renewal by written consent. Notice period for termination without cause: ' + (record.renewal_notice_days != null ? record.renewal_notice_days + ' days (confirm whether this applies to non-renewal, termination, or both).' : 'NOT AGREED — insert the agreed notice period before execution.'), 8);
-  paragraph('Price escalation: NOT AGREED — specify the index or adjustment basis (for example, CPI or documented statutory wage / fuel cost changes), calculation method, notice and effective date. Immediate termination events: the parties should expressly agree the treatment of material non-payment, insolvency and material / gross breach, including any cure period and notice requirements.', 8);
+  table('2. Extra Works rates', ['Item', 'Rate (KES)'], [
+    ['Additional cleaner - normal hours', '{{extra_cleaner_normal}} per hour'],
+    ['Additional cleaner - after hours / weekend', '{{extra_cleaner_afterhours}} per hour'],
+    ['Supervisor call-out', '{{supervisor_callout}} per hour'],
+    ['Event / post-construction cleaning', 'By quotation'],
+    ['Additional consumables', 'At cost + {{consumables_markup}}%'],
+  ]);
+  paragraph('3. Payment terms: Invoices {{invoicing_frequency}}; payment within {{payment_days}} days.');
+  paragraph('4. Price review: After {{price_review_months}}, by written agreement in accordance with Clause 4.5.');
 
-  section('06', 'Commercial terms, tax & payment');
-  paragraph('Pricing model: ' + String(record.pricing_model || 'Not specified').replaceAll('_', ' ') + '. Billing frequency: ' + String(record.billing_frequency || 'Not specified').replaceAll('_', ' ') + '. Payment window: ' + (record.payment_terms_days != null ? record.payment_terms_days + ' days from invoice date.' : 'NOT AGREED — specify the payment window and when it begins.') + ' VAT: Concept Cleaning Services does not charge VAT under its current ERP tax settings. Do not add VAT unless the provider’s tax registration and applicable law are verified and the contract is updated.', 8);
-  paragraph('Withholding tax: where the Client is legally required to deduct withholding tax, the Client shall account for the deduction and provide the Provider with the applicable official withholding tax certificate / evidence within the statutory period. The parties should confirm the applicable tax treatment with their tax advisers. Invoice issue date / cycle: NOT SPECIFIED — confirm in writing. Accepted payment channels: ' + [settings.payment.bank_name ? 'Bank: ' + settings.payment.bank_name : '', settings.payment.bank_account_name ? 'Account name: ' + settings.payment.bank_account_name : '', settings.payment.bank_account_number ? 'Account: ' + settings.payment.bank_account_number : '', settings.payment.mpesa_paybill ? 'M-Pesa Paybill: ' + settings.payment.mpesa_paybill + (settings.payment.mpesa_account ? ' / Account: ' + settings.payment.mpesa_account : '') : '', settings.payment.mpesa_till ? 'M-Pesa Till: ' + settings.payment.mpesa_till : ''].filter(Boolean).join('; ') || 'NOT RECORDED — confirm bank, cheque and/or M-Pesa details before execution.', 8);
-  paragraph('Late-payment interest, suspension threshold, prior notice and resumption charges: NOT AGREED — insert the rate / calculation basis and notice procedure. No interest rate or suspension right is implied by this document.', 8);
+  heading('SCHEDULE D – COMPLIANCE DOCUMENTS');
+  paragraph('The Service Provider shall provide and maintain the following:');
+  [
+    '1. Certificate of incorporation / business registration',
+    '2. Valid business permit',
+    '3. KRA tax compliance certificate',
+    '4. WIBA insurance certificate',
+    '5. Third-party / public liability insurance certificate (with indemnity to principals where available)',
+    '6. NSSF compliance certificate and recent contribution evidence',
+    '7. SHIF compliance certificate and recent contribution evidence',
+    '8. DCI police clearance for Staff (where required)',
+    '9. NEMA licence / waste handler licence (where waste removal is included)',
+    '10. Health and safety policy and Staff training records',
+  ].forEach(paragraph);
+  paragraph('The Service Provider shall notify the Client promptly if any of the above lapses, is cancelled or materially changes.');
 
-  section('07', 'Scope, exclusions & service operations');
-  paragraph('Annex A is the line-by-line service schedule. Confirm each zone / area, task, frequency and operating window (including early morning, after-hours and weekend access) before signing. The schedule records only the site and recurring-schedule information currently entered in the ERP; any missing task-level details must be attached and initialled by both parties.', 8);
-  paragraph('Unless expressly included and priced in Annex A, the following are excluded from the recurring fee and require a separate written quotation / approval: post-construction cleaning; façade or high-access glass cleaning; deep carpet extraction; upholstery cleaning; and emergency / out-of-hours call-outs. No excluded work will be treated as included without written agreement on scope, price and timing.', 8);
-
-  section('08', 'Equipment, chemicals & consumables');
-  paragraph('Consumables allocation: NOT RECORDED — expressly select whether toilet paper, hand soap, bin liners and air fresheners are bundled, supplied by the Client, or billed separately. Identify any quantity / brand standards and replenishment responsibilities in the signed service schedule.', 8);
-  paragraph('Machinery allocation (including vacuums, scrubbers and extractors), maintenance responsibility, storage, electrical / water access and any damage responsibility: TO BE CONFIRMED in the site schedule. The Provider shall provide appropriate wet-floor warning signage and ensure staff follow product-label instructions, applicable chemical-handling requirements and available Safety Data Sheets (SDS). The Client shall disclose site-specific hazards and access restrictions.', 8);
-  paragraph('Pest control: ' + (record.includes_pest_control ? 'Included only to the extent expressly described and priced in the signed scope / addendum.' : 'Not recorded as included in this contract; any pest-control work requires a separate written addendum / quotation.') + ' Approved products, treatment dates, re-treatment / warranty window, preparation requirements and occupant re-entry / ventilation instructions must be stated in the pest-control addendum before treatment.', 8);
-
-  section('09', 'Independent contractor & statutory compliance');
-  paragraph('The Provider acts as an independent contractor. Nothing in this agreement creates an employment, agency, partnership or joint-venture relationship between the Client and the Provider’s cleaners or other personnel. The Provider remains responsible for recruitment, supervision, remuneration and lawful engagement of its personnel.', 8);
-  paragraph('The Provider shall maintain the registrations, licences and statutory compliance applicable to its business and personnel, including KRA tax compliance / Tax Compliance Certificate where required, relevant county business permits, NSSF, Social Health Authority (SHA), Affordable Housing Levy where applicable, WIBA cover and compliance with the Occupational Safety and Health Act and other applicable Kenyan laws. The Provider shall supply reasonable evidence of compliance on request. Staff shall receive appropriate uniforms, training and PPE for assigned tasks.', 8);
-
-  section('10', 'Insurance, property, access & confidentiality');
-  paragraph('Public liability insurer, policy number, limit of indemnity, territorial scope and expiry date: NOT RECORDED — insert verified policy particulars and attach evidence of cover before execution. Any additional insurance requirements must be expressly agreed.', 8);
-  paragraph('The parties shall promptly record and report any breakage, damage, loss or suspected theft, preserve relevant evidence and cooperate in a fair investigation. Staff access to keys, passes and access cards shall be controlled through issue / return logs. The Provider shall apply proportionate staff identity and reference checks and any agreed Certificate of Good Conduct requirement, subject to applicable law and data-protection requirements.', 8);
-  paragraph('Each party shall keep the other party’s confidential business information, client records, credentials and IT information confidential, use them only to perform this agreement, restrict access to personnel who need it, and promptly report suspected loss or unauthorised disclosure. Any staff NDA, vetting standard, retention period and return / deletion process should be documented in the site security protocol.', 8);
-
-  section('11', 'Service levels, quality control & relief cover');
-  paragraph('Response / remediation SLA: NOT RECORDED — specify the service-hours basis, response clock, escalation contacts and remedy. Quality controls should include agreed inspection frequency, client sign-off method, supervisor spot checks, complaint logging and corrective-action records. A response target is not a guarantee that every issue will be fully remedied within that same period.', 8);
-  paragraph('Relief staffing: the Provider shall maintain reasonable continuity arrangements for absence and shall replace personnel removed for a substantiated security, conduct or performance concern within a reasonable period agreed by the parties, while maintaining the required staffing level and competence.', 8);
-
-  section('12', 'Disputes & governing law');
-  paragraph('Governing law: Laws of Kenya. The parties should first attempt good-faith negotiation through their nominated representatives. If unresolved, they may proceed to mediation in Kenya. Any binding arbitration process, seat, rules, appointing authority and allocation of costs must be expressly agreed in writing; otherwise, either party may pursue remedies before a court of competent jurisdiction in Kenya.', 8);
-
-  section('13', 'Execution & document completion');
-  paragraph('Before signature, complete all particulars marked NOT RECORDED / NOT AGREED, attach the final Annex A scope and site schedule, confirm commercial and tax treatment, and attach any insurance, security or pest-control addenda. Each signatory confirms that they are duly authorised to bind the party named below.', 8);
-  section('14', 'Approval & execution');
-  paragraph('This document is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.', 8);
-
-  ensure(47);
-  const sigTop = y + 2, sigW = (width - 6) / 2;
-  [margin, margin + sigW + 6].forEach((x) => {
-    doc.setFillColor(...pale); doc.roundedRect(x, sigTop, sigW, 37, 2, 2, 'F');
-    doc.setDrawColor(...border); doc.roundedRect(x, sigTop, sigW, 37, 2, 2, 'S');
-  });
-  write('CLIENT AUTHORISED SIGNATORY', margin + 4, sigTop + 7, 6.5, violet, true, sigW - 8);
-  write('CONCEPT CLEANING SERVICES', margin + sigW + 10, sigTop + 7, 6.5, violet, true, sigW - 8);
-  [margin, margin + sigW + 6].forEach((x) => {
-    write('Printed name: ____________________', x + 4, sigTop + 16, 7, muted, false, sigW - 8);
-    write('Title: __________________________', x + 4, sigTop + 23, 7, muted, false, sigW - 8);
-    write('Signature: ______________________', x + 4, sigTop + 30, 7, muted, false, sigW - 8);
-  });
-  ensure(32);
-  y = sigTop + 43;
-  section('15', 'Witnesses & company seal');
-  paragraph('Client witness — Name: __________________________  ID / Passport: __________________________  Signature: __________________  Date: __________', 7);
-  paragraph('Provider witness — Name: ________________________  ID / Passport: __________________________  Signature: __________________  Date: __________', 7);
-  paragraph('Company stamp / seal (if applicable): _________________________________________________', 7);
+  heading('COMPLETION CHECK');
+  paragraph('Any {{...}} fields still visible in this agreement are particulars that must be completed and agreed before signature. Do not treat an uncompleted placeholder as an agreed commercial term. The contract remains subject to the ERP approval workflow and is not executed merely by generating or downloading this PDF.');
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
     doc.setDrawColor(...border); doc.line(margin, pageH - 16, pageW - margin, pageH - 16);
-    const footerContact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('  |  ');
-    write((settings.general.company_name || 'Concept Cleaning Services') + '  •  CONFIDENTIAL COMMERCIAL AGREEMENT', margin, pageH - 11, 6, muted, true, width);
-    if (footerContact) write(footerContact, margin, pageH - 6.5, 5.5, muted, false, width - 80);
+    write(provider + '  •  CONFIDENTIAL COMMERCIAL AGREEMENT', margin, pageH - 11, 6, muted, true, width - 35);
     write('PAGE ' + i + ' OF ' + pages, pageW - margin - 25, pageH - 6.5, 5.5, muted, false, 25);
   }
   return doc;
