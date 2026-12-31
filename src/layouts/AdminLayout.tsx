@@ -102,6 +102,8 @@ const moduleGroups = [
       { to: '/admin/accounting/assets-depreciation', label: 'Assets & Depreciation' },
       { to: '/admin/accounting/budgets-planning', label: 'Budgets & Planning' },
       { to: '/admin/accounting/financial-reports', label: 'Financial Reports' },
+      { to: '/admin/accounting/financial-returns', label: 'Financial Returns' },
+      { to: '/admin/accounting/financial-reconciliation', label: 'Financial Reconciliation' },
       { to: '/admin/accounting/tax-compliance', label: 'Tax & Compliance' },
       { to: '/admin/accounting/accounting-periods', label: 'Accounting Periods' },
       { to: '/admin/accounting/accounting-settings', label: 'Accounting Settings' },
