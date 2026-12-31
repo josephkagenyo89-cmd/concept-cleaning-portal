@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, CalendarDays, CheckCircle2, Download, FilePlus2, FileText, Mail, MessageCircle, Plus, RefreshCw, Save, Send, Trash2, XCircle } from 'lucide-react';
+import { Building2, CheckCircle2, Download, FilePlus2, Mail, MessageCircle, Plus, RefreshCw, Save, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
 type Row = Record<string, any>;
@@ -319,7 +319,7 @@ export default function CommercialProposals() {
     if (!user?.id) return toast.error('Your session has expired. Sign in again.');
     if (!form.company_legal_name.trim()) return toast.error('Enter the company legal name.');
     if (!form.proposal_data.scope.trim()) return toast.error('Define the proposed scope of services.');
-    if (!form.proposal_data.line_items.length || form.proposal_data.line_items.some((item) => !item.description.trim() || num(item.quantity) <= 0 || num(item.unit_price) < 0 || !Number.isFinite(num(item.unit_price)))) {
+    if (!form.proposal_data.line_items.length || form.proposal_data.line_items.some((item) => !item.description.trim() || !Number.isFinite(num(item.quantity)) || num(item.quantity) <= 0 || num(item.unit_price) < 0 || !Number.isFinite(num(item.unit_price)))) {
       return toast.error('Complete each pricing line with a description, positive quantity and valid unit rate.');
     }
     if (!Number.isFinite(discount) || discount > subtotal) return toast.error('The discount cannot exceed the proposal subtotal.');
@@ -365,6 +365,7 @@ export default function CommercialProposals() {
   };
 
   const setStatus = async (record: Row, status: string) => {
+    if (status === 'rejected' && !rejectionReason.trim()) return toast.error('Enter a rejection reason before rejecting this proposal.');
     const update: Row = { status };
     if (status === 'sent') update.sent_at = new Date().toISOString();
     if (status === 'accepted') update.accepted_at = new Date().toISOString();
