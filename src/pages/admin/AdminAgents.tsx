@@ -125,10 +125,24 @@ export default function AdminAgents() {
     });
     setDeletingAgentId(null);
 
+    // Supabase FunctionsHttpError stores the Edge Function Response in error.context.
+    // Read its JSON body so deliberate 409 safeguards show their real explanation
+    // instead of the generic "Edge Function returned a non-2xx status code".
+    let functionError: { error?: string; code?: string } | null = null;
+    if (error?.context && typeof error.context === 'object' && 'json' in error.context) {
+      try {
+        functionError = await (error.context as Response).clone().json();
+      } catch {
+        functionError = null;
+      }
+    }
+
+    const failureCode = data?.code || functionError?.code;
+    const failureMessage = data?.error || functionError?.error || error?.message;
     if (error || data?.error) {
       toast({
-        title: data?.code === 'AGENT_HAS_HISTORY' ? 'Deletion blocked — records retained' : 'Unable to delete agent',
-        description: data?.error || error?.message || 'Please try again.',
+        title: failureCode === 'AGENT_HAS_HISTORY' ? 'Deletion blocked — records retained' : 'Unable to delete agent',
+        description: failureMessage || 'The server rejected the request. No account data was deleted.',
         variant: 'destructive',
       });
       return;
