@@ -64,6 +64,13 @@ export default function FinancialReturns() {
     return { data, error };
   }, 'Annual return generated');
 
+  const refreshSnapshot = (item: Row, parent: Row, type: 'monthly' | 'annual') => run(item.id, async () => {
+    const { data, error } = type === 'monthly'
+      ? await (supabase as any).rpc('accounting_generate_period_return', { p_period_id: parent.id })
+      : await (supabase as any).rpc('accounting_generate_annual_return', { p_year_id: parent.id });
+    return { data, error };
+  }, 'Return snapshot refreshed from current approvals and ledger');
+
   const submit = (item: Row) => run(item.id, async () => {
     const { data, error } = await (supabase as any).rpc('accounting_submit_financial_return', { p_return_id: item.id });
     return { data, error };
@@ -144,6 +151,7 @@ export default function FinancialReturns() {
     const isSubmitter = item.submitted_by === user?.id;
     return <div className="flex flex-wrap justify-end gap-2">
       <Button size="sm" variant="outline" onClick={() => download(item, label)}><Download className="mr-1 h-3.5 w-3.5" />PDF</Button>
+      {['draft','rejected'].includes(item.status) && <Button size="sm" variant="outline" disabled={busyId === item.id} onClick={() => refreshSnapshot(item, parent, type)}><RefreshCw className="mr-1 h-3.5 w-3.5" />Refresh snapshot</Button>}
       {['draft','rejected'].includes(item.status) && <Button size="sm" disabled={busyId === item.id || item.snapshot?.return_ready === false} title={item.snapshot?.return_ready === false ? 'Resolve the accounting exceptions shown before submitting' : undefined} onClick={() => submit(item)}>Submit for review</Button>}
       {item.status === 'submitted' && <><Button size="sm" variant="outline" disabled={busyId === item.id || isSubmitter} onClick={() => review(item,'rejected')}>Reject</Button><Button size="sm" disabled={busyId === item.id || isSubmitter} onClick={() => review(item,'approved')}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Approve</Button></>}
       {item.status === 'submitted' && isSubmitter && <span className="self-center text-xs text-muted-foreground">Awaiting a different reviewer</span>}
