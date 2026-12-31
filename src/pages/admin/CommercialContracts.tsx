@@ -30,6 +30,9 @@ const emptyContract = {
 };
 
 
+
+const AGREEMENT_PARTICULAR_FIELDS = [{"key":"agreement_date","label":"Agreement Date"},{"key":"agreement_month","label":"Agreement Month"},{"key":"agreement_year","label":"Agreement Year"},{"key":"service_provider_reg_no","label":"Service Provider Reg No"},{"key":"service_provider_pobox","label":"Service Provider Pobox"},{"key":"service_provider_town","label":"Service Provider Town"},{"key":"client_name","label":"Client Name"},{"key":"client_entity_type","label":"Client Entity Type"},{"key":"client_reg_no","label":"Client Reg No"},{"key":"client_pobox","label":"Client Pobox"},{"key":"client_town","label":"Client Town"},{"key":"premises_address","label":"Premises Address"},{"key":"start_date","label":"Start Date"},{"key":"initial_term_months","label":"Initial Term Months"},{"key":"notice_days","label":"Notice Days"},{"key":"invoicing_frequency","label":"Invoicing Frequency"},{"key":"payment_days","label":"Payment Days"},{"key":"late_interest_rate","label":"Late Interest Rate"},{"key":"price_review_months","label":"Price Review Months"},{"key":"replacement_days","label":"Replacement Days"},{"key":"staffing_summary","label":"Staffing Summary"},{"key":"equipment_summary","label":"Equipment Summary"},{"key":"exclusions","label":"Exclusions"},{"key":"liability_cover_amount","label":"Liability Cover Amount"},{"key":"force_majeure_days","label":"Force Majeure Days"},{"key":"breach_cure_days","label":"Breach Cure Days"},{"key":"negotiation_days","label":"Negotiation Days"},{"key":"mediation_body","label":"Mediation Body"},{"key":"dispute_forum","label":"Dispute Forum"},{"key":"provider_signatory_name","label":"Provider Signatory Name"},{"key":"provider_signatory_title","label":"Provider Signatory Title"},{"key":"client_signatory_name","label":"Client Signatory Name"},{"key":"client_signatory_title","label":"Client Signatory Title"},{"key":"service_hours","label":"Service Hours"},{"key":"area_1","label":"Area 1"},{"key":"freq_1","label":"Freq 1"},{"key":"tasks_1","label":"Tasks 1"},{"key":"area_2","label":"Area 2"},{"key":"freq_2","label":"Freq 2"},{"key":"tasks_2","label":"Tasks 2"},{"key":"area_3","label":"Area 3"},{"key":"freq_3","label":"Freq 3"},{"key":"tasks_3","label":"Tasks 3"},{"key":"area_4","label":"Area 4"},{"key":"freq_4","label":"Freq 4"},{"key":"tasks_4","label":"Tasks 4"},{"key":"area_5","label":"Area 5"},{"key":"freq_5","label":"Freq 5"},{"key":"tasks_5","label":"Tasks 5"},{"key":"complaint_fix_hours","label":"Complaint Fix Hours"},{"key":"inspection_frequency","label":"Inspection Frequency"},{"key":"absence_replace_hours","label":"Absence Replace Hours"},{"key":"report_frequency","label":"Report Frequency"},{"key":"capa_days","label":"Capa Days"},{"key":"core_rate","label":"Core Rate"},{"key":"core_amount","label":"Core Amount"},{"key":"supervisor_rate","label":"Supervisor Rate"},{"key":"supervisor_amount","label":"Supervisor Amount"},{"key":"consumables_rate","label":"Consumables Rate"},{"key":"consumables_amount","label":"Consumables Amount"},{"key":"subtotal","label":"Subtotal"},{"key":"vat_amount","label":"Vat Amount"},{"key":"monthly_total","label":"Monthly Total"},{"key":"extra_cleaner_normal","label":"Extra Cleaner Normal"},{"key":"extra_cleaner_afterhours","label":"Extra Cleaner Afterhours"},{"key":"supervisor_callout","label":"Supervisor Callout"},{"key":"consumables_markup","label":"Consumables Markup"}] as const;
+
 function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], schedules: Row[] = []) {
   const doc = new jsPDF();
   const pageW = doc.internal.pageSize.getWidth();
@@ -140,6 +143,7 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
     subtotal: record.subtotal != null ? String(record.subtotal) : '{{subtotal}}',
     vat_amount: record.vat_amount != null ? String(record.vat_amount) : '{{vat_amount}}',
     monthly_total: record.monthly_total != null ? String(record.monthly_total) : '{{monthly_total}}',
+    ...(record.agreement_particulars || {}),
   };
   const fill = (value: string) => value.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (match, key) => tokenValues[key] ?? match);
   const provider = settings.general.company_name || 'CONCEPT CLEANING SERVICES';
@@ -368,6 +372,8 @@ export default function CommercialContracts() {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [visitOpen, setVisitOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [particularsOpen, setParticularsOpen] = useState(false);
+  const [particularsForm, setParticularsForm] = useState<Record<string, string>>({});
   const contractDraft = useErpDraftAutosave(user?.id, 'commercial-contract-create', emptyContract);
   const contractForm = contractDraft.value;
   const setContractForm = contractDraft.setValue;
@@ -557,6 +563,24 @@ export default function CommercialContracts() {
   };
 
 
+
+  const openParticulars = (record: Row) => {
+    setParticularsForm({ ...(record.agreement_particulars || {}) });
+    setParticularsOpen(true);
+  };
+
+  const saveParticulars = async () => {
+    if (!selected) return;
+    setBusy(true);
+    const cleaned = Object.fromEntries(AGREEMENT_PARTICULAR_FIELDS.map(({ key }) => [key, String(particularsForm[key] ?? '').trim()]));
+    const { error } = await db('service_contracts').update({ agreement_particulars: cleaned, updated_at: new Date().toISOString() }).eq('id', selected.id);
+    setBusy(false);
+    if (error) return toast.error('Could not save agreement particulars: ' + error.message);
+    setContracts((current) => current.map((item) => item.id === selected.id ? { ...item, agreement_particulars: cleaned } : item));
+    setParticularsOpen(false);
+    toast.success('Agreement particulars saved. The PDF will use these saved values.');
+  };
+
   const buildContractPdf = (record: Row) => {
     if (!settings) { toast.error('Company document settings are still loading. Try again in a moment.'); return null; }
     return drawContractPdf(record, settings, sites.filter((site) => site.contract_id === record.id), schedules.filter((schedule) => schedule.contract_id === record.id));
@@ -638,7 +662,7 @@ export default function CommercialContracts() {
 
         <div className="min-w-0 space-y-4">
           {!selected ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Select a contract to view its operations and financial performance.</CardContent></Card> : <>
-            <Card><CardHeader><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><CardTitle>{selected.company_legal_name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{selected.contract_number} · {selected.pricing_model.replaceAll('_', ' ')} · {selected.billing_frequency}</p></div><div className="flex flex-wrap items-center gap-2">{statusBadge(selected.status)}{statusBadge(selected.approval_status)}{selected.approval_status === 'pending_approval' && <><Button size="sm" disabled={busy} onClick={() => decideContract('approved')}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => decideContract('rejected')}>Reject</Button></>}</div></div></CardHeader><CardContent className="flex flex-wrap gap-2 pt-0"><Button size="sm" variant="outline" onClick={() => viewContractPdf(selected)}><Eye className="mr-1 h-4 w-4" />View PDF</Button><Button size="sm" variant="outline" onClick={() => downloadContractPdf(selected)}><Download className="mr-1 h-4 w-4" />Download PDF</Button><Button size="sm" variant="outline" onClick={() => shareContractWhatsApp(selected)}><MessageCircle className="mr-1 h-4 w-4" />WhatsApp</Button><Button size="sm" variant="outline" onClick={() => shareContractEmail(selected)}><Mail className="mr-1 h-4 w-4" />Email</Button></CardContent>
+            <Card><CardHeader><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><CardTitle>{selected.company_legal_name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{selected.contract_number} · {selected.pricing_model.replaceAll('_', ' ')} · {selected.billing_frequency}</p></div><div className="flex flex-wrap items-center gap-2">{statusBadge(selected.status)}{statusBadge(selected.approval_status)}{selected.approval_status === 'pending_approval' && <><Button size="sm" disabled={busy} onClick={() => decideContract('approved')}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => decideContract('rejected')}>Reject</Button></>}</div></div></CardHeader><CardContent className="flex flex-wrap gap-2 pt-0"><Button size="sm" variant="outline" onClick={() => openParticulars(selected)}><FileText className="mr-1 h-4 w-4" />Edit agreement particulars</Button><Button size="sm" variant="outline" onClick={() => viewContractPdf(selected)}><Eye className="mr-1 h-4 w-4" />View PDF</Button><Button size="sm" variant="outline" onClick={() => downloadContractPdf(selected)}><Download className="mr-1 h-4 w-4" />Download PDF</Button><Button size="sm" variant="outline" onClick={() => shareContractWhatsApp(selected)}><MessageCircle className="mr-1 h-4 w-4" />WhatsApp</Button><Button size="sm" variant="outline" onClick={() => shareContractEmail(selected)}><Mail className="mr-1 h-4 w-4" />Email</Button></CardContent>
               <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div><p className="text-xs text-muted-foreground">Invoiced</p><p className="text-lg font-semibold">{kes(invoiced)}</p></div>
                 <div><p className="text-xs text-muted-foreground">Collected (approved payments)</p><p className="text-lg font-semibold">{kes(collected)}</p></div>
@@ -686,6 +710,9 @@ export default function CommercialContracts() {
         <div><Label>Start date</Label><Input type="date" value={contractForm.start_date} onChange={(e) => setContractForm((f) => ({ ...f, start_date: e.target.value }))} /></div>
         <div><Label>End date (optional)</Label><Input type="date" value={contractForm.end_date} onChange={(e) => setContractForm((f) => ({ ...f, end_date: e.target.value }))} /></div>
       </div><p className="text-xs text-muted-foreground">New contracts require independent approval before activation. VAT is not charged. Prices and terms are entered only when agreed with the company.</p><DialogFooter><Button variant="outline" onClick={() => setContractOpen(false)}>Cancel</Button><Button disabled={busy} onClick={createContract}>Submit for approval</Button></DialogFooter></DialogContent></Dialog>
+
+
+      <Dialog open={particularsOpen} onOpenChange={setParticularsOpen}><DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto"><DialogHeader><DialogTitle>Edit agreement particulars</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">Complete the client, provider, commercial, service-level, pricing and signature details here. These values are saved against this contract and inserted into the agreement PDF. Leave a field blank only if it is genuinely not applicable; unresolved template fields remain visible in the PDF.</p><div className="grid gap-3 sm:grid-cols-2">{AGREEMENT_PARTICULAR_FIELDS.map(({ key, label }) => <div key={key} className={['premises_address','staffing_summary','equipment_summary','exclusions','service_hours','tasks_1','tasks_2','tasks_3','tasks_4','tasks_5'].includes(key) ? 'sm:col-span-2' : ''}><Label>{label}</Label>{['premises_address','staffing_summary','equipment_summary','exclusions','service_hours','tasks_1','tasks_2','tasks_3','tasks_4','tasks_5'].includes(key) ? <Textarea rows={2} value={particularsForm[key] || ''} onChange={(e) => setParticularsForm((current) => ({ ...current, [key]: e.target.value }))} /> : <Input value={particularsForm[key] || ''} onChange={(e) => setParticularsForm((current) => ({ ...current, [key]: e.target.value }))} />}</div>)}</div><DialogFooter><Button variant="outline" onClick={() => setParticularsOpen(false)}>Cancel</Button><Button disabled={busy} onClick={saveParticulars}>Save particulars</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={siteOpen} onOpenChange={setSiteOpen}><DialogContent><DialogHeader><DialogTitle>Add service location</DialogTitle></DialogHeader><div className="space-y-3"><div><Label>Site / building name</Label><Input value={siteForm.site_name} onChange={(e) => setSiteForm((f) => ({ ...f, site_name: e.target.value }))} /></div><div><Label>Physical address</Label><Input value={siteForm.address} onChange={(e) => setSiteForm((f) => ({ ...f, address: e.target.value }))} /></div><div className="grid grid-cols-2 gap-2"><div><Label>Site contact</Label><Input value={siteForm.contact_name} onChange={(e) => setSiteForm((f) => ({ ...f, contact_name: e.target.value }))} /></div><div><Label>Contact phone</Label><Input value={siteForm.contact_phone} onChange={(e) => setSiteForm((f) => ({ ...f, contact_phone: e.target.value }))} /></div></div><div><Label>Area (m², optional)</Label><Input type="number" min="0" value={siteForm.area_sqm} onChange={(e) => setSiteForm((f) => ({ ...f, area_sqm: e.target.value }))} /></div><div><Label>Notes</Label><Textarea value={siteForm.notes} onChange={(e) => setSiteForm((f) => ({ ...f, notes: e.target.value }))} /></div></div><DialogFooter><Button variant="outline" onClick={() => setSiteOpen(false)}>Cancel</Button><Button onClick={addSite}>Save location</Button></DialogFooter></DialogContent></Dialog>
 
