@@ -301,7 +301,7 @@ export default function CommercialProposals() {
         details.consumables ? 'Consumables: ' + details.consumables : '',
         details.equipment_notes ? 'Equipment / materials: ' + details.equipment_notes : '',
         details.assessor_notes ? 'Assessor observations: ' + details.assessor_notes : '',
-      ].filter(Boolean).join('\\n');
+      ].filter(Boolean).join('\n');
       setEditingId('');
       setForm({
         ...emptyForm,
@@ -322,7 +322,7 @@ export default function CommercialProposals() {
           operating_hours: details.operating_hours || '',
           current_condition: details.current_condition || '',
           special_areas: details.special_requirements || '',
-          access_notes: [details.access_notes, details.photo_permission ? 'Photo permission: ' + details.photo_permission : ''].filter(Boolean).join('\\n'),
+          access_notes: [details.access_notes, details.photo_permission ? 'Photo permission: ' + details.photo_permission : ''].filter(Boolean).join('\n'),
         },
         proposal_data: {
           ...emptyForm.proposal_data,
