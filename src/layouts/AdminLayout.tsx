@@ -104,6 +104,7 @@ const moduleGroups = [
       { to: '/admin/accounting/financial-reports', label: 'Financial Reports' },
       { to: '/admin/accounting/financial-returns', label: 'Financial Returns' },
       { to: '/admin/accounting/financial-reconciliation', label: 'Financial Reconciliation' },
+      { to: '/admin/accounting/historical-posting', label: 'Historical Posting Review' },
       { to: '/admin/accounting/tax-compliance', label: 'Tax & Compliance' },
       { to: '/admin/accounting/accounting-periods', label: 'Accounting Periods' },
       { to: '/admin/accounting/accounting-settings', label: 'Accounting Settings' },
