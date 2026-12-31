@@ -157,8 +157,8 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
   };
 
   const saveDraft = async () => {
-    if (!form.contract_title.trim() || !form.job_title.trim() || !form.start_date || !form.terms_and_conditions.trim()) {
-      toast.error('Complete the contract title, position, start date and terms before saving.'); return;
+    if (!form.contract_title.trim() || !form.job_title.trim() || !form.start_date) {
+      toast.error('Complete the contract title, position and start date before saving.'); return;
     }
     setSaving(true);
     const payload: any = {
@@ -190,6 +190,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
 
   const markSent = async (c: Contract) => {
     const rendered = renderEmploymentAgreement(c as any, employee as any, c.employment_template_data || {});
+    if (c.salary_frequency !== 'monthly') rendered.missing.push('salary_frequency_must_be_monthly');
     if (rendered.missing.length) return toast.error('Complete these required agreement particulars before sending: ' + rendered.missing.join(', ').replace(/_/g, ' '));
     setBusyId(c.id);
     const sentAt = new Date().toISOString();
@@ -344,7 +345,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
         </div>
         <div className="border-t pt-3 space-y-2">
           <p className="font-semibold text-sm">Additional particulars required by the employment agreement</p>
-          <p className="text-xs text-muted-foreground">Complete these accurately. They will appear in the agreement exactly as entered. Enter 0.00 where no other allowance is paid.</p>
+          <p className="text-xs text-muted-foreground">Complete these accurately. They will appear in the agreement exactly as entered. Enter 0.00 where no other allowance is paid. Gross remuneration is calculated from basic pay plus the housing and other allowances.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             {templateField('employer_pobox', 'Employer P.O. Box')}
             {templateField('employer_town', 'Employer town')}
@@ -370,8 +371,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
             {templateField('employer_signatory_title', 'Employer signatory title')}
           </div>
         </div>
-        <div className="space-y-1"><Label>Duties & responsibilities</Label><Textarea rows={3} value={form.responsibilities} onChange={(e) => setForm({ ...form, responsibilities: e.target.value })} /></div>
-        <div className="space-y-1"><Label>Terms and conditions *</Label><Textarea rows={7} value={form.terms_and_conditions} onChange={(e) => setForm({ ...form, terms_and_conditions: e.target.value })} placeholder="Enter the agreed employment terms, obligations, leave, confidentiality, termination and other conditions." /></div>
+
         <div className="space-y-1"><Label>Internal notes (not included in the agreement)</Label><Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
         <p className="text-xs text-muted-foreground">Review all terms before sending. This tool records signatures and retains the executed PDF; it does not generate legal advice or automatically email the employee.</p>
         <DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button><Button onClick={saveDraft} disabled={saving}>{saving ? 'Saving…' : 'Save Draft'}</Button></DialogFooter>
