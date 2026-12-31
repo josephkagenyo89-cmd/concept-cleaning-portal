@@ -39,6 +39,7 @@ export default function ErpIncome() {
   const { user, isAdmin, isSuperAdmin } = useAuth();
   const [records, setRecords] = useState<IncomeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [postingIncomeId, setPostingIncomeId] = useState('');
   const [open, setOpen] = useState(false);
   const incomeDraft = useErpDraftAutosave(user?.id, 'finance-income-entry', EMPTY_INCOME_FORM);
   const form = incomeDraft.value;
@@ -65,6 +66,23 @@ export default function ErpIncome() {
     const { data } = await query;
     setRecords((data || []) as IncomeRecord[]);
     setLoading(false);
+  };
+
+  const postIncome = async (record: IncomeRecord) => {
+    if (record.invoice_id) {
+      toast({ title: 'Invoice-linked income', description: 'Post the invoice revenue first. This receipt must be posted as a payment against that invoice, not as new income.', variant: 'destructive' });
+      return;
+    }
+    const note = window.prompt('Posting note: confirm the approved income record and its supporting details.');
+    if (!note?.trim()) return;
+    setPostingIncomeId(record.id);
+    const { error } = await (supabase as any).rpc('accounting_review_historical_posting', {
+      p_source_type: 'income', p_source_id: record.id, p_decision: 'post', p_note: note.trim(),
+    });
+    setPostingIncomeId('');
+    if (error) return toast({ title: 'Income posting failed', description: error.message, variant: 'destructive' });
+    toast({ title: 'Approved income posted to the ledger' });
+    await fetchRecords();
   };
 
   useEffect(() => { fetchRecords(); }, [filterSource, filterStatus, filterDateFrom, filterDateTo]);
@@ -256,6 +274,14 @@ export default function ErpIncome() {
                                 <XCircle className="h-3 w-3 mr-1" />Reject
                               </Button>
                             </>
+                          )}
+                          {r.status === 'approved' && !r.invoice_id && (
+                            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={postingIncomeId === r.id} onClick={() => postIncome(r)}>
+                              {postingIncomeId === r.id ? 'Posting…' : 'Post'}
+                            </Button>
+                          )}
+                          {r.status === 'approved' && !!r.invoice_id && (
+                            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => postIncome(r)}>Post payment</Button>
                           )}
                           {r.status === 'rejected' && (
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDelete(r.id)}>
