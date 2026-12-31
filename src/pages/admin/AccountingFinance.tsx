@@ -25,6 +25,7 @@ import { buildAccountingPdf, downloadAccountingPdfBlob } from '@/lib/accountingP
 import ErpRecordDetailsDialog from '@/components/admin/ErpRecordDetailsDialog';
 import FinancialReturns from '@/pages/admin/FinancialReturns';
 import FinancialReconciliation from '@/pages/admin/FinancialReconciliation';
+import HistoricalPostingReview from '@/pages/admin/HistoricalPostingReview';
 
 type Row = Record<string, any>;
 const db = (table: string) => (supabase as any).from(table);
@@ -46,6 +47,7 @@ const sections = [
   { id: 'financial-reports', label: 'Financial Reports', description: 'Trial balance, income statement, balance sheet and cash flow' },
   { id: 'financial-returns', label: 'Financial Returns', description: 'Monthly and annual internal returns, review and financial-year closing' },
   { id: 'financial-reconciliation', label: 'Financial Reconciliation', description: 'Manually verify historical income, expenses, invoices and payroll with an auditable review trail' },
+  { id: 'historical-posting', label: 'Historical Posting Review', description: 'Review and post eligible historical transactions with an auditable authorisation trail' },
   { id: 'tax-compliance', label: 'Tax & Compliance', description: 'Configurable tax records and compliance settings' },
   { id: 'accounting-periods', label: 'Accounting Periods', description: 'Monthly periods, financial years and controlled closing' },
   { id: 'accounting-settings', label: 'Accounting Settings', description: 'Chart of accounts, currency and accounting controls' },
@@ -935,6 +937,8 @@ export default function AccountingFinance() {
           </div>
         </>
       )}
+
+      {!loading && section === 'historical-posting' && <HistoricalPostingReview />}
 
       {!loading && section === 'general-ledger' && (
         <>
