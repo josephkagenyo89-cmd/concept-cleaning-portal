@@ -10,9 +10,11 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, CalendarDays, CheckCircle2, FileText, Plus, RefreshCw, Wallet } from 'lucide-react';
+import { Building2, CalendarDays, CheckCircle2, Download, Eye, FileText, Mail, MessageCircle, Plus, RefreshCw, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { useErpDraftAutosave } from '@/hooks/useErpDraftAutosave';
+import jsPDF from 'jspdf';
+import { loadAllSettings, type AllSettings } from '@/lib/settings';
 
 type Row = Record<string, any>;
 const db = (table: string) => (supabase as any).from(table);
@@ -27,6 +29,129 @@ const emptyContract = {
   renewal_notice_days: '',
 };
 
+
+function drawContractPdf(record: Row, settings: AllSettings) {
+  const doc = new jsPDF();
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 17;
+  const contentW = pageW - margin * 2;
+  const brand: [number, number, number] = [42, 48, 62];
+  const accent: [number, number, number] = [102, 91, 180];
+  const muted: [number, number, number] = [102, 108, 120];
+  let y = 18;
+
+  const addPage = () => { doc.addPage(); y = 19; };
+  const ensure = (height: number) => { if (y + height > pageH - 23) addPage(); };
+  const paragraph = (value: string, size = 9, color: [number, number, number] = brand, bold = false) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+    const lines = doc.splitTextToSize(String(value || '—'), contentW);
+    ensure(lines.length * (size * 0.48) + 4);
+    doc.text(lines, margin, y);
+    y += lines.length * (size * 0.48) + 4;
+  };
+  const section = (heading: string, body: string) => {
+    ensure(18);
+    doc.setFillColor(245, 245, 250);
+    doc.roundedRect(margin, y - 4, contentW, 9, 1.5, 1.5, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...accent);
+    doc.text(heading.toUpperCase(), margin + 3, y + 2);
+    y += 11;
+    paragraph(body);
+    y += 2;
+  };
+  const header = () => {
+    doc.setFillColor(...brand); doc.rect(0, 0, pageW, 42, 'F');
+    doc.setFillColor(...accent); doc.rect(0, 42, pageW, 2, 'F');
+    const logo = settings.general.logo_url;
+    if (logo && logo.startsWith('data:image')) {
+      try { doc.addImage(logo, logo.startsWith('data:image/png') ? 'PNG' : 'JPEG', margin, 9, 19, 19); } catch { /* optional logo */ }
+    }
+    const left = logo && logo.startsWith('data:image') ? margin + 25 : margin;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(255, 255, 255);
+    doc.text((settings.general.company_name || 'Concept Cleaning Services').toUpperCase(), left, 17);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    doc.text('COMMERCIAL CLEANING & FACILITY HYGIENE', left, 24);
+    doc.setFontSize(7); doc.setTextColor(225, 226, 235);
+    const contact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('  |  ');
+    if (contact) doc.text(contact, left, 32, { maxWidth: pageW - left - margin });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...brand);
+    doc.text('COMMERCIAL SERVICE CONTRACT', margin, 57);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...accent);
+    const isApproved = record.approval_status === 'approved' || record.status === 'active';
+    doc.text(isApproved ? 'APPROVED CONTRACT' : 'DRAFT — NOT APPROVED FOR EXECUTION', margin, 64);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...muted);
+    doc.text(String(record.contract_number || 'CONTRACT'), pageW - margin, 64, { align: 'right' });
+    doc.text('PREPARED: ' + new Date(record.created_at || Date.now()).toLocaleDateString('en-KE'), pageW - margin, 64, { align: 'right' });
+    y = 76;
+  };
+  const footer = () => {
+    const pages = doc.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(224, 226, 232); doc.line(margin, pageH - 15, pageW - margin, pageH - 15);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...muted);
+      doc.text('CONFIDENTIAL COMMERCIAL CONTRACT  ·  ' + (settings.general.company_name || 'Concept Cleaning Services'), margin, pageH - 10);
+      doc.text('Page ' + i + ' of ' + pages, pageW - margin, pageH - 10, { align: 'right' });
+    }
+  };
+  const pricingModel = String(record.pricing_model || '').replaceAll('_', ' ');
+  const pricingLines: string[] = [];
+  if (record.pricing_model === 'fixed_monthly') pricingLines.push('Fixed monthly fee: ' + kes(record.fixed_monthly_fee));
+  if (record.pricing_model === 'per_visit') pricingLines.push('Rate per visit: ' + kes(record.per_visit_rate));
+  if (record.pricing_model === 'per_sqm') pricingLines.push('Rate per square metre: ' + kes(record.per_sqm_rate));
+  if (record.pricing_model === 'hybrid') pricingLines.push(
+    'Fixed component: ' + kes(record.hybrid_fixed_fee),
+    'Per-visit component: ' + kes(record.hybrid_visit_rate),
+    'Per-square-metre component: ' + kes(record.hybrid_per_sqm_rate)
+  );
+
+  header();
+  paragraph('PARTIES', 7, accent, true);
+  paragraph('SERVICE PROVIDER: ' + (settings.general.company_name || 'Concept Cleaning Services'), 10, brand, true);
+  paragraph('CLIENT: ' + (record.company_legal_name || '—'), 12, brand, true);
+  paragraph([
+    record.company_registration_number ? 'Registration no.: ' + record.company_registration_number : '',
+    record.billing_contact_name ? 'Contact: ' + record.billing_contact_name : '',
+    record.billing_email ? 'Email: ' + record.billing_email : '',
+    record.billing_phone ? 'Phone: ' + record.billing_phone : '',
+    record.billing_address ? 'Billing address: ' + record.billing_address : '',
+  ].filter(Boolean).join('\n'));
+  section('1. Scope of services', record.scope_of_work);
+  section('2. Service term', [
+    'Commencement date: ' + (record.start_date || 'To be agreed'),
+    'Expiry / end date: ' + (record.end_date || 'Not specified'),
+    'Renewal notice: ' + (record.renewal_notice_days != null ? record.renewal_notice_days + ' days' : 'Not specified'),
+  ].join('\n'));
+  section('3. Pricing & billing', [
+    'Pricing method: ' + (pricingModel || 'Not specified'),
+    ...pricingLines,
+    'Billing frequency: ' + (String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')),
+    'Payment terms: ' + (record.payment_terms_days ?? 'Not specified') + ' days',
+    'VAT is not charged.',
+  ].join('\n'));
+  section('4. Additional agreed terms', 'No additional clauses have been entered in this ERP contract record. Any separate terms agreed by the parties should be documented and attached to the contract before execution.');
+  section('5. Approval & execution', 'This document is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.');
+  ensure(42);
+  doc.setDrawColor(210, 213, 222);
+  doc.rect(margin, y, contentW / 2 - 4, 31);
+  doc.rect(margin + contentW / 2 + 4, y, contentW / 2 - 4, 31);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...muted);
+  doc.text('FOR THE CLIENT', margin + 3, y + 6);
+  doc.text('FOR CONCEPT CLEANING SERVICES', margin + contentW / 2 + 7, y + 6);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Name: __________________________', margin + 3, y + 15);
+  doc.text('Signature: ______________________', margin + 3, y + 22);
+  doc.text('Date: ___________________________', margin + 3, y + 28);
+  doc.text('Name: __________________________', margin + contentW / 2 + 7, y + 15);
+  doc.text('Signature: ______________________', margin + contentW / 2 + 7, y + 22);
+  doc.text('Date: ___________________________', margin + contentW / 2 + 7, y + 28);
+  footer();
+  return doc;
+}
+
 export default function CommercialContracts() {
   const { user } = useAuth();
   const [contracts, setContracts] = useState<Row[]>([]);
@@ -40,6 +165,7 @@ export default function CommercialContracts() {
   const [bookings, setBookings] = useState<Row[]>([]);
   const [pestJobs, setPestJobs] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState<AllSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
   const [siteOpen, setSiteOpen] = useState(false);
@@ -97,7 +223,7 @@ export default function CommercialContracts() {
     } else setPayments([]);
   }, []);
 
-  useEffect(() => { loadContracts(); }, [loadContracts]);
+  useEffect(() => { loadContracts(); loadAllSettings(true).then(setSettings).catch(() => setSettings(null)); }, [loadContracts]);
   useEffect(() => { if (selected) loadDetails(selected); }, [selectedId, contracts, loadDetails]);
 
   const contractInvoices = useMemo(() => clientInvoices.filter((item) => item.contract_id === selectedId && !['cancelled', 'void'].includes(item.payment_status)), [clientInvoices, selectedId]);
@@ -234,6 +360,58 @@ export default function CommercialContracts() {
     await loadContracts();
   };
 
+
+  const buildContractPdf = (record: Row) => {
+    if (!settings) { toast.error('Company document settings are still loading. Try again in a moment.'); return null; }
+    return drawContractPdf(record, settings);
+  };
+
+  const downloadContractPdf = (record: Row) => {
+    const pdf = buildContractPdf(record);
+    if (!pdf) return;
+    pdf.save(String(record.contract_number || 'commercial-contract') + '.pdf');
+  };
+
+  const viewContractPdf = (record: Row) => {
+    const pdf = buildContractPdf(record);
+    if (!pdf) return;
+    const blobUrl = URL.createObjectURL(pdf.output('blob'));
+    const opened = window.open(blobUrl, '_blank');
+    if (!opened) {
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = String(record.contract_number || 'commercial-contract') + '.pdf';
+      link.click();
+      toast.info('Your browser blocked the PDF preview, so the file was downloaded instead.');
+    }
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  };
+
+  const shareContractWhatsApp = (record: Row) => {
+    if (!record.billing_phone) return toast.error('Add the client billing phone before sharing.');
+    downloadContractPdf(record);
+    const phone = String(record.billing_phone).replace(/\s+/g, '').replace(/^0/, '254').replace(/^\+/, '');
+    const message = encodeURIComponent(
+      'Hello ' + (record.billing_contact_name || record.company_legal_name) +
+      ', please find the commercial service contract ' + record.contract_number +
+      ' from Concept Cleaning Services. The contract PDF has been downloaded; please attach it to this WhatsApp message before sending. This document remains subject to the existing approval and signing process.'
+    );
+    window.open('https://wa.me/' + phone + '?text=' + message, '_blank');
+  };
+
+  const shareContractEmail = (record: Row) => {
+    if (!record.billing_email) return toast.error('Add the client billing email before sharing.');
+    if (!settings) return toast.error('Company document settings are still loading.');
+    downloadContractPdf(record);
+    const subject = encodeURIComponent('Commercial Service Contract ' + record.contract_number + ' - Concept Cleaning Services');
+    const body = encodeURIComponent(
+      'Dear ' + (record.billing_contact_name || record.company_legal_name) +
+      ',\n\nPlease find our commercial service contract attached. The PDF has been downloaded; kindly attach it to this email before sending.\n\nPlease note that this document remains subject to the existing approval and formal signing process.\n\nKind regards,\n' +
+      (settings.general.company_name || 'Concept Cleaning Services') + '\n' + (settings.general.phone || '')
+    );
+    window.location.href = 'mailto:' + record.billing_email + '?subject=' + subject + '&body=' + body;
+  };
+
   const statusBadge = (status: string) => <Badge variant={status === 'active' || status === 'approved' || status === 'completed' ? 'default' : status === 'rejected' || status === 'terminated' ? 'destructive' : 'secondary'}>{String(status || 'unknown').replaceAll('_', ' ')}</Badge>;
 
   return (
@@ -264,7 +442,7 @@ export default function CommercialContracts() {
 
         <div className="min-w-0 space-y-4">
           {!selected ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Select a contract to view its operations and financial performance.</CardContent></Card> : <>
-            <Card><CardHeader><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><CardTitle>{selected.company_legal_name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{selected.contract_number} · {selected.pricing_model.replaceAll('_', ' ')} · {selected.billing_frequency}</p></div><div className="flex flex-wrap items-center gap-2">{statusBadge(selected.status)}{statusBadge(selected.approval_status)}{selected.approval_status === 'pending_approval' && <><Button size="sm" disabled={busy} onClick={() => decideContract('approved')}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => decideContract('rejected')}>Reject</Button></>}</div></div></CardHeader>
+            <Card><CardHeader><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><CardTitle>{selected.company_legal_name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{selected.contract_number} · {selected.pricing_model.replaceAll('_', ' ')} · {selected.billing_frequency}</p></div><div className="flex flex-wrap items-center gap-2">{statusBadge(selected.status)}{statusBadge(selected.approval_status)}{selected.approval_status === 'pending_approval' && <><Button size="sm" disabled={busy} onClick={() => decideContract('approved')}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => decideContract('rejected')}>Reject</Button></>}</div></div></CardHeader><CardContent className="flex flex-wrap gap-2 pt-0"><Button size="sm" variant="outline" onClick={() => viewContractPdf(selected)}><Eye className="mr-1 h-4 w-4" />View PDF</Button><Button size="sm" variant="outline" onClick={() => downloadContractPdf(selected)}><Download className="mr-1 h-4 w-4" />Download PDF</Button><Button size="sm" variant="outline" onClick={() => shareContractWhatsApp(selected)}><MessageCircle className="mr-1 h-4 w-4" />WhatsApp</Button><Button size="sm" variant="outline" onClick={() => shareContractEmail(selected)}><Mail className="mr-1 h-4 w-4" />Email</Button></CardContent>
               <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div><p className="text-xs text-muted-foreground">Invoiced</p><p className="text-lg font-semibold">{kes(invoiced)}</p></div>
                 <div><p className="text-xs text-muted-foreground">Collected (approved payments)</p><p className="text-lg font-semibold">{kes(collected)}</p></div>
