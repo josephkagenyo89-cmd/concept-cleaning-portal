@@ -35,123 +35,171 @@ function drawContractPdf(record: Row, settings: AllSettings) {
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 17;
-  const contentW = pageW - margin * 2;
-  const brand: [number, number, number] = [42, 48, 62];
-  const accent: [number, number, number] = [102, 91, 180];
-  const muted: [number, number, number] = [102, 108, 120];
+  const width = pageW - margin * 2;
+  const navy: [number, number, number] = [31, 42, 68];
+  const violet: [number, number, number] = [91, 83, 181];
+  const ink: [number, number, number] = [48, 55, 70];
+  const muted: [number, number, number] = [112, 119, 133];
+  const border: [number, number, number] = [225, 228, 235];
+  const pale: [number, number, number] = [246, 247, 251];
+  const approved = record.approval_status === 'approved' || record.status === 'active';
   let y = 18;
 
-  const addPage = () => { doc.addPage(); y = 19; };
-  const ensure = (height: number) => { if (y + height > pageH - 23) addPage(); };
-  const paragraph = (value: string, size = 9, color: [number, number, number] = brand, bold = false) => {
+  const write = (value: string, x: number, top: number, size = 9, color: [number, number, number] = ink, bold = false, maxWidth = width) => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
     doc.setTextColor(...color);
-    const lines = doc.splitTextToSize(String(value || '—'), contentW);
-    ensure(lines.length * (size * 0.48) + 4);
-    doc.text(lines, margin, y);
-    y += lines.length * (size * 0.48) + 4;
+    const lines = doc.splitTextToSize(String(value || '—'), maxWidth);
+    doc.text(lines, x, top);
+    return lines.length * size * 0.5;
   };
-  const section = (heading: string, body: string) => {
-    ensure(18);
-    doc.setFillColor(245, 245, 250);
-    doc.roundedRect(margin, y - 4, contentW, 9, 1.5, 1.5, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...accent);
-    doc.text(heading.toUpperCase(), margin + 3, y + 2);
-    y += 11;
-    paragraph(body);
-    y += 2;
+  const newPage = () => {
+    doc.addPage();
+    y = 26;
+    doc.setFillColor(...navy); doc.rect(0, 0, pageW, 7, 'F');
+    write('COMMERCIAL SERVICE CONTRACT', margin, 17, 7, muted, true);
+    doc.setDrawColor(...border); doc.line(margin, 21, pageW - margin, 21);
   };
-  const header = () => {
-    doc.setFillColor(...brand); doc.rect(0, 0, pageW, 42, 'F');
-    doc.setFillColor(...accent); doc.rect(0, 42, pageW, 2, 'F');
-    const logo = settings.general.logo_url;
-    if (logo && logo.startsWith('data:image')) {
-      try { doc.addImage(logo, logo.startsWith('data:image/png') ? 'PNG' : 'JPEG', margin, 9, 19, 19); } catch { /* optional logo */ }
-    }
-    const left = logo && logo.startsWith('data:image') ? margin + 25 : margin;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(255, 255, 255);
-    doc.text((settings.general.company_name || 'Concept Cleaning Services').toUpperCase(), left, 17);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    doc.text('COMMERCIAL CLEANING & FACILITY HYGIENE', left, 24);
-    doc.setFontSize(7); doc.setTextColor(225, 226, 235);
-    const contact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('  |  ');
-    if (contact) doc.text(contact, left, 32, { maxWidth: pageW - left - margin });
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...brand);
-    doc.text('COMMERCIAL SERVICE CONTRACT', margin, 57);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...accent);
-    const isApproved = record.approval_status === 'approved' || record.status === 'active';
-    doc.text(isApproved ? 'APPROVED CONTRACT' : 'DRAFT — NOT APPROVED FOR EXECUTION', margin, 64);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...muted);
-    doc.text(String(record.contract_number || 'CONTRACT'), pageW - margin, 64, { align: 'right' });
-    doc.text('PREPARED: ' + new Date(record.created_at || Date.now()).toLocaleDateString('en-KE'), pageW - margin, 64, { align: 'right' });
-    y = 76;
+  const ensure = (height: number) => { if (y + height > pageH - 25) newPage(); };
+  const section = (number: string, title: string) => {
+    ensure(17);
+    doc.setFillColor(...pale); doc.roundedRect(margin, y, width, 10, 2, 2, 'F');
+    doc.setFillColor(...violet); doc.roundedRect(margin, y, 2, 10, 1, 1, 'F');
+    write(number, margin + 6, y + 6.7, 7, violet, true, 12);
+    write(title.toUpperCase(), margin + 17, y + 6.7, 8, navy, true, width - 22);
+    y += 15;
   };
-  const footer = () => {
-    const pages = doc.getNumberOfPages();
-    for (let i = 1; i <= pages; i++) {
-      doc.setPage(i);
-      doc.setDrawColor(224, 226, 232); doc.line(margin, pageH - 15, pageW - margin, pageH - 15);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...muted);
-      doc.text('CONFIDENTIAL COMMERCIAL CONTRACT  ·  ' + (settings.general.company_name || 'Concept Cleaning Services'), margin, pageH - 10);
-      doc.text('Page ' + i + ' of ' + pages, pageW - margin, pageH - 10, { align: 'right' });
-    }
+  const paragraph = (value: string, size = 9) => {
+    const lines = doc.splitTextToSize(String(value || '—'), width - 2);
+    const height = lines.length * size * 0.52 + 5;
+    ensure(height);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(size); doc.setTextColor(...ink);
+    doc.text(lines, margin + 1, y);
+    y += height;
   };
-  const pricingModel = String(record.pricing_model || '').replaceAll('_', ' ');
-  const pricingLines: string[] = [];
-  if (record.pricing_model === 'fixed_monthly') pricingLines.push('Fixed monthly fee: ' + kes(record.fixed_monthly_fee));
-  if (record.pricing_model === 'per_visit') pricingLines.push('Rate per visit: ' + kes(record.per_visit_rate));
-  if (record.pricing_model === 'per_sqm') pricingLines.push('Rate per square metre: ' + kes(record.per_sqm_rate));
-  if (record.pricing_model === 'hybrid') pricingLines.push(
-    'Fixed component: ' + kes(record.hybrid_fixed_fee),
-    'Per-visit component: ' + kes(record.hybrid_visit_rate),
-    'Per-square-metre component: ' + kes(record.hybrid_per_sqm_rate)
-  );
+  const cards = (rows: Array<[string, string]>) => {
+    const gap = 5, columns = 2, cardW = (width - gap) / columns;
+    rows.forEach((row, i) => {
+      const col = i % columns;
+      if (col === 0) ensure(21);
+      const x = margin + col * (cardW + gap), top = y;
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(...border);
+      doc.roundedRect(x, top, cardW, 17, 1.5, 1.5, 'FD');
+      write(row[0].toUpperCase(), x + 3, top + 5.5, 6, muted, true, cardW - 6);
+      const valueLines = doc.splitTextToSize(String(row[1] || 'Not specified'), cardW - 6);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...ink);
+      doc.text(valueLines.slice(0, 2), x + 3, top + 11.5);
+      if (col === 1 || i === rows.length - 1) y = top + 21;
+    });
+  };
 
-  header();
-  paragraph('PARTIES', 7, accent, true);
-  paragraph('SERVICE PROVIDER: ' + (settings.general.company_name || 'Concept Cleaning Services'), 10, brand, true);
-  paragraph('CLIENT: ' + (record.company_legal_name || '—'), 12, brand, true);
-  paragraph([
-    record.company_registration_number ? 'Registration no.: ' + record.company_registration_number : '',
+  doc.setFillColor(...navy); doc.rect(0, 0, pageW, 49, 'F');
+  doc.setFillColor(...violet); doc.rect(0, 49, pageW, 2, 'F');
+  const logo = settings.general.logo_url;
+  if (logo && logo.startsWith('data:image')) {
+    try { doc.addImage(logo, logo.startsWith('data:image/png') ? 'PNG' : 'JPEG', margin, 10, 20, 20); } catch { /* optional logo */ }
+  }
+  const left = logo && logo.startsWith('data:image') ? margin + 26 : margin;
+  write((settings.general.company_name || 'Concept Cleaning Services').toUpperCase(), left, 17, 13, [255, 255, 255], true, pageW - left - margin);
+  write('COMMERCIAL CLEANING  |  FACILITY HYGIENE', left, 25, 7, [218, 222, 234], true, pageW - left - margin);
+  const contact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('   •   ');
+  if (contact) write(contact, left, 35, 7, [229, 232, 240], false, pageW - left - margin);
+
+  y = 63;
+  write('SERVICE AGREEMENT', margin, y, 17, navy, true);
+  y += 7;
+  write('COMMERCIAL CLEANING CONTRACT', margin, y, 8, muted, true);
+  const pillW = approved ? 43 : 69;
+  doc.setFillColor(...(approved ? [232, 246, 239] as [number, number, number] : [255, 245, 226] as [number, number, number]));
+  doc.roundedRect(pageW - margin - pillW, 57, pillW, 10, 3, 3, 'F');
+  write(approved ? 'APPROVED CONTRACT' : 'DRAFT • NOT APPROVED FOR EXECUTION', pageW - margin - pillW + 3, 63.5, 5.8, approved ? [35, 116, 78] : [151, 98, 20], true, pillW - 6);
+  y += 10;
+  doc.setDrawColor(...border); doc.line(margin, y, pageW - margin, y);
+  y += 8;
+  const gap = 5, cardW = (width - gap * 2) / 3;
+  const summary = [
+    ['CONTRACT REFERENCE', String(record.contract_number || 'Not assigned')],
+    ['PREPARED ON', new Date(record.created_at || Date.now()).toLocaleDateString('en-KE')],
+    ['BILLING CYCLE', String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')],
+  ];
+  summary.forEach((item, i) => {
+    const x = margin + i * (cardW + gap);
+    doc.setFillColor(255, 255, 255); doc.setDrawColor(...border);
+    doc.roundedRect(x, y, cardW, 20, 2, 2, 'FD');
+    write(item[0], x + 4, y + 6, 6, muted, true, cardW - 8);
+    write(item[1], x + 4, y + 14, 8, navy, true, cardW - 8);
+  });
+  y += 28;
+
+  section('01', 'Parties to the agreement');
+  const half = (width - 5) / 2, partyTop = y;
+  const party = (x: number, label: string, name: string, details: string[]) => {
+    const lines = doc.splitTextToSize(details.filter(Boolean).join('\n'), half - 10);
+    const h = Math.max(34, 20 + lines.length * 4);
+    doc.setFillColor(255, 255, 255); doc.setDrawColor(...border);
+    doc.roundedRect(x, partyTop, half, h, 2, 2, 'FD');
+    write(label.toUpperCase(), x + 5, partyTop + 7, 6.5, violet, true, half - 10);
+    write(name, x + 5, partyTop + 15, 9, navy, true, half - 10);
+    if (lines.length) {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...muted);
+      doc.text(lines, x + 5, partyTop + 21);
+    }
+    return h;
+  };
+  const providerH = party(margin, 'Service provider', settings.general.company_name || 'Concept Cleaning Services', [settings.general.phone, settings.general.email, settings.general.website]);
+  const clientH = party(margin + half + 5, 'Client', record.company_legal_name || 'Not specified', [
+    record.company_registration_number ? 'Registration: ' + record.company_registration_number : '',
     record.billing_contact_name ? 'Contact: ' + record.billing_contact_name : '',
     record.billing_email ? 'Email: ' + record.billing_email : '',
     record.billing_phone ? 'Phone: ' + record.billing_phone : '',
-    record.billing_address ? 'Billing address: ' + record.billing_address : '',
-  ].filter(Boolean).join('\n'));
-  section('1. Scope of services', record.scope_of_work);
-  section('2. Service term', [
-    'Commencement date: ' + (record.start_date || 'To be agreed'),
-    'Expiry / end date: ' + (record.end_date || 'Not specified'),
-    'Renewal notice: ' + (record.renewal_notice_days != null ? record.renewal_notice_days + ' days' : 'Not specified'),
-  ].join('\n'));
-  section('3. Pricing & billing', [
-    'Pricing method: ' + (pricingModel || 'Not specified'),
-    ...pricingLines,
-    'Billing frequency: ' + (String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')),
-    'Payment terms: ' + (record.payment_terms_days ?? 'Not specified') + ' days',
-    'VAT is not charged.',
-  ].join('\n'));
-  section('4. Additional agreed terms', 'No additional clauses have been entered in this ERP contract record. Any separate terms agreed by the parties should be documented and attached to the contract before execution.');
-  section('5. Approval & execution', 'This document is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.');
-  ensure(42);
-  doc.setDrawColor(210, 213, 222);
-  doc.rect(margin, y, contentW / 2 - 4, 31);
-  doc.rect(margin + contentW / 2 + 4, y, contentW / 2 - 4, 31);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...muted);
-  doc.text('FOR THE CLIENT', margin + 3, y + 6);
-  doc.text('FOR CONCEPT CLEANING SERVICES', margin + contentW / 2 + 7, y + 6);
-  doc.setFont('helvetica', 'normal');
-  doc.text('Name: __________________________', margin + 3, y + 15);
-  doc.text('Signature: ______________________', margin + 3, y + 22);
-  doc.text('Date: ___________________________', margin + 3, y + 28);
-  doc.text('Name: __________________________', margin + contentW / 2 + 7, y + 15);
-  doc.text('Signature: ______________________', margin + contentW / 2 + 7, y + 22);
-  doc.text('Date: ___________________________', margin + contentW / 2 + 7, y + 28);
-  footer();
+    record.billing_address ? 'Address: ' + record.billing_address : '',
+  ]);
+  y += Math.max(providerH, clientH) + 9;
+
+  section('02', 'Scope of services');
+  paragraph(String(record.scope_of_work || 'No scope of work has been recorded.'));
+  section('03', 'Service term');
+  cards([
+    ['Commencement date', record.start_date || 'To be agreed'],
+    ['Expiry / end date', record.end_date || 'Not specified'],
+    ['Renewal notice', record.renewal_notice_days != null ? record.renewal_notice_days + ' days' : 'Not specified'],
+  ]);
+  section('04', 'Pricing & billing');
+  const pricing: Array<[string, string]> = [['Pricing method', String(record.pricing_model || 'Not specified').replaceAll('_', ' ')]];
+  if (record.pricing_model === 'fixed_monthly') pricing.push(['Fixed monthly fee', kes(record.fixed_monthly_fee)]);
+  if (record.pricing_model === 'per_visit') pricing.push(['Rate per visit', kes(record.per_visit_rate)]);
+  if (record.pricing_model === 'per_sqm') pricing.push(['Rate per square metre', kes(record.per_sqm_rate)]);
+  if (record.pricing_model === 'hybrid') pricing.push(['Fixed component', kes(record.hybrid_fixed_fee)], ['Per-visit component', kes(record.hybrid_visit_rate)], ['Per-square-metre component', kes(record.hybrid_per_sqm_rate)]);
+  pricing.push(['Billing frequency', String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')], ['Payment terms', record.payment_terms_days != null ? record.payment_terms_days + ' days' : 'Not specified'], ['Tax note', 'VAT is not charged']);
+  cards(pricing);
+  section('05', 'Additional agreed terms');
+  paragraph('No additional clauses have been entered in this ERP contract record. Any separate terms agreed by the parties should be documented and attached to the contract before execution.', 8);
+  section('06', 'Approval & execution');
+  paragraph('This document is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.', 8);
+
+  ensure(47);
+  const sigTop = y + 2, sigW = (width - 6) / 2;
+  [margin, margin + sigW + 6].forEach((x) => {
+    doc.setFillColor(...pale); doc.roundedRect(x, sigTop, sigW, 37, 2, 2, 'F');
+    doc.setDrawColor(...border); doc.roundedRect(x, sigTop, sigW, 37, 2, 2, 'S');
+  });
+  write('CLIENT AUTHORISED SIGNATORY', margin + 4, sigTop + 7, 6.5, violet, true, sigW - 8);
+  write('CONCEPT CLEANING SERVICES', margin + sigW + 10, sigTop + 7, 6.5, violet, true, sigW - 8);
+  [margin, margin + sigW + 6].forEach((x) => {
+    write('Name: __________________________', x + 4, sigTop + 16, 7, muted, false, sigW - 8);
+    write('Signature: ______________________', x + 4, sigTop + 24, 7, muted, false, sigW - 8);
+    write('Date: ___________________________', x + 4, sigTop + 32, 7, muted, false, sigW - 8);
+  });
+
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(...border); doc.line(margin, pageH - 16, pageW - margin, pageH - 16);
+    write('CONFIDENTIAL  •  ' + (settings.general.company_name || 'Concept Cleaning Services'), margin, pageH - 10, 6.5, muted);
+    write('CONTRACT ' + String(record.contract_number || '') + '  |  PAGE ' + i + ' OF ' + pages, pageW - margin - 75, pageH - 10, 6.5, muted, false, 75);
+  }
   return doc;
 }
-
 export default function CommercialContracts() {
   const { user } = useAuth();
   const [contracts, setContracts] = useState<Row[]>([]);
