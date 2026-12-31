@@ -55,10 +55,17 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
   };
   const newPage = () => {
     doc.addPage();
-    y = 26;
-    doc.setFillColor(...navy); doc.rect(0, 0, pageW, 7, 'F');
-    write('COMMERCIAL SERVICE CONTRACT', margin, 17, 7, muted, true);
-    doc.setDrawColor(...border); doc.line(margin, 21, pageW - margin, 21);
+    y = 29;
+    doc.setFillColor(...navy); doc.rect(0, 0, pageW, 22, 'F');
+    doc.setFillColor(...violet); doc.rect(0, 22, pageW, 1.5, 'F');
+    const pageLogo = settings.general.logo_url;
+    if (pageLogo && pageLogo.startsWith('data:image')) {
+      try { doc.addImage(pageLogo, pageLogo.startsWith('data:image/png') ? 'PNG' : 'JPEG', margin, 2, 15, 15); } catch { /* optional logo */ }
+    }
+    const headerLeft = pageLogo && pageLogo.startsWith('data:image') ? margin + 20 : margin;
+    write((settings.general.company_name || 'Concept Cleaning Services').toUpperCase(), headerLeft, 9, 8, [255, 255, 255], true, pageW - headerLeft - margin);
+    write('COMMERCIAL CLEANING SERVICES AGREEMENT', headerLeft, 16, 6.5, [229, 232, 240], true, pageW - headerLeft - margin);
+    doc.setDrawColor(...border); doc.line(margin, 25, pageW - margin, 25);
   };
   const ensure = (height: number) => { if (y + height > pageH - 25) newPage(); };
   const section = (number: string, title: string) => {
@@ -302,8 +309,10 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
     doc.setDrawColor(...border); doc.line(margin, pageH - 16, pageW - margin, pageH - 16);
-    write('CONFIDENTIAL  •  ' + (settings.general.company_name || 'Concept Cleaning Services'), margin, pageH - 10, 6.5, muted);
-    write('CONTRACT ' + String(record.contract_number || '') + '  |  PAGE ' + i + ' OF ' + pages, pageW - margin - 75, pageH - 10, 6.5, muted, false, 75);
+    const footerContact = [settings.general.phone, settings.general.email, settings.general.website].filter(Boolean).join('  |  ');
+    write((settings.general.company_name || 'Concept Cleaning Services') + '  •  CONFIDENTIAL COMMERCIAL AGREEMENT', margin, pageH - 11, 6, muted, true, width);
+    if (footerContact) write(footerContact, margin, pageH - 6.5, 5.5, muted, false, width - 80);
+    write('PAGE ' + i + ' OF ' + pages, pageW - margin - 25, pageH - 6.5, 5.5, muted, false, 25);
   }
   return doc;
 }
