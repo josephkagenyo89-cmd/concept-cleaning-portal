@@ -47,7 +47,7 @@ function makeForm(employee: Employee, jobTitle: string, departmentName: string, 
     employment_type: employee.employment_type || 'permanent', job_title: jobTitle || '', department_name: departmentName || '',
     work_location: employee.work_location || '', start_date: employee.hire_date || today(), end_date: '',
     salary_amount: salary != null ? String(salary) : '', salary_frequency: 'monthly', working_hours: '',
-    probation_period: '', annual_leave_days: '', notice_period: '', responsibilities: '', terms_and_conditions: '', notes: '', template_data: { other_allowances: '0.00', contract_duration: 'Ongoing / indefinite' },
+    probation_period: '', annual_leave_days: '', notice_period: '', responsibilities: '', terms_and_conditions: '', notes: '', template_data: { contract_duration: 'Ongoing / indefinite' },
   };
 }
 
@@ -151,7 +151,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
       start_date: c.start_date || today(), end_date: c.end_date || '', salary_amount: c.salary_amount == null ? '' : String(c.salary_amount),
       salary_frequency: c.salary_frequency || 'monthly', working_hours: c.working_hours || '', probation_period: c.probation_period || '',
       annual_leave_days: c.annual_leave_days == null ? '' : String(c.annual_leave_days), notice_period: c.notice_period || '',
-      responsibilities: c.responsibilities || '', terms_and_conditions: c.terms_and_conditions || '', notes: c.notes || '', template_data: c.employment_template_data || { other_allowances: '0.00', contract_duration: 'Ongoing / indefinite' },
+      responsibilities: c.responsibilities || '', terms_and_conditions: c.terms_and_conditions || '', notes: c.notes || '', template_data: c.employment_template_data || { contract_duration: 'Ongoing / indefinite' },
     });
     setDialogOpen(true);
   };
@@ -336,7 +336,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
           {field('job_title', 'Job title / position *')}{field('department_name', 'Department')}
           {field('employment_type', 'Employment type')}{field('work_location', 'Work location')}
           {field('start_date', 'Start date *', 'date')}{field('end_date', 'End date', 'date')}
-          {field('salary_amount', 'Salary (KES)', 'number')}
+          {field('salary_amount', 'Gross monthly salary (KES)', 'number')}
           <div className="space-y-1"><Label>Salary frequency</Label><select className="w-full h-10 rounded-md border bg-background px-3 text-sm" value={form.salary_frequency} onChange={(e) => setForm({ ...form, salary_frequency: e.target.value })}>
             <option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="daily">Daily</option><option value="hourly">Hourly</option><option value="annual">Annual</option><option value="one_off">One-off</option>
           </select></div>
@@ -345,7 +345,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
         </div>
         <div className="border-t pt-3 space-y-2">
           <p className="font-semibold text-sm">Additional particulars required by the employment agreement</p>
-          <p className="text-xs text-muted-foreground">Complete these accurately. They will appear in the agreement exactly as entered. Enter 0.00 where no other allowance is paid. Gross remuneration is calculated from basic pay plus the housing and other allowances.</p>
+          <p className="text-xs text-muted-foreground">Complete these accurately. They will appear in the agreement exactly as entered. Enter the agreed gross monthly salary in the salary field above; no separate allowance amounts are recorded here.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             {templateField('employer_pobox', 'Employer P.O. Box')}
             {templateField('employer_town', 'Employer town')}
@@ -357,9 +357,6 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
             {templateField('employee_permanent_address', 'Employee permanent address')}
             {templateField('work_region', 'Work region / counties')}
             {templateField('rest_day', 'Weekly rest day')}
-            {templateField('housing_allowance', 'Housing allowance (KES)')}
-            {templateField('other_allowances', 'Other allowances (KES)')}
-            {templateField('gross_salary', 'Gross monthly remuneration (KES)')}
             {templateField('payment_method', 'Payment method')}
             {templateField('payment_day', 'Payment day of month')}
             {templateField('continuous_employment_date', 'Continuous employment date (YYYY-MM-DD)')}
