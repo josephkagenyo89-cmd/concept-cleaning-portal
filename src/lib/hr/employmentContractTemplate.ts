@@ -231,7 +231,7 @@ export function renderEmploymentAgreement(
     ? String(Math.floor((Date.now() - dob.getTime()) / 31557600000))
     : '';
   const start = contract.start_date || '';
-  const date = start ? new Date(start + 'T00:00:00') : new Date();
+  const date = new Date();
   const fmt = (v: string) => v ? new Date(v + 'T00:00:00').toLocaleDateString('en-KE', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
   const basic = contract.salary_amount == null ? '' : String(Number(contract.salary_amount).toFixed(2));
   const housing = details.housing_allowance || '';
@@ -247,10 +247,10 @@ export function renderEmploymentAgreement(
     employee_full_name: fullName || '',
     employee_id_number: employee.national_id || '',
     employee_pobox: details.employee_pobox || '',
-    employee_town: employee.town || '',
-    employee_age: age,
-    employee_sex: employee.gender || '',
-    employee_permanent_address: employee.physical_address || '',
+    employee_town: details.employee_town || employee.town || '',
+    employee_age: details.employee_age || age,
+    employee_sex: details.employee_sex || employee.gender || '',
+    employee_permanent_address: details.employee_permanent_address || employee.physical_address || '',
     employer_address: details.employer_address || '',
     job_title: contract.job_title || '',
     start_date: fmt(start),
@@ -274,13 +274,14 @@ export function renderEmploymentAgreement(
     supervisor_title: details.supervisor_title || '',
   };
   const required = [
-    'employer_pobox','employer_town','employee_pobox','employee_town','employee_age','employee_sex',
+    'employer_pobox','employer_town','employee_full_name','employee_id_number','employee_pobox','employee_town','employee_age','employee_sex',
     'employee_permanent_address','employer_address','job_title','start_date','contract_type','contract_duration',
     'principal_work_location','work_region','working_hours','rest_day','basic_salary','housing_allowance',
     'gross_salary','payment_method','payment_day','continuous_employment_date','probation_months',
     'employer_signatory_name','employer_signatory_title','supervisor_title',
   ];
   const missing = required.filter((key) => !String(values[key] || '').trim());
+  if (contract.end_date && !String(details.contract_duration || '').trim()) missing.push('contract_duration');
   const text = agreementTemplate.replace(/\{\{([a-z_]+)\}\}/g, (_match, key: string) => values[key] ?? '');
   return { text, missing, values };
 }
