@@ -229,9 +229,43 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
   if (record.pricing_model === 'hybrid') pricing.push(['Fixed component', kes(record.hybrid_fixed_fee)], ['Per-visit component', kes(record.hybrid_visit_rate)], ['Per-square-metre component', kes(record.hybrid_per_sqm_rate)]);
   pricing.push(['Billing frequency', String(record.billing_frequency || 'Not specified').replaceAll('_', ' ')], ['Payment terms', record.payment_terms_days != null ? record.payment_terms_days + ' days' : 'Not specified'], ['Tax note', 'VAT is not charged']);
   cards(pricing);
-  section('05', 'Additional agreed terms');
-  paragraph('No additional clauses have been entered in this ERP contract record. Any separate terms agreed by the parties should be documented and attached to the contract before execution.', 8);
-  section('06', 'Approval & execution');
+  section('05', 'Renewal, adjustments & termination');
+  paragraph('Contract duration: ' + (record.start_date && record.end_date ? record.start_date + ' to ' + record.end_date : 'The recorded commencement / expiry dates are incomplete; confirm the fixed or rolling term before execution.') + '. Renewal mechanism: NOT RECORDED — the parties must expressly select automatic renewal or renewal by written consent. Notice period for termination without cause: ' + (record.renewal_notice_days != null ? record.renewal_notice_days + ' days (confirm whether this applies to non-renewal, termination, or both).' : 'NOT AGREED — insert the agreed notice period before execution.'), 8);
+  paragraph('Price escalation: NOT AGREED — specify the index or adjustment basis (for example, CPI or documented statutory wage / fuel cost changes), calculation method, notice and effective date. Immediate termination events: the parties should expressly agree the treatment of material non-payment, insolvency and material / gross breach, including any cure period and notice requirements.', 8);
+
+  section('06', 'Commercial terms, tax & payment');
+  paragraph('Pricing model: ' + String(record.pricing_model || 'Not specified').replaceAll('_', ' ') + '. Billing frequency: ' + String(record.billing_frequency || 'Not specified').replaceAll('_', ' ') + '. Payment window: ' + (record.payment_terms_days != null ? record.payment_terms_days + ' days from invoice date.' : 'NOT AGREED — specify the payment window and when it begins.') + ' VAT: Concept Cleaning Services does not charge VAT under its current ERP tax settings. Do not add VAT unless the provider’s tax registration and applicable law are verified and the contract is updated.', 8);
+  paragraph('Withholding tax: where the Client is legally required to deduct withholding tax, the Client shall account for the deduction and provide the Provider with the applicable official withholding tax certificate / evidence within the statutory period. The parties should confirm the applicable tax treatment with their tax advisers. Invoice issue date / cycle: NOT SPECIFIED — confirm in writing. Accepted payment channels: ' + [settings.payment.bank_name ? 'Bank: ' + settings.payment.bank_name : '', settings.payment.bank_account_name ? 'Account name: ' + settings.payment.bank_account_name : '', settings.payment.bank_account_number ? 'Account: ' + settings.payment.bank_account_number : '', settings.payment.mpesa_paybill ? 'M-Pesa Paybill: ' + settings.payment.mpesa_paybill + (settings.payment.mpesa_account ? ' / Account: ' + settings.payment.mpesa_account : '') : '', settings.payment.mpesa_till ? 'M-Pesa Till: ' + settings.payment.mpesa_till : ''].filter(Boolean).join('; ') || 'NOT RECORDED — confirm bank, cheque and/or M-Pesa details before execution.', 8);
+  paragraph('Late-payment interest, suspension threshold, prior notice and resumption charges: NOT AGREED — insert the rate / calculation basis and notice procedure. No interest rate or suspension right is implied by this document.', 8);
+
+  section('07', 'Scope, exclusions & service operations');
+  paragraph('Annex A is the line-by-line service schedule. Confirm each zone / area, task, frequency and operating window (including early morning, after-hours and weekend access) before signing. The schedule records only the site and recurring-schedule information currently entered in the ERP; any missing task-level details must be attached and initialled by both parties.', 8);
+  paragraph('Unless expressly included and priced in Annex A, the following are excluded from the recurring fee and require a separate written quotation / approval: post-construction cleaning; façade or high-access glass cleaning; deep carpet extraction; upholstery cleaning; and emergency / out-of-hours call-outs. No excluded work will be treated as included without written agreement on scope, price and timing.', 8);
+
+  section('08', 'Equipment, chemicals & consumables');
+  paragraph('Consumables allocation: NOT RECORDED — expressly select whether toilet paper, hand soap, bin liners and air fresheners are bundled, supplied by the Client, or billed separately. Identify any quantity / brand standards and replenishment responsibilities in the signed service schedule.', 8);
+  paragraph('Machinery allocation (including vacuums, scrubbers and extractors), maintenance responsibility, storage, electrical / water access and any damage responsibility: TO BE CONFIRMED in the site schedule. The Provider shall provide appropriate wet-floor warning signage and ensure staff follow product-label instructions, applicable chemical-handling requirements and available Safety Data Sheets (SDS). The Client shall disclose site-specific hazards and access restrictions.', 8);
+  paragraph('Pest control: ' + (record.includes_pest_control ? 'Included only to the extent expressly described and priced in the signed scope / addendum.' : 'Not recorded as included in this contract; any pest-control work requires a separate written addendum / quotation.') + ' Approved products, treatment dates, re-treatment / warranty window, preparation requirements and occupant re-entry / ventilation instructions must be stated in the pest-control addendum before treatment.', 8);
+
+  section('09', 'Independent contractor & statutory compliance');
+  paragraph('The Provider acts as an independent contractor. Nothing in this agreement creates an employment, agency, partnership or joint-venture relationship between the Client and the Provider’s cleaners or other personnel. The Provider remains responsible for recruitment, supervision, remuneration and lawful engagement of its personnel.', 8);
+  paragraph('The Provider shall maintain the registrations, licences and statutory compliance applicable to its business and personnel, including KRA tax compliance / Tax Compliance Certificate where required, relevant county business permits, NSSF, Social Health Authority (SHA), Affordable Housing Levy where applicable, WIBA cover and compliance with the Occupational Safety and Health Act and other applicable Kenyan laws. The Provider shall supply reasonable evidence of compliance on request. Staff shall receive appropriate uniforms, training and PPE for assigned tasks.', 8);
+
+  section('10', 'Insurance, property, access & confidentiality');
+  paragraph('Public liability insurer, policy number, limit of indemnity, territorial scope and expiry date: NOT RECORDED — insert verified policy particulars and attach evidence of cover before execution. Any additional insurance requirements must be expressly agreed.', 8);
+  paragraph('The parties shall promptly record and report any breakage, damage, loss or suspected theft, preserve relevant evidence and cooperate in a fair investigation. Staff access to keys, passes and access cards shall be controlled through issue / return logs. The Provider shall apply proportionate staff identity and reference checks and any agreed Certificate of Good Conduct requirement, subject to applicable law and data-protection requirements.', 8);
+  paragraph('Each party shall keep the other party’s confidential business information, client records, credentials and IT information confidential, use them only to perform this agreement, restrict access to personnel who need it, and promptly report suspected loss or unauthorised disclosure. Any staff NDA, vetting standard, retention period and return / deletion process should be documented in the site security protocol.', 8);
+
+  section('11', 'Service levels, quality control & relief cover');
+  paragraph('Response / remediation SLA: NOT RECORDED — specify the service-hours basis, response clock, escalation contacts and remedy. Quality controls should include agreed inspection frequency, client sign-off method, supervisor spot checks, complaint logging and corrective-action records. A response target is not a guarantee that every issue will be fully remedied within that same period.', 8);
+  paragraph('Relief staffing: the Provider shall maintain reasonable continuity arrangements for absence and shall replace personnel removed for a substantiated security, conduct or performance concern within a reasonable period agreed by the parties, while maintaining the required staffing level and competence.', 8);
+
+  section('12', 'Disputes & governing law');
+  paragraph('Governing law: Laws of Kenya. The parties should first attempt good-faith negotiation through their nominated representatives. If unresolved, they may proceed to mediation in Kenya. Any binding arbitration process, seat, rules, appointing authority and allocation of costs must be expressly agreed in writing; otherwise, either party may pursue remedies before a court of competent jurisdiction in Kenya.', 8);
+
+  section('13', 'Execution & document completion');
+  paragraph('Before signature, complete all particulars marked NOT RECORDED / NOT AGREED, attach the final Annex A scope and site schedule, confirm commercial and tax treatment, and attach any insurance, security or pest-control addenda. Each signatory confirms that they are duly authorised to bind the party named below.', 8);
+  section('14', 'Approval & execution');
   paragraph('This document is subject to Concept Cleaning Services’ existing internal approval process. It becomes active only after the required approval and formal authorisation have been completed. Sharing or viewing this document does not constitute approval, signature, execution or commencement of services.', 8);
 
   ensure(47);
@@ -243,10 +277,16 @@ function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], 
   write('CLIENT AUTHORISED SIGNATORY', margin + 4, sigTop + 7, 6.5, violet, true, sigW - 8);
   write('CONCEPT CLEANING SERVICES', margin + sigW + 10, sigTop + 7, 6.5, violet, true, sigW - 8);
   [margin, margin + sigW + 6].forEach((x) => {
-    write('Name: __________________________', x + 4, sigTop + 16, 7, muted, false, sigW - 8);
-    write('Signature: ______________________', x + 4, sigTop + 24, 7, muted, false, sigW - 8);
-    write('Date: ___________________________', x + 4, sigTop + 32, 7, muted, false, sigW - 8);
+    write('Printed name: ____________________', x + 4, sigTop + 16, 7, muted, false, sigW - 8);
+    write('Title: __________________________', x + 4, sigTop + 23, 7, muted, false, sigW - 8);
+    write('Signature: ______________________', x + 4, sigTop + 30, 7, muted, false, sigW - 8);
   });
+  ensure(32);
+  y = sigTop + 43;
+  section('15', 'Witnesses & company seal');
+  paragraph('Client witness — Name: __________________________  ID / Passport: __________________________  Signature: __________________  Date: __________', 7);
+  paragraph('Provider witness — Name: ________________________  ID / Passport: __________________________  Signature: __________________  Date: __________', 7);
+  paragraph('Company stamp / seal (if applicable): _________________________________________________', 7);
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
