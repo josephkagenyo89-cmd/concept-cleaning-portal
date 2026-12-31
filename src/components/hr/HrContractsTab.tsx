@@ -254,7 +254,10 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
     const url = URL.createObjectURL(data); const a = document.createElement('a');
     a.href = url; a.download = c.contract_number + '-executed.pdf'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   };
-  const field = (k: keyof ContractForm, label: string, type = 'text') => (
+  const templateField = (key: string, label: string) => (
+    <div className="space-y-1"><Label>{label}</Label><Input value={form.template_data[key] || ''} onChange={(e) => setForm({ ...form, template_data: { ...form.template_data, [key]: e.target.value } })} /></div>
+  );
+  const field = (k: keyof Omit<ContractForm, 'template_data'>, label: string, type = 'text') => (
     <div className="space-y-1"><Label>{label}</Label><Input type={type} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></div>
   );
 
@@ -289,18 +292,8 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
           <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
             <p className="font-semibold text-sm">Read the complete employment agreement</p>
             <p className="text-xs text-muted-foreground">The employee must review the entire document below. Scroll to the very end to enable the acknowledgement.</p>
-            <div className="max-h-72 overflow-y-auto rounded-md border bg-background p-3 space-y-3 text-sm whitespace-pre-wrap" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setReadContractId(c.id); }}>
-              <p className="font-semibold">{c.contract_title} · {c.contract_number}</p>
-              <p>Employee: {employee.full_name || employee.first_name + ' ' + employee.last_name} · ID: {employee.employee_code}</p>
-              <p>Position: {c.job_title || 'Not specified'} · Department: {c.department_name || 'Not specified'}</p>
-              <p>Employment type: {c.employment_type || c.contract_type} · Work location: {c.work_location || 'Not specified'}</p>
-              <p>Start date: {dateLabel(c.start_date)} · End date: {dateLabel(c.end_date)}</p>
-              <p>Remuneration: {money(c.salary_amount)} ({c.salary_frequency || 'Not specified'})</p>
-              <p>Working hours: {c.working_hours || 'Not specified'} · Probation: {c.probation_period || 'Not specified'}</p>
-              <p>Annual leave: {c.annual_leave_days ?? 'Not specified'} days · Notice: {c.notice_period || 'Not specified'}</p>
-              <div><p className="font-semibold">Terms and conditions</p><p>{c.terms_and_conditions || 'No terms have been entered.'}</p></div>
-              <div><p className="font-semibold">Schedule A – Job description and responsibilities</p><p>{c.responsibilities || 'No job description has been entered.'}</p></div>
-              <p className="text-xs text-muted-foreground">End of employment agreement.</p>
+            <div className="max-h-72 overflow-y-auto rounded-md border bg-background p-3 text-sm whitespace-pre-wrap leading-relaxed" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setReadContractId(c.id); }}>
+              {c.employment_agreement_snapshot || 'The saved employment agreement is missing. Please return this contract to HR for correction.'}
             </div>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 h-4 w-4" checked={acknowledgedContractId === c.id} disabled={readContractId !== c.id} onChange={(e) => setAcknowledgedContractId(e.target.checked ? c.id : null)} />
@@ -347,6 +340,30 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
           </select></div>
           {field('working_hours', 'Working hours')}{field('probation_period', 'Probation period')}
           {field('annual_leave_days', 'Annual leave days', 'number')}{field('notice_period', 'Notice period')}
+        </div>
+        <div className="border-t pt-3 space-y-2">
+          <p className="font-semibold text-sm">Additional particulars required by the employment agreement</p>
+          <p className="text-xs text-muted-foreground">Complete these accurately. They will appear in the agreement exactly as entered. Enter 0.00 where no other allowance is paid.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {templateField('employer_pobox', 'Employer P.O. Box')}
+            {templateField('employer_town', 'Employer town')}
+            {templateField('employer_address', 'Employer physical address')}
+            {templateField('employee_pobox', 'Employee P.O. Box')}
+            {templateField('work_region', 'Work region / counties')}
+            {templateField('rest_day', 'Weekly rest day')}
+            {templateField('housing_allowance', 'Housing allowance (KES)')}
+            {templateField('other_allowances', 'Other allowances (KES)')}
+            {templateField('gross_salary', 'Gross monthly remuneration (KES)')}
+            {templateField('payment_method', 'Payment method')}
+            {templateField('payment_day', 'Payment day of month')}
+            {templateField('continuous_employment_date', 'Continuous employment date (YYYY-MM-DD)')}
+            {templateField('probation_months', 'Probation period (months)')}
+            {templateField('principal_work_location', 'Principal work location')}
+            {templateField('contract_duration', 'Contract duration')}
+            {templateField('supervisor_title', 'Supervisor title')}
+            {templateField('employer_signatory_name', 'Employer signatory full name')}
+            {templateField('employer_signatory_title', 'Employer signatory title')}
+          </div>
         </div>
         <div className="space-y-1"><Label>Duties & responsibilities</Label><Textarea rows={3} value={form.responsibilities} onChange={(e) => setForm({ ...form, responsibilities: e.target.value })} /></div>
         <div className="space-y-1"><Label>Terms and conditions *</Label><Textarea rows={7} value={form.terms_and_conditions} onChange={(e) => setForm({ ...form, terms_and_conditions: e.target.value })} placeholder="Enter the agreed employment terms, obligations, leave, confidentiality, termination and other conditions." /></div>
