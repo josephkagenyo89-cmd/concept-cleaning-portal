@@ -11,7 +11,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Building2, CheckCircle2, Download, FilePlus2, Mail, MessageCircle, Plus, RefreshCw, Save, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -513,7 +512,7 @@ export default function CommercialProposals() {
               <h3 className="font-semibold">1. Client & site details</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2"><Label>Link existing CRM client (optional)</Label><Select value={form.client_id || 'none'} onValueChange={(value) => selectClient(value === 'none' ? '' : value)}><SelectTrigger><SelectValue placeholder="Select CRM client" /></SelectTrigger><SelectContent><SelectItem value="none">No linked CRM client / new prospect</SelectItem>{clients.map((client) => <SelectItem key={client.id} value={client.id}>{client.full_name} · {client.phone}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label>Proposal type</Label><Select value={form.proposal_type} onValueChange={(value: 'standard' | 'custom') => setForm((current) => ({ ...current, proposal_type: value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="standard">Standard proposal</SelectItem><SelectItem value="custom">Custom site-assessed proposal</SelectItem></SelectContent></Select></div>
+                <div><Label>Proposal type</Label><Select value={form.proposal_type} onValueChange={(value) => setForm((current) => ({ ...current, proposal_type: value as 'standard' | 'custom' }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="standard">Standard proposal</SelectItem><SelectItem value="custom">Custom site-assessed proposal</SelectItem></SelectContent></Select></div>
                 <div><Label>Company legal name *</Label><Input value={form.company_legal_name} onChange={(event) => setForm((current) => ({ ...current, company_legal_name: event.target.value }))} placeholder="Client company name" /></div>
                 <div><Label>Registration number</Label><Input value={form.company_registration_number} onChange={(event) => setForm((current) => ({ ...current, company_registration_number: event.target.value }))} /></div>
                 <div><Label>Industry</Label><Input value={form.industry} onChange={(event) => setForm((current) => ({ ...current, industry: event.target.value }))} placeholder="e.g. Corporate office, property management" /></div>
