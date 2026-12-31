@@ -10,9 +10,10 @@ import EmployeeFormDialog from '@/components/hr/EmployeeFormDialog';
 import CompensationTab from '@/components/hr/CompensationTab';
 import HrContractsTab from '@/components/hr/HrContractsTab';
 import HrAttendanceLeaveTab from '@/components/hr/HrAttendanceLeaveTab';
+import HrEmployeeDocuments from '@/components/hr/HrEmployeeDocuments';
 import { fmtDate, label, statusClass, type Department, type Employee, type EmploymentRecord, type Position, type TimelineEvent } from '@/lib/hr';
 
-const FUTURE = ['Performance', 'Training', 'Documents', 'Disciplinary', 'Assets'];
+const FUTURE = ['Performance', 'Training', 'Disciplinary', 'Assets'];
 
 export default function HrEmployee360() {
   const { id } = useParams();
@@ -81,7 +82,7 @@ export default function HrEmployee360() {
       <TabsList className="flex w-full overflow-x-auto justify-start h-auto flex-wrap">
         <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="employment">Employment</TabsTrigger>
         <TabsTrigger value="timeline">Timeline</TabsTrigger><TabsTrigger value="compensation">Compensation</TabsTrigger>
-        <TabsTrigger value="contracts">Contracts</TabsTrigger><TabsTrigger value="attendance-leave">Attendance & Leave</TabsTrigger>
+        <TabsTrigger value="contracts">Contracts</TabsTrigger><TabsTrigger value="attendance-leave">Attendance & Leave</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger>
         {FUTURE.map((f) => <TabsTrigger key={f} value={f} disabled title="Coming in a later phase">{f}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="overview" className="grid md:grid-cols-2 gap-4 mt-4">
@@ -119,6 +120,7 @@ export default function HrEmployee360() {
       <TabsContent value="compensation"><CompensationTab employeeId={emp.id} /></TabsContent>
       <TabsContent value="contracts"><HrContractsTab employee={emp} jobTitle={pName(emp.position_id)} departmentName={dName(emp.department_id)} /></TabsContent>
       <TabsContent value="attendance-leave"><HrAttendanceLeaveTab employee={emp} /></TabsContent>
+      <TabsContent value="documents"><HrEmployeeDocuments employeeId={emp.id} /></TabsContent>
     </Tabs>
     <EmployeeFormDialog open={edit} onOpenChange={setEdit} employee={emp} onSaved={load} />
   </div>;
