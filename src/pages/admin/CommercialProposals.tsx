@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +28,7 @@ type ProposalForm = {
   industry: string;
   site_address: string;
   assessment: {
+    assessment_id?: string;
     assessment_date: string;
     area_sqm: string;
     floors: string;
@@ -245,6 +247,8 @@ function drawProposalPdf(record: Row, settings: AllSettings) {
 
 export default function CommercialProposals() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const assessmentId = searchParams.get('assessment');
   const [rows, setRows] = useState<Row[]>([]);
   const [clients, setClients] = useState<Row[]>([]);
   const [settings, setSettings] = useState<AllSettings | null>(null);
@@ -279,6 +283,59 @@ export default function CommercialProposals() {
     load();
     loadAllSettings(true).then(setSettings).catch(() => setSettings(null));
   }, [load]);
+
+  useEffect(() => {
+    if (!assessmentId) return;
+    let active = true;
+    db('commercial_site_assessments').select('*').eq('id', assessmentId).maybeSingle().then(({ data, error }: Row) => {
+      if (!active) return;
+      if (error || !data) return toast.error('The selected site assessment could not be loaded.');
+      const details = data.assessment_data || {};
+      const requirementLines = [
+        details.building_type ? 'Building type: ' + details.building_type.replaceAll('_', ' ') : '',
+        details.staff_count ? 'Estimated staff / daily users: ' + details.staff_count : '',
+        details.preferred_cleaning_frequency ? 'Preferred cleaning frequency: ' + details.preferred_cleaning_frequency.replaceAll('_', ' ') : '',
+        details.existing_arrangement ? 'Existing cleaning arrangement: ' + details.existing_arrangement : '',
+        details.areas ? 'Areas to be cleaned: ' + details.areas : '',
+        details.waste_requirements ? 'Waste handling: ' + details.waste_requirements : '',
+        details.consumables ? 'Consumables: ' + details.consumables : '',
+        details.equipment_notes ? 'Equipment / materials: ' + details.equipment_notes : '',
+        details.assessor_notes ? 'Assessor observations: ' + details.assessor_notes : '',
+      ].filter(Boolean).join('\\n');
+      setEditingId('');
+      setForm({
+        ...emptyForm,
+        client_id: data.client_id || '',
+        company_legal_name: data.company_legal_name || '',
+        company_registration_number: data.company_registration_number || '',
+        contact_person: data.contact_person || '',
+        contact_email: data.contact_email || '',
+        contact_phone: data.contact_phone || '',
+        industry: data.industry || '',
+        site_address: data.site_address || '',
+        assessment: {
+          ...emptyForm.assessment,
+          assessment_id: data.id,
+          assessment_date: data.assessment_date || today,
+          area_sqm: details.area_sqm || '', floors: details.floors || '',
+          washrooms: details.washrooms || '', workstations: details.workstations || '',
+          operating_hours: details.operating_hours || '',
+          current_condition: details.current_condition || '',
+          special_areas: details.special_requirements || '',
+          access_notes: [details.access_notes, details.photo_permission ? 'Photo permission: ' + details.photo_permission : ''].filter(Boolean).join('\\n'),
+        },
+        proposal_data: {
+          ...emptyForm.proposal_data,
+          requirements_summary: requirementLines,
+          scope: details.areas ? 'Cleaning scope to include: ' + details.areas : emptyForm.proposal_data.scope,
+          schedule: details.preferred_cleaning_frequency ? 'Preferred frequency: ' + details.preferred_cleaning_frequency.replaceAll('_', ' ') : emptyForm.proposal_data.schedule,
+        },
+      });
+      setOpen(true);
+      toast.success('Site assessment loaded into the proposal draft. Review the details and complete the proposal.');
+    });
+    return () => { active = false; };
+  }, [assessmentId]);
 
   const patchData = (key: string, value: any) => setForm((current) => ({ ...current, proposal_data: { ...current.proposal_data, [key]: value } }));
   const patchAssessment = (key: string, value: string) => setForm((current) => ({ ...current, assessment: { ...current.assessment, [key]: value } }));
