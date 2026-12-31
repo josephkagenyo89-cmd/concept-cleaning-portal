@@ -67,6 +67,7 @@ export default function ErpInvoices() {
   const canApprove = isAdmin || isSuperAdmin;
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [postingInvoiceId, setPostingInvoiceId] = useState('');
   const [open, setOpen] = useState(false);
   const [services, setServices] = useState<any[]>([]);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
@@ -98,6 +99,19 @@ export default function ErpInvoices() {
     );
     setInvoices(data);
     setLoading(false);
+  };
+
+  const postInvoice = async (inv: Invoice) => {
+    const note = window.prompt(`Posting note for ${inv.invoice_number}: confirm the invoice details and supporting approval record.`);
+    if (!note?.trim()) return;
+    setPostingInvoiceId(inv.id);
+    const { error } = await (supabase as any).rpc('accounting_review_historical_posting', {
+      p_source_type: 'invoice', p_source_id: inv.id, p_decision: 'post', p_note: note.trim(),
+    });
+    setPostingInvoiceId('');
+    if (error) return toast({ title: 'Invoice posting failed', description: error.message, variant: 'destructive' });
+    toast({ title: 'Invoice revenue posted to the ledger' });
+    await fetchData();
   };
 
   useEffect(() => {
@@ -405,6 +419,11 @@ export default function ErpInvoices() {
                             <Badge variant="outline" className="text-emerald-600 border-emerald-600">
                               <Award className="h-3 w-3 mr-1" />Paid
                             </Badge>
+                          )}
+                          {['approved', 'partial', 'paid'].includes(inv.payment_status) && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={postingInvoiceId === inv.id} onClick={() => postInvoice(inv)}>
+                              {postingInvoiceId === inv.id ? 'Posting…' : 'Post'}
+                            </Button>
                           )}
                           {inv.payment_status === 'paid' && inv.booking_id && (
                             <GenerateCertificateButton bookingId={inv.booking_id} onGenerated={fetchData} />
