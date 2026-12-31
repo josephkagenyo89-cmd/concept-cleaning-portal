@@ -124,7 +124,7 @@ export default function FinancialReturns() {
 
   const returnForPeriod = (periodId: string) => returns.find((r) => r.return_type === 'monthly' && r.period_id === periodId);
   const returnForYear = (yearId: string) => returns.find((r) => r.return_type === 'annual' && r.financial_year_id === yearId);
-  const exceptionCount = (s: Row) => ['draft_journal_count','pending_journal_approval_count','unposted_approved_income_count','unposted_approved_expense_count','unposted_approved_payroll_count','pending_income_approval_count','pending_expense_approval_count','pending_invoice_approval_count','pending_payroll_approval_count'].reduce((total, key) => total + money(s[key]), 0) + (s.monthly_periods_count ? Math.max(0, 12 - money(s.approved_monthly_returns_count)) : 0);
+  const exceptionCount = (s: Row) => ['draft_journal_count','pending_journal_approval_count','unposted_approved_income_count','unposted_approved_expense_count','unposted_approved_payroll_count','unposted_approved_invoice_count','pending_income_approval_count','pending_expense_approval_count','pending_invoice_approval_count','pending_payroll_approval_count'].reduce((total, key) => total + money(s[key]), 0) + (s.monthly_periods_count ? Math.max(0, 12 - money(s.approved_monthly_returns_count)) : 0);
 
   const actionButtons = (item: Row | undefined, label: string, parent: Row, type: 'monthly' | 'annual') => {
     if (!item) return <Button size="sm" variant="outline" disabled={busyId === parent.id || parent.ends_on > today || parent.status === 'closed'} onClick={() => type === 'monthly' ? generateMonth(parent) : generateYear(parent)}><FileText className="mr-1 h-3.5 w-3.5" />Generate return</Button>;
