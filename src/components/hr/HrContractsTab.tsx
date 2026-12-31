@@ -203,6 +203,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
   };
 
   const signEmployee = async (c: Contract) => {
+    if (!c.employment_agreement_snapshot || !c.employment_template_version) return toast.error('The complete employment agreement snapshot is missing. Return this contract to HR.');
     if (readContractId !== c.id || acknowledgedContractId !== c.id) return toast.error('The employee must read the complete contract and acknowledge it before signing.');
     if (!employeeName.trim() || !employeeSignature) return toast.error('Enter the employee name and capture their digital signature.');
     setBusyId(c.id);
@@ -349,6 +350,10 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
             {templateField('employer_town', 'Employer town')}
             {templateField('employer_address', 'Employer physical address')}
             {templateField('employee_pobox', 'Employee P.O. Box')}
+            {templateField('employee_town', 'Employee town')}
+            {templateField('employee_age', 'Employee age (years)')}
+            {templateField('employee_sex', 'Employee sex')}
+            {templateField('employee_permanent_address', 'Employee permanent address')}
             {templateField('work_region', 'Work region / counties')}
             {templateField('rest_day', 'Weekly rest day')}
             {templateField('housing_allowance', 'Housing allowance (KES)')}
