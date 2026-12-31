@@ -30,7 +30,7 @@ const emptyContract = {
 };
 
 
-function drawContractPdf(record: Row, settings: AllSettings) {
+function drawContractPdf(record: Row, settings: AllSettings, sites: Row[] = [], schedules: Row[] = []) {
   const doc = new jsPDF();
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -91,6 +91,51 @@ function drawContractPdf(record: Row, settings: AllSettings) {
       doc.text(valueLines.slice(0, 2), x + 3, top + 11.5);
       if (col === 1 || i === rows.length - 1) y = top + 21;
     });
+  };
+
+  const annexTable = (title: string, headers: string[], rows: string[][]) => {
+    section('ANNEX', title);
+    if (!rows.length) {
+      paragraph('No details have been recorded for this section.', 8);
+      return;
+    }
+    const weights = headers.map(() => 1);
+    const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+    const colWidths = weights.map((value) => width * value / totalWeight);
+    const drawHeader = () => {
+      ensure(12);
+      doc.setFillColor(...pale);
+      doc.setDrawColor(...border);
+      doc.rect(margin, y, width, 10, 'FD');
+      let x = margin;
+      headers.forEach((header, index) => {
+        write(header.toUpperCase(), x + 3, y + 6.5, 6, navy, true, colWidths[index] - 6);
+        x += colWidths[index];
+      });
+      y += 10;
+    };
+    drawHeader();
+    rows.forEach((row, rowIndex) => {
+      const wrapped = row.map((value, index) => doc.splitTextToSize(String(value || 'Not specified'), colWidths[index] - 6));
+      const rowHeight = Math.max(9, ...wrapped.map((lines) => lines.length * 3.8 + 5));
+      if (y + rowHeight > pageH - 25) {
+        newPage();
+        drawHeader();
+      }
+      doc.setFillColor(...(rowIndex % 2 === 0 ? [255, 255, 255] as [number, number, number] : pale));
+      doc.setDrawColor(...border);
+      doc.rect(margin, y, width, rowHeight, 'FD');
+      let x = margin;
+      wrapped.forEach((lines, index) => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(...ink);
+        doc.text(lines, x + 3, y + 5.5);
+        x += colWidths[index];
+      });
+      y += rowHeight;
+    });
+    y += 5;
   };
 
   doc.setFillColor(...navy); doc.rect(0, 0, pageW, 49, 'F');
@@ -158,6 +203,18 @@ function drawContractPdf(record: Row, settings: AllSettings) {
 
   section('02', 'Scope of services');
   paragraph(String(record.scope_of_work || 'No scope of work has been recorded.'));
+  annexTable('Annex A · Service locations', ['Location / site', 'Address', 'Area (m²)', 'Site contact'], sites.map((site) => [
+    site.site_name || 'Not specified',
+    site.address || 'Not specified',
+    site.area_sqm != null ? String(site.area_sqm) : 'Not specified',
+    [site.contact_name, site.contact_phone].filter(Boolean).join(' · ') || 'Not specified',
+  ]));
+  annexTable('Annex B · Recurring service schedule', ['Service', 'Frequency', 'Visits / cycle', 'Service period'], schedules.map((schedule) => [
+    schedule.service_description || 'Not specified',
+    [schedule.frequency, Number(schedule.interval_count || 1) > 1 ? 'Every ' + schedule.interval_count + ' cycles' : ''].filter(Boolean).join(' · '),
+    String(schedule.visits_per_cycle || 1),
+    [schedule.start_date || 'Not specified', schedule.end_date || 'No end date'].join(' to '),
+  ]));
   section('03', 'Service term');
   cards([
     ['Commencement date', record.start_date || 'To be agreed'],
@@ -411,7 +468,7 @@ export default function CommercialContracts() {
 
   const buildContractPdf = (record: Row) => {
     if (!settings) { toast.error('Company document settings are still loading. Try again in a moment.'); return null; }
-    return drawContractPdf(record, settings);
+    return drawContractPdf(record, settings, sites.filter((site) => site.contract_id === record.id), schedules.filter((schedule) => schedule.contract_id === record.id));
   };
 
   const downloadContractPdf = (record: Row) => {
