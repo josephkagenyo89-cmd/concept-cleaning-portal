@@ -236,7 +236,9 @@ export function renderEmploymentAgreement(
   const basic = contract.salary_amount == null ? '' : String(Number(contract.salary_amount).toFixed(2));
   const housing = details.housing_allowance || '';
   const other = details.other_allowances || '0.00';
-  const gross = details.gross_salary || (basic && housing !== '' ? (Number(basic) + Number(housing || 0) + Number(other || 0)).toFixed(2) : '');
+  const computedGross = basic && housing !== '' && Number.isFinite(Number(basic)) && Number.isFinite(Number(housing)) && Number.isFinite(Number(other))
+    ? (Number(basic) + Number(housing) + Number(other)).toFixed(2) : '';
+  const gross = computedGross;
   const probation = String(contract.probation_period || '').match(/[0-9]+/)?.[0] || '';
   const values: Record<string, string> = {
     agreement_date: String(date.getDate()),
@@ -281,7 +283,11 @@ export function renderEmploymentAgreement(
     'employer_signatory_name','employer_signatory_title','supervisor_title',
   ];
   const missing = required.filter((key) => !String(values[key] || '').trim());
-  if (contract.end_date && !String(details.contract_duration || '').trim()) missing.push('contract_duration');
+  if (contract.end_date && /ongoing|indefinite/i.test(String(details.contract_duration || ''))) missing.push('contract_duration_must_match_fixed_term');
+  if (details.gross_salary && computedGross && Math.abs(Number(details.gross_salary) - Number(computedGross)) > 0.01) missing.push('gross_salary_does_not_match_basic_plus_allowances');
+  if (!Number.isFinite(Number(basic)) || Number(basic) <= 0) missing.push('basic_salary_must_be_a_valid_positive_amount');
+  if (housing !== '' && (!Number.isFinite(Number(housing)) || Number(housing) < 0)) missing.push('housing_allowance_must_be_a_valid_amount');
+  if (!Number.isFinite(Number(other)) || Number(other) < 0) missing.push('other_allowances_must_be_a_valid_amount');
   const text = agreementTemplate.replace(/\{\{([a-z_]+)\}\}/g, (_match, key: string) => values[key] ?? '');
   return { text, missing, values };
 }
