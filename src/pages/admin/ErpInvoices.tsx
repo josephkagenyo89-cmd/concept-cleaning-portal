@@ -114,11 +114,10 @@ export default function ErpInvoices() {
   };
 
   const postInvoice = async (inv: Invoice) => {
-    const note = window.prompt(`Posting note for ${inv.invoice_number}: confirm the invoice details and supporting approval record.`);
-    if (!note?.trim()) return;
+    if (!window.confirm(`Post invoice ${inv.invoice_number} to the accounting ledger?`)) return;
     setPostingInvoiceId(inv.id);
     const { error } = await (supabase as any).rpc('accounting_review_historical_posting', {
-      p_source_type: 'invoice', p_source_id: inv.id, p_decision: 'post', p_note: note.trim(),
+      p_source_type: 'invoice', p_source_id: inv.id, p_decision: 'post', p_note: 'Posting confirmed in ERP.',
     });
     setPostingInvoiceId('');
     if (error) return toast({ title: 'Invoice posting failed', description: error.message, variant: 'destructive' });
