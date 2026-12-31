@@ -21,7 +21,6 @@ const dateLabel = (v?: string) => v ? new Date(v + (v.length === 10 ? 'T00:00:00
 export default function HistoricalPostingReview() {
   const { user } = useAuth();
   const [rows,setRows]=useState<Row[]>([]);
-  const [reviews,setReviews]=useState<Row[]>([]);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [selected,setSelected]=useState<Row|null>(null);
@@ -49,7 +48,7 @@ export default function HistoricalPostingReview() {
       ...(expenses.data||[]).map((r:Row)=>({...r,source_type:'expense',source_label:'Expense',source_date:r.date,source_amount:r.amount,source_description:r.description||r.category})),
       ...(payroll.data||[]).map((r:Row)=>({...r,source_type:'payroll_accrual',source_label:'Payroll accrual',source_date:r.pay_date||r.end_date,source_amount:r.total_gross,source_description:r.payroll_code}))
     ].map((r:Row)=>({...r,posted:existing.has(r.source_type+':'+r.id),review:reviewed.get(r.source_type+':'+r.id)||null}));
-    setRows(all);setReviews(reviewRows.data||[]);setLoading(false);
+    setRows(all);setLoading(false);
   },[]);
   useEffect(()=>{load();},[load]);
 
