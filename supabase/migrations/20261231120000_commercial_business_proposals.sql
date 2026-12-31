@@ -1,6 +1,7 @@
 -- Commercial business proposal generator.
 -- Proposals are independent sales documents; accepting one never activates a contract.
 CREATE SEQUENCE IF NOT EXISTS public.commercial_proposal_number_seq;
+REVOKE ALL ON SEQUENCE public.commercial_proposal_number_seq FROM anon, authenticated, service_role;
 GRANT USAGE, SELECT ON SEQUENCE public.commercial_proposal_number_seq TO authenticated;
 
 CREATE TABLE IF NOT EXISTS public.commercial_proposals (
@@ -49,6 +50,7 @@ CREATE INDEX IF NOT EXISTS idx_commercial_proposals_parent
   ON public.commercial_proposals(parent_proposal_id);
 
 ALTER TABLE public.commercial_proposals ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.commercial_proposals FROM anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE ON public.commercial_proposals TO authenticated;
 
 CREATE POLICY "Commercial proposal admins read proposals"
