@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Employee } from '@/lib/hr';
+import { EMPLOYMENT_TEMPLATE_VERSION, renderEmploymentAgreement, type EmploymentTemplateData } from '@/lib/hr/employmentContractTemplate';
 
 type Contract = {
   id: string; contract_number: string; employee_id: string; contract_title: string; contract_type: string;
@@ -24,12 +25,14 @@ type Contract = {
   employee_acknowledged_at: string | null; employee_acknowledgement_text: string | null; employee_acknowledgement_version: string | null;
   management_signed_name: string | null; management_signature_data: string | null; management_signed_at: string | null;
   executed_file_path: string | null; created_at: string;
+  employment_template_data?: EmploymentTemplateData; employment_template_version?: string | null;
+  employment_agreement_snapshot?: string | null; employment_agreement_snapshot_at?: string | null;
 };
 type ContractForm = {
   contract_title: string; contract_type: string; employment_type: string; job_title: string; department_name: string;
   work_location: string; start_date: string; end_date: string; salary_amount: string; salary_frequency: string;
   working_hours: string; probation_period: string; annual_leave_days: string; notice_period: string;
-  responsibilities: string; terms_and_conditions: string; notes: string;
+  responsibilities: string; terms_and_conditions: string; notes: string; template_data: EmploymentTemplateData;
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,7 +47,7 @@ function makeForm(employee: Employee, jobTitle: string, departmentName: string, 
     employment_type: employee.employment_type || 'permanent', job_title: jobTitle || '', department_name: departmentName || '',
     work_location: employee.work_location || '', start_date: employee.hire_date || today(), end_date: '',
     salary_amount: salary != null ? String(salary) : '', salary_frequency: 'monthly', working_hours: '',
-    probation_period: '', annual_leave_days: '', notice_period: '', responsibilities: '', terms_and_conditions: '', notes: '',
+    probation_period: '', annual_leave_days: '', notice_period: '', responsibilities: '', terms_and_conditions: '', notes: '', template_data: { other_allowances: '0.00', contract_duration: 'Ongoing / indefinite' },
   };
 }
 
@@ -163,7 +166,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
       start_date: c.start_date || today(), end_date: c.end_date || '', salary_amount: c.salary_amount == null ? '' : String(c.salary_amount),
       salary_frequency: c.salary_frequency || 'monthly', working_hours: c.working_hours || '', probation_period: c.probation_period || '',
       annual_leave_days: c.annual_leave_days == null ? '' : String(c.annual_leave_days), notice_period: c.notice_period || '',
-      responsibilities: c.responsibilities || '', terms_and_conditions: c.terms_and_conditions || '', notes: c.notes || '',
+      responsibilities: c.responsibilities || '', terms_and_conditions: c.terms_and_conditions || '', notes: c.notes || '', template_data: c.employment_template_data || { other_allowances: '0.00', contract_duration: 'Ongoing / indefinite' },
     });
     setDialogOpen(true);
   };
@@ -181,6 +184,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
       working_hours: form.working_hours || null, probation_period: form.probation_period || null,
       annual_leave_days: form.annual_leave_days === '' ? null : Number(form.annual_leave_days), notice_period: form.notice_period || null,
       responsibilities: form.responsibilities, terms_and_conditions: form.terms_and_conditions, notes: form.notes || null,
+      employment_template_data: form.template_data,
       updated_by: user?.id || null,
     };
     const result = editing
@@ -200,12 +204,17 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
   };
 
   const markSent = async (c: Contract) => {
-    if (!c.terms_and_conditions?.trim()) return toast.error('Add the employment terms before sending this contract.');
+    const rendered = renderEmploymentAgreement(c as any, employee as any, c.employment_template_data || {});
+    if (rendered.missing.length) return toast.error('Complete these required agreement particulars before sending: ' + rendered.missing.join(', ').replace(/_/g, ' '));
     setBusyId(c.id);
-    const { error } = await (supabase as any).from('hr_employee_contracts').update({ status: 'sent', sent_at: new Date().toISOString(), updated_by: user?.id || null }).eq('id', c.id).eq('status', 'draft');
+    const sentAt = new Date().toISOString();
+    const { error } = await (supabase as any).from('hr_employee_contracts').update({
+      status: 'sent', sent_at: sentAt, employment_template_version: EMPLOYMENT_TEMPLATE_VERSION,
+      employment_agreement_snapshot: rendered.text, employment_agreement_snapshot_at: sentAt, updated_by: user?.id || null,
+    }).eq('id', c.id).eq('status', 'draft');
     setBusyId(null); if (error) return toast.error(error.message);
-    await addTimeline(c, 'Employment Contract Sent', c.contract_number + ' marked as sent for employee review.');
-    toast.success('Contract marked as sent. The employee can now review and sign it on this device.'); load();
+    await addTimeline(c, 'Employment Contract Sent', c.contract_number + ' sent for review using ' + EMPLOYMENT_TEMPLATE_VERSION + '.');
+    toast.success('Complete employment agreement saved and sent for employee review.'); load();
   };
 
   const signEmployee = async (c: Contract) => {
