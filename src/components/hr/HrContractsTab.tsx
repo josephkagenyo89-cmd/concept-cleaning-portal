@@ -137,7 +137,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
   const [saving, setSaving] = useState(false);
   const [employeeName, setEmployeeName] = useState(employee.full_name || '');
   const [employeeSignature, setEmployeeSignature] = useState('');
-  const [employeeAcknowledged, setEmployeeAcknowledged] = useState(false);
+  const [acknowledgedContractId, setAcknowledgedContractId] = useState<string | null>(null);
   const [readContractId, setReadContractId] = useState<string | null>(null);
   const [managementName, setManagementName] = useState('');
   const [managementSignature, setManagementSignature] = useState('');
@@ -209,7 +209,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
   };
 
   const signEmployee = async (c: Contract) => {
-    if (readContractId !== c.id || !employeeAcknowledged) return toast.error('The employee must read the complete contract and acknowledge it before signing.');
+    if (readContractId !== c.id || acknowledgedContractId !== c.id) return toast.error('The employee must read the complete contract and acknowledge it before signing.');
     if (!employeeName.trim() || !employeeSignature) return toast.error('Enter the employee name and capture their digital signature.');
     setBusyId(c.id);
     const { error } = await (supabase as any).from('hr_employee_contracts').update({
@@ -221,7 +221,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
     }).eq('id', c.id).eq('status', 'sent');
     setBusyId(null); if (error) return toast.error(error.message);
     await addTimeline(c, 'Employee Signed Contract', employeeName.trim() + ' signed ' + c.contract_number + ' on the HR device.');
-    setEmployeeSignature(''); setEmployeeAcknowledged(false); setReadContractId(null); toast.success('Employee acknowledgement and digital signature recorded. Management countersignature is now required.'); load();
+    setEmployeeSignature(''); setAcknowledgedContractId(null); setReadContractId(null); toast.success('Employee acknowledgement and digital signature recorded. Management countersignature is now required.'); load();
   };
 
   const countersign = async (c: Contract) => {
@@ -307,7 +307,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
               <p className="text-xs text-muted-foreground">End of employment agreement.</p>
             </div>
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1 h-4 w-4" checked={employeeAcknowledged} disabled={readContractId !== c.id} onChange={(e) => setEmployeeAcknowledged(e.target.checked)} />
+              <input type="checkbox" className="mt-1 h-4 w-4" checked={acknowledgedContractId === c.id} disabled={readContractId !== c.id} onChange={(e) => setAcknowledgedContractId(e.target.checked ? c.id : null)} />
               <span>I confirm that I have read the complete employment contract, including Schedule A, understand its terms and conditions, and have had an opportunity to ask questions before signing.</span>
             </label>
             {readContractId !== c.id && <p className="text-xs text-muted-foreground">Scroll to the end of the contract above to enable this acknowledgement.</p>}
@@ -317,7 +317,7 @@ export default function HrContractsTab({ employee, jobTitle, departmentName }: {
             <div className="text-xs text-muted-foreground flex items-end pb-2">Employee: {employee.full_name} · {employee.employee_code}</div>
           </div>
           <SignaturePad title="Employee signature" onChange={setEmployeeSignature} />
-          <Button onClick={() => signEmployee(c)} disabled={busyId === c.id || !employeeAcknowledged || readContractId !== c.id || !employeeSignature}><PenLine className="h-4 w-4 mr-1" />Acknowledge & Sign Contract</Button>
+          <Button onClick={() => signEmployee(c)} disabled={busyId === c.id || acknowledgedContractId !== c.id || readContractId !== c.id || !employeeSignature}><PenLine className="h-4 w-4 mr-1" />Acknowledge & Sign Contract</Button>
         </div>}
         {c.status === 'employee_signed' && <div className="border rounded-lg p-3 space-y-3">
           <div><p className="font-semibold text-sm">Management countersignature</p><p className="text-xs text-muted-foreground">Employee signature recorded for {c.employee_signed_name}. A different authorised manager should review and countersign to execute the agreement.</p></div>
