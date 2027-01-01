@@ -416,3 +416,111 @@
 @media (prefers-reduced-motion: reduce) {
   .erp-workspace * { scroll-behavior: auto !important; }
 }
+
+
+/* ERP-wide screen-efficiency pass: consistent density across every admin module. */
+.erp-workspace main > div > .mx-auto[class*="max-w-"] {
+  width: 100%;
+  max-width: none !important;
+}
+.erp-workspace main [class~="space-y-10"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem; }
+.erp-workspace main [class~="space-y-9"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.35rem; }
+.erp-workspace main [class~="space-y-8"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.2rem; }
+.erp-workspace main [class~="space-y-7"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.05rem; }
+.erp-workspace main [class~="gap-10"] { gap: 1.5rem; }
+.erp-workspace main [class~="gap-9"] { gap: 1.35rem; }
+.erp-workspace main [class~="gap-8"] { gap: 1.2rem; }
+.erp-workspace main [class~="gap-7"] { gap: 1.05rem; }
+.erp-workspace main [class~="p-8"] { padding: 1.1rem !important; }
+.erp-workspace main [class~="p-7"] { padding: 1rem !important; }
+.erp-workspace main [class~="px-8"] { padding-left: 1.1rem !important; padding-right: 1.1rem !important; }
+.erp-workspace main [class~="py-8"] { padding-top: 1.1rem !important; padding-bottom: 1.1rem !important; }
+.erp-workspace main [class~="px-7"] { padding-left: 1rem !important; padding-right: 1rem !important; }
+.erp-workspace main [class~="py-7"] { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+.erp-workspace main h1 { margin-bottom: .15rem; }
+.erp-workspace main h2 { line-height: 1.3; }
+.erp-workspace main h3 { line-height: 1.35; }
+.erp-workspace main button[class~="h-12"] { height: 2.5rem; }
+.erp-workspace main button[class~="h-9"] { height: 2rem; }
+.erp-workspace main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+.erp-workspace main select {
+  max-width: 100%;
+  min-width: 0;
+}
+.erp-workspace main textarea { max-width: 100%; }
+.erp-workspace main [role="dialog"] {
+  max-height: min(90dvh, 900px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.erp-workspace main .rounded-xl.border,
+.erp-workspace main .rounded-2xl.border {
+  min-width: 0;
+}
+.erp-workspace main .grid { min-width: 0; }
+.erp-workspace main .grid > * { min-width: 0; }
+.erp-workspace main table { width: 100%; }
+.erp-workspace main th, .erp-workspace main td { overflow-wrap: anywhere; }
+.erp-workspace main [data-radix-collection-item] { min-height: 2.25rem; }
+@media (min-width: 1280px) {
+  .erp-workspace main > div { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .erp-workspace main > div > .mx-auto[class*="max-w-"] { padding-left: 0; padding-right: 0; }
+}
+@media (max-width: 767px) {
+  .erp-workspace main [class~="p-8"], .erp-workspace main [class~="p-7"] { padding: .8rem !important; }
+  .erp-workspace main [class~="px-8"], .erp-workspace main [class~="px-7"] { padding-left: .8rem !important; padding-right: .8rem !important; }
+  .erp-workspace main [class~="py-8"], .erp-workspace main [class~="py-7"] { padding-top: .8rem !important; padding-bottom: .8rem !important; }
+  .erp-workspace main table { min-width: 34rem; }
+  .erp-workspace main [role="dialog"] { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); }
+}
+
+/* Focused density pass for finance, procurement, operations and sales workspaces. */
+.erp-workspace main [class~="space-y-6"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.1rem; }
+.erp-workspace main [class~="space-y-5"] > :not([hidden]) ~ :not([hidden]) { margin-top: .95rem; }
+.erp-workspace main [class~="space-y-4"] > :not([hidden]) ~ :not([hidden]) { margin-top: .8rem; }
+.erp-workspace main [class~="gap-6"] { gap: 1rem; }
+.erp-workspace main [class~="gap-5"] { gap: .9rem; }
+.erp-workspace main [class~="gap-4"] { gap: .75rem; }
+.erp-workspace main [class~="p-6"] { padding: 1rem !important; }
+.erp-workspace main [class~="px-6"] { padding-left: 1rem !important; padding-right: 1rem !important; }
+.erp-workspace main [class~="py-6"] { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+.erp-workspace main [class~="p-5"] { padding: .85rem !important; }
+.erp-workspace main [class~="px-5"] { padding-left: .85rem !important; padding-right: .85rem !important; }
+.erp-workspace main [class~="py-5"] { padding-top: .85rem !important; padding-bottom: .85rem !important; }
+.erp-workspace main [class~="p-4"] { padding: .75rem !important; }
+.erp-workspace main [class~="px-4"] { padding-left: .75rem !important; padding-right: .75rem !important; }
+.erp-workspace main [class~="py-4"] { padding-top: .75rem !important; padding-bottom: .75rem !important; }
+.erp-workspace main button[class~="h-12"] { height: 2.5rem; }
+.erp-workspace main button[class~="h-10"] { height: 2.25rem; }
+.erp-workspace main button[class~="h-11"] { height: 2.4rem; }
+.erp-workspace main table th { height: auto; padding: .55rem .7rem; font-size: .75rem; line-height: 1.2; white-space: nowrap; }
+.erp-workspace main table td { padding: .55rem .7rem; line-height: 1.35; }
+.erp-workspace main table tbody tr { min-height: 2.5rem; }
+.erp-workspace main [role="tablist"] { min-height: 2.35rem; }
+.erp-workspace main [role="tab"] { min-height: 2.15rem; padding: .4rem .7rem; }
+.erp-workspace main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+.erp-workspace main select,
+.erp-workspace main [role="combobox"] { min-height: 2.35rem; }
+.erp-workspace main textarea { min-height: 5rem; }
+.erp-workspace main .text-2xl { line-height: 1.25; }
+.erp-workspace main .text-3xl { line-height: 1.2; }
+.erp-workspace main .overflow-x-auto { scrollbar-width: thin; }
+.erp-workspace main .grid > .rounded-lg.border,
+.erp-workspace main .grid > .rounded-xl.border,
+.erp-workspace main .grid > .rounded-2xl.border { min-width: 0; }
+.erp-workspace main .max-w-3xl.mx-auto,
+.erp-workspace main .max-w-5xl.mx-auto,
+.erp-workspace main .max-w-6xl.mx-auto { width: 100%; max-width: none; }
+.erp-workspace main .sticky { z-index: 3; }
+@media (min-width: 1024px) {
+  .erp-workspace main > div { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .erp-workspace main [class~="grid-cols-1"] { min-width: 0; }
+}
+@media (max-width: 767px) {
+  .erp-workspace main [class~="p-6"], .erp-workspace main [class~="p-5"] { padding: .75rem !important; }
+  .erp-workspace main [class~="px-6"], .erp-workspace main [class~="px-5"] { padding-left: .75rem !important; padding-right: .75rem !important; }
+  .erp-workspace main [class~="py-6"], .erp-workspace main [class~="py-5"] { padding-top: .75rem !important; padding-bottom: .75rem !important; }
+  .erp-workspace main table th, .erp-workspace main table td { padding: .5rem .6rem; }
+  .erp-workspace main [role="tablist"] { max-width: 100%; overflow-x: auto; }
+  .erp-workspace main [role="tab"] { white-space: nowrap; }
+}

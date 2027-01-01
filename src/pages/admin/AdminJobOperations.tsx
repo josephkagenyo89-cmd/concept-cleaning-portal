@@ -139,7 +139,7 @@ export default function AdminJobOperations() {
   const unassignedCount = bookings.length - assignedCount;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Job Operations</h1>

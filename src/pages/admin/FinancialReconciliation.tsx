@@ -157,7 +157,7 @@ export default function FinancialReconciliation() {
     ? records.find(r => r.source_type === 'income' && r.linkedInvoice === selected.source_id)
     : undefined;
 
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-lg font-semibold">Manual financial reconciliation</h2><p className="text-sm text-muted-foreground">Review the historical ERP entries against your own records and supporting information.</p></div>
       <Button variant="outline" size="sm" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh records</Button>

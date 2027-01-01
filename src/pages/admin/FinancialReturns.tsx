@@ -160,7 +160,7 @@ export default function FinancialReturns() {
 
   if (loading) return <div className="flex justify-center p-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" /></div>;
 
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-lg font-semibold">Internal financial returns</h2><p className="text-sm text-muted-foreground">Monthly and annual financial statements, independent review and controlled closing.</p></div>
       <Button variant="outline" size="sm" onClick={load}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>

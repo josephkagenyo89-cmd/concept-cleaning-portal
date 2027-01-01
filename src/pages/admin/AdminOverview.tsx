@@ -114,7 +114,7 @@ export default function AdminOverview() {
 
   if (loading) {
     return (
-      <div className="space-y-5 pb-8">
+      <div className="space-y-4 pb-8">
         <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[1, 2, 3, 4, 5, 6, 7, 8].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-slate-100" />)}</div>
         <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
@@ -123,7 +123,7 @@ export default function AdminOverview() {
   }
 
   return (
-    <div className="min-w-0 space-y-6 pb-8 sm:space-y-7">
+    <div className="min-w-0 space-y-4 pb-8 sm:space-y-7">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Business command centre · {roleLabel}</p>

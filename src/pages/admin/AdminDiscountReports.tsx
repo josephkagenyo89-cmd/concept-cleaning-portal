@@ -87,7 +87,7 @@ export default function AdminDiscountReports() {
   );
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto">
+    <div className="space-y-4 w-full max-w-none">
       <h1 className="text-2xl font-bold">Discount Report</h1>
 
       <Card>

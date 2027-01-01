@@ -839,7 +839,7 @@ export default function AccountingFinance() {
   }, { debit: 0, credit: 0 });
 
   if (section === 'sales-revenue') {
-    return <div className="space-y-5">
+    return <div className="space-y-4">
       <PageTitle title={active.label} description={active.description} onRefresh={load} />
       <div className="inline-flex w-full rounded-lg border bg-muted p-1 sm:w-auto" role="group" aria-label="Sales and revenue view">
         <Button type="button" size="sm" variant={salesRevenueView === 'invoices' ? 'default' : 'ghost'} className="flex-1 sm:min-w-32" aria-pressed={salesRevenueView === 'invoices'} onClick={() => setSalesRevenueView('invoices')}>Invoices</Button>
@@ -849,11 +849,11 @@ export default function AccountingFinance() {
     </div>;
   }
   if (section === 'expenses-purchases') {
-    return <div className="space-y-6"><PageTitle title={active.label} description={active.description} onRefresh={load} /><ErpExpenses /></div>;
+    return <div className="space-y-4"><PageTitle title={active.label} description={active.description} onRefresh={load} /><ErpExpenses /></div>;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageTitle title={heading} description={active.description} onView={() => exportCurrent('view')} onExport={() => exportCurrent('download')} onRefresh={load} />
 
       {section === 'financial-returns' && <FinancialReturns />}

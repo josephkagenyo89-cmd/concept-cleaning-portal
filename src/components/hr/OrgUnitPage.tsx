@@ -63,7 +63,7 @@ export default function OrgUnitPage({ kind }: { kind: Kind }) {
   const linkOpts = isDept ? emps.map((e) => ({ v: e.id, l: `${e.full_name} (${e.employee_code})` })) : depts.map((d) => ({ v: d.id, l: d.name }));
 
   return (
-    <div>
+    <div className="min-w-0 space-y-4">
       <HrSubNav title={isDept ? 'Departments' : 'Positions'} subtitle={`${rows.length} ${isDept ? 'departments' : 'positions'}`}
         actions={<Button onClick={() => openForm()}><Plus className="h-4 w-4 mr-1" />Add {isDept ? 'Department' : 'Position'}</Button>} />
       <Card className="overflow-x-auto">

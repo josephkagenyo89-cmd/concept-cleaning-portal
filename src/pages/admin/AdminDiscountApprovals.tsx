@@ -73,7 +73,7 @@ export default function AdminDiscountApprovals() {
   }
 
   return (
-    <div className="space-y-4 max-w-3xl mx-auto">
+    <div className="space-y-4 w-full max-w-none">
       <h1 className="text-2xl font-bold">Discount Approvals</h1>
       <p className="text-sm text-muted-foreground">
         Bookings with discounts requested by agents — pending your review. Discounts only apply to invoices and receipts after approval.

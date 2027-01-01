@@ -49,7 +49,7 @@ export default function WebsiteShopOrders() {
     await load();
   };
   const grouped = (orderId: string) => items.filter(item => item.order_id === orderId);
-  return <div className="space-y-6">
+  return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="flex items-center gap-2 text-2xl font-bold"><ClipboardList className="h-6 w-6" /> Shop Orders</h1><p className="text-sm text-muted-foreground">Review website orders, payment status and fulfilment progress.</p></div>
       <Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button></div>
     {loading ? <p className="py-10 text-center text-muted-foreground">Loading shop orders…</p> : orders.length === 0 ? <Card><CardContent className="py-10 text-center text-muted-foreground">No website shop orders have been placed yet.</CardContent></Card> :

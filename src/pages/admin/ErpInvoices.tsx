@@ -354,7 +354,7 @@ export default function ErpInvoices() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Invoices</h1>
         <Dialog open={open} onOpenChange={setOpen}>

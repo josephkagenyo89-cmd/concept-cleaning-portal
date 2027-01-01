@@ -21,8 +21,8 @@ export default function AdminCommissions() {
   }, []);
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Commission & Wallet Ledger</h1>
+    <div className="min-w-0 space-y-4">
+      <h1 className="mb-2 text-xl font-semibold tracking-tight">Commission & Wallet Ledger</h1>
       {entries.length === 0 ? (
         <Card><CardContent className="p-6 text-center text-muted-foreground">No entries</CardContent></Card>
       ) : (

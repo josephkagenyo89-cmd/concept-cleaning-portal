@@ -57,8 +57,8 @@ export default function AdminPayouts() {
   };
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Payout Management</h1>
+    <div className="min-w-0 space-y-4">
+      <h1 className="mb-2 text-xl font-semibold tracking-tight">Payout Management</h1>
       {payouts.length === 0 ? (
         <Card><CardContent className="p-6 text-center text-muted-foreground">No payout requests</CardContent></Card>
       ) : (

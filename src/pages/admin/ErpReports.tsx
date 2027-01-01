@@ -67,7 +67,7 @@ export default function ErpReports() {
   if (loading) return <div className="flex justify-center p-8"><div className="h-8 w-8 rounded-full border-4 border-muted border-t-primary animate-spin" /></div>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <h1 className="text-2xl font-bold">Reports</h1>
       <Tabs defaultValue="daily">
         <TabsList className="grid w-full grid-cols-4">
