@@ -13,7 +13,6 @@ import BlockingNoticeModal from '@/components/notices/BlockingNoticeModal';
 import { useBlockingNotices } from '@/components/notices/useBlockingNotices';
 import { loadAllSettings } from '@/lib/settings';
 import { setPdfSettings } from '@/lib/documentPdf';
-import { requestBrowserNotificationPermission } from '@/lib/customerNotifications';
 
 const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
@@ -83,7 +82,7 @@ const moduleGroups = [
     icon: Package,
     prefix: '/admin/website/shop-orders',
     items: [
-      { to: '/admin/website/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
+      { to: '/admin/shop-orders', icon: ClipboardList, label: 'Shop Orders & Fulfilment' },
     ],
   },
   {
@@ -214,14 +213,6 @@ export default function AdminLayout() {
     }).catch(() => {});
     return () => { active = false; };
   }, []);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (Notification.permission === 'default') {
-      requestBrowserNotificationPermission();
-    }
-  }, [isAdmin]);
 
   return (
     <div className="erp-workspace flex h-[100dvh] min-h-0 overflow-hidden bg-background">

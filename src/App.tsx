@@ -137,6 +137,7 @@ function AdminGate() {
         <Route path="services" element={<AdminServices />} />
         <Route path="procurement" element={<AdminProcurement />} />
         <Route path="inventory" element={<InventoryStores />} />
+        <Route path="shop-orders" element={<WebsiteShopOrders />} />
         <Route path="customer-rewards" element={<AdminCustomerRewards />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="system-monitoring" element={<SuperAdminGate />} />

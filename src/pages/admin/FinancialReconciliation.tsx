@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 import { ClipboardCheck, History, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
+import { getFinancialYears } from '@/lib/financialYears';
 
 type Row = Record<string, any>;
 type SourceType = 'income' | 'expense' | 'invoice' | 'payroll';
@@ -149,6 +150,7 @@ export default function FinancialReconciliation() {
     await load();
   };
 
+  const availableYears = useMemo(() => getFinancialYears(records.map(r => r.date)), [records]);
   const availableMonths = useMemo(() => Array.from(new Set(records.map(r => r.date.slice(0,7)))).sort().reverse(), [records]);
   const monthLabel = (v: string) => new Date(v + '-01T00:00:00').toLocaleDateString('en-KE', { month: 'long', year: 'numeric' });
   const selectedLinkedIncome = selected?.source_type === 'invoice'
@@ -168,7 +170,7 @@ export default function FinancialReconciliation() {
       <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Disputed / correction needed</p><p className="text-2xl font-bold tabular-nums">{counts.needsAttention}</p></CardContent></Card>
     </div>
     <Card><CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
-      <div><Label>Financial year</Label><Select value={year} onValueChange={v => { setYear(v); setMonth('all'); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All years</SelectItem><SelectItem value="2025">FY2025</SelectItem><SelectItem value="2026">FY2026</SelectItem></SelectContent></Select></div>
+      <div><Label>Financial year</Label><Select value={year} onValueChange={v => { setYear(v); setMonth('all'); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All years</SelectItem>{availableYears.map(y => <SelectItem key={y} value={y}>FY{y}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>Month</Label><Select value={month} onValueChange={setMonth}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All months</SelectItem>{availableMonths.filter(m => year === 'all' || m.startsWith(year)).map(m => <SelectItem key={m} value={m}>{monthLabel(m)}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>Record type</Label><Select value={source} onValueChange={setSource}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All types</SelectItem><SelectItem value="income">Income</SelectItem><SelectItem value="expense">Expenses</SelectItem><SelectItem value="invoice">Invoices</SelectItem><SelectItem value="payroll">Payroll</SelectItem></SelectContent></Select></div>
       <div><Label>Reconciliation status</Label><Select value={status} onValueChange={setStatus}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{statuses.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent></Select></div>
