@@ -524,3 +524,62 @@
   .erp-workspace main [role="tablist"] { max-width: 100%; overflow-x: auto; }
   .erp-workspace main [role="tab"] { white-space: nowrap; }
 }
+
+
+/* ERP viewport-fit pass: reduce vertical chrome on desktop without clipping content. */
+@media (min-width: 768px) {
+  .erp-workspace main > div {
+    min-height: 100%;
+    padding-top: .65rem;
+    padding-bottom: .65rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .erp-workspace main [class~="space-y-8"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.1rem; }
+  .erp-workspace main [class~="space-y-7"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+  .erp-workspace main [class~="space-y-6"] > :not([hidden]) ~ :not([hidden]) { margin-top: .8rem; }
+  .erp-workspace main [class~="space-y-5"] > :not([hidden]) ~ :not([hidden]) { margin-top: .7rem; }
+  .erp-workspace main [class~="space-y-4"] > :not([hidden]) ~ :not([hidden]) { margin-top: .6rem; }
+
+  .erp-workspace main [class~="gap-8"] { gap: 1.1rem; }
+  .erp-workspace main [class~="gap-7"] { gap: 1rem; }
+  .erp-workspace main [class~="gap-6"] { gap: .8rem; }
+  .erp-workspace main [class~="gap-5"] { gap: .7rem; }
+  .erp-workspace main [class~="gap-4"] { gap: .6rem; }
+
+  .erp-workspace main [class~="p-12"] { padding: 1rem !important; }
+  .erp-workspace main [class~="p-10"] { padding: .9rem !important; }
+  .erp-workspace main [class~="p-8"] { padding: .85rem !important; }
+  .erp-workspace main [class~="p-7"] { padding: .8rem !important; }
+  .erp-workspace main [class~="p-6"] { padding: .75rem !important; }
+  .erp-workspace main [class~="p-5"] { padding: .7rem !important; }
+  .erp-workspace main [class~="p-4"] { padding: .75rem !important; }
+
+  .erp-workspace main [class~="py-20"] { padding-top: 1.2rem !important; padding-bottom: 1.2rem !important; }
+  .erp-workspace main [class~="py-16"] { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+  .erp-workspace main [class~="py-14"] { padding-top: .9rem !important; padding-bottom: .9rem !important; }
+  .erp-workspace main [class~="py-12"] { padding-top: .8rem !important; padding-bottom: .8rem !important; }
+  .erp-workspace main [class~="py-10"] { padding-top: .7rem !important; padding-bottom: .7rem !important; }
+  .erp-workspace main [class~="py-8"] { padding-top: .65rem !important; padding-bottom: .65rem !important; }
+  .erp-workspace main [class~="py-7"] { padding-top: .6rem !important; padding-bottom: .6rem !important; }
+  .erp-workspace main [class~="py-6"] { padding-top: .6rem !important; padding-bottom: .6rem !important; }
+  .erp-workspace main [class~="py-5"] { padding-top: .6rem !important; padding-bottom: .6rem !important; }
+  .erp-workspace main [class~="py-4"] { padding-top: .55rem !important; padding-bottom: .55rem !important; }
+  .erp-workspace main [class~="py-3"] { padding-top: .45rem !important; padding-bottom: .45rem !important; }
+
+  .erp-workspace main [class~="px-12"] { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .erp-workspace main [class~="px-10"] { padding-left: .9rem !important; padding-right: .9rem !important; }
+  .erp-workspace main [class~="px-8"] { padding-left: .85rem !important; padding-right: .85rem !important; }
+  .erp-workspace main [class~="px-7"] { padding-left: .8rem !important; padding-right: .8rem !important; }
+  .erp-workspace main [class~="px-6"] { padding-left: .75rem !important; padding-right: .75rem !important; }
+  .erp-workspace main [class~="px-5"] { padding-left: .7rem !important; padding-right: .7rem !important; }
+  .erp-workspace main [class~="px-4"] { padding-left: .65rem !important; padding-right: .65rem !important; }
+
+  .erp-workspace main table th { padding: .4rem .6rem; }
+  .erp-workspace main table td { padding: .4rem .6rem; line-height: 1.3; }
+  .erp-workspace main button[class~="h-10"] { height: 2.125rem; }
+  .erp-workspace main button[class~="h-11"] { height: 2.25rem; }
+  .erp-workspace main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+  .erp-workspace main select { min-height: 2.125rem; padding-top: .35rem; padding-bottom: .35rem; }
+}

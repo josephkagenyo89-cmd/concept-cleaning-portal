@@ -350,7 +350,7 @@ export default function AdminLayout() {
 
       {/* Main content */}
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain mt-14 md:mt-0">
-        <div className="mx-auto w-full max-w-none px-3 py-3 sm:px-4 sm:py-4 xl:px-5 xl:py-4">
+        <div className="mx-auto flex min-h-full w-full max-w-none flex-1 flex-col px-3 py-3 sm:px-4 sm:py-4 xl:px-5 xl:py-4">
           <Outlet />
         </div>
       </main>
