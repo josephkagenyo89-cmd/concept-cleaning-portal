@@ -298,3 +298,121 @@
     animation: none;
   }
 }
+
+
+/* Compact, responsive ERP workspace system. Scoped to the authenticated ERP shell. */
+.erp-workspace {
+  color-scheme: light;
+  --background: 220 33% 98%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 239 76% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 250 80% 96%;
+  --secondary-foreground: 245 45% 35%;
+  --muted: 220 25% 95%;
+  --muted-foreground: 220 12% 42%;
+  --accent: 250 80% 96%;
+  --accent-foreground: 245 45% 35%;
+  --border: 220 18% 89%;
+  --input: 220 18% 86%;
+  --ring: 239 76% 62%;
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 222 35% 18%;
+  --sidebar-primary: 239 76% 62%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 250 80% 97%;
+  --sidebar-accent-foreground: 245 45% 35%;
+  --sidebar-border: 220 18% 91%;
+  --sidebar-ring: 239 76% 62%;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+.erp-workspace main {
+  min-width: 0;
+  scrollbar-gutter: stable;
+}
+.erp-workspace main > div {
+  width: 100%;
+  max-width: none;
+}
+.erp-workspace main h1 {
+  font-size: clamp(1.2rem, 1.45vw, 1.5rem);
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+.erp-workspace main h2 {
+  letter-spacing: -.018em;
+}
+.erp-workspace main [class~="space-y-8"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.35rem; }
+.erp-workspace main [class~="space-y-7"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.15rem; }
+.erp-workspace main [class~="space-y-6"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+.erp-workspace main [class~="space-y-5"] > :not([hidden]) ~ :not([hidden]) { margin-top: .85rem; }
+.erp-workspace main [class~="space-y-4"] > :not([hidden]) ~ :not([hidden]) { margin-top: .7rem; }
+.erp-workspace main [class~="space-y-3"] > :not([hidden]) ~ :not([hidden]) { margin-top: .55rem; }
+.erp-workspace main [class~="gap-8"] { gap: 1.35rem; }
+.erp-workspace main [class~="gap-7"] { gap: 1.15rem; }
+.erp-workspace main [class~="gap-6"] { gap: 1rem; }
+.erp-workspace main [class~="gap-5"] { gap: .85rem; }
+.erp-workspace main [class~="gap-4"] { gap: .7rem; }
+.erp-workspace main [class~="p-6"] { padding: 1rem !important; }
+.erp-workspace main [class~="p-5"] { padding: .9rem !important; }
+.erp-workspace main [class~="px-6"] { padding-left: 1rem !important; padding-right: 1rem !important; }
+.erp-workspace main [class~="py-6"] { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+.erp-workspace main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+.erp-workspace main select {
+  min-height: 2.25rem;
+  padding: .4rem .65rem;
+  font-size: .875rem;
+}
+.erp-workspace main textarea {
+  min-height: 5rem;
+  padding: .5rem .65rem;
+  font-size: .875rem;
+}
+.erp-workspace main button[class~="h-10"] { height: 2.25rem; }
+.erp-workspace main button[class~="h-11"] { height: 2.5rem; }
+.erp-workspace main table { font-size: .8125rem; }
+.erp-workspace main table th {
+  height: auto;
+  min-height: 2.25rem;
+  padding: .55rem .7rem;
+  font-size: .72rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.erp-workspace main table td {
+  padding: .55rem .7rem;
+  line-height: 1.35;
+}
+.erp-workspace main div.relative.w-full.overflow-auto {
+  max-height: min(68vh, 720px);
+  overscroll-behavior: contain;
+}
+.erp-workspace main table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: hsl(var(--card));
+}
+.erp-workspace main .overflow-x-auto {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 767px) {
+  .erp-workspace main > div {
+    padding-left: .75rem;
+    padding-right: .75rem;
+  }
+  .erp-workspace main [class~="p-6"] { padding: .85rem !important; }
+  .erp-workspace main [class~="px-6"] { padding-left: .85rem !important; padding-right: .85rem !important; }
+  .erp-workspace main div.relative.w-full.overflow-auto { max-height: 62vh; }
+  .erp-workspace main button[class~="h-10"] { min-height: 2.5rem; height: 2.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .erp-workspace * { scroll-behavior: auto !important; }
+}

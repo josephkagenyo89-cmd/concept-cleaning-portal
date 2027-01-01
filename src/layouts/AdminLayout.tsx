@@ -224,7 +224,7 @@ export default function AdminLayout() {
   }, [isAdmin]);
 
   return (
-    <div className="flex h-[100dvh] min-h-0 overflow-hidden bg-background">
+    <div className="erp-workspace flex h-[100dvh] min-h-0 overflow-hidden bg-background">
       <BlockingNoticeModal notices={blockingNotices} onAcknowledged={refresh} />
       {/* Mobile header */}
       <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between border-b bg-sidebar text-sidebar-foreground px-3 py-2.5 md:hidden">
@@ -273,7 +273,7 @@ export default function AdminLayout() {
               type="button"
               size="sm"
               variant={workspace === 'website' ? 'default' : 'ghost'}
-              className="h-9 gap-1.5 px-2 text-xs"
+              className="h-8 gap-1.5 px-2 text-xs"
               aria-pressed={workspace === 'website'}
               onClick={() => { setWorkspace('website'); navigate('/admin/website/performance'); setSidebarOpen(false); }}
             >
