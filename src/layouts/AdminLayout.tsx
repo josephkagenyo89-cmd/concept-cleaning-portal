@@ -224,10 +224,10 @@ export default function AdminLayout() {
   }, [isAdmin]);
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="flex h-[100dvh] min-h-0 overflow-hidden bg-background">
       <BlockingNoticeModal notices={blockingNotices} onAcknowledged={refresh} />
       {/* Mobile header */}
-      <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between border-b bg-sidebar text-sidebar-foreground px-4 py-3 md:hidden">
+      <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between border-b bg-sidebar text-sidebar-foreground px-3 py-2.5 md:hidden">
         <div className="flex items-center gap-2">
           <img src="/icon-192.png" alt="Concept Cleaning Services" className="h-9 w-9 rounded-md object-contain bg-white p-0.5" />
           <div className="leading-tight">
@@ -242,11 +242,11 @@ export default function AdminLayout() {
 
       {/* Sidebar */}
       <aside className={cn(
-        'fixed top-14 bottom-0 left-0 z-40 w-64 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform md:inset-y-0 md:translate-x-0 md:static flex flex-col',
+        'fixed top-14 bottom-0 left-0 z-40 flex min-h-0 w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform md:inset-y-0 md:h-dvh md:translate-x-0 md:static',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       )}>
         {/* Brand */}
-        <div className="hidden md:flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
+        <div className="hidden md:flex items-center gap-3 border-b border-sidebar-border px-4 py-3">
           <img src="/icon-192.png" alt="Concept Cleaning Services" className="h-11 w-11 rounded-lg object-contain bg-white p-0.5 shrink-0" />
           <div className="leading-tight">
             <div className="text-base font-extrabold tracking-wide">CONCEPT</div>
@@ -256,14 +256,14 @@ export default function AdminLayout() {
         </div>
 
         {/* Workspace switch: ERP operations and website administration share this authenticated ERP session. */}
-        <div className="px-3 py-3 border-b border-sidebar-border">
+        <div className="border-b border-sidebar-border px-3 py-2">
           <p className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-[0.15em] text-sidebar-foreground/60">Management workspace</p>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-sidebar-accent/60 p-1">
             <Button
               type="button"
               size="sm"
               variant={workspace === 'erp' ? 'default' : 'ghost'}
-              className="h-9 gap-1.5 px-2 text-xs"
+              className="h-8 gap-1.5 px-2 text-xs"
               aria-pressed={workspace === 'erp'}
               onClick={() => { setWorkspace('erp'); navigate('/admin'); setSidebarOpen(false); }}
             >
@@ -282,7 +282,7 @@ export default function AdminLayout() {
           </div>
         </div>
 
-        <nav className="flex-1 flex flex-col gap-0.5 px-3 py-3 mt-0 overflow-y-auto">
+        <nav className="min-h-0 flex-1 flex flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 py-2">
           <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">{workspace === 'website' ? 'Website Modules' : 'ERP Modules'}</p>
           {moduleGroups.filter(({ key }) => workspace === 'website' ? key === 'website' : key !== 'website').map(({ key, label, icon: Icon, items }) => {
             const expanded = Boolean(expandedGroups[key]);
@@ -293,7 +293,7 @@ export default function AdminLayout() {
               <div key={key} className="pt-1">
                 <button type="button" onClick={() => setExpandedGroups((current) => ({ ...current, [key]: !current[key] }))}
                   aria-expanded={expanded}
-                  className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors',
+                  className={cn('flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-semibold transition-colors',
                     active ? 'text-primary' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="flex-1 text-left">{label}</span>
@@ -303,7 +303,7 @@ export default function AdminLayout() {
                   <div className="ml-3 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-3">
                     {items.map(({ to, icon: ItemIcon, label: itemLabel, end }) => (
                       <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
-                        className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors',
+                        className={({ isActive }) => cn('flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors',
                           isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
                         {ItemIcon && <ItemIcon className="h-3.5 w-3.5 shrink-0" />}
                         <span className="block truncate">{itemLabel}</span>
@@ -317,10 +317,10 @@ export default function AdminLayout() {
 
           {workspace === 'erp' && (
             <>
-              <p className="px-3 pt-4 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Management & Administration</p>
+              <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-[0.15em]">Management & Administration</p>
               {navItems.map(({ to, icon: Icon, label, end }) => (
                 <NavLink key={to} to={to} end={end} onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) => cn('flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  className={({ isActive }) => cn('flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
                     isActive ? 'bg-primary text-primary-foreground font-medium shadow-sm' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
                   <Icon className="h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
                 </NavLink>
@@ -337,15 +337,15 @@ export default function AdminLayout() {
         </nav>
 
         {/* Support card */}
-        <div className="px-3 pb-3 mt-auto">
-          <div className="rounded-lg bg-sidebar-accent/60 ring-1 ring-sidebar-border p-3 text-center">
+        <div className="mt-auto shrink-0 px-3 pb-2">
+          <div className="rounded-lg bg-sidebar-accent/60 ring-1 ring-sidebar-border p-2.5 text-center">
             <div className="text-[11px] font-semibold text-sidebar-foreground">Need Support?</div>
             <a href="tel:+254796563741" className="block text-xs text-sidebar-foreground/85 hover:text-sidebar-foreground mt-1">+254 796 563 741</a>
             <a href="mailto:support@conceptcs.co.ke" className="block text-[11px] text-sidebar-foreground/70 hover:text-sidebar-foreground truncate">support@conceptcs.co.ke</a>
           </div>
           <button
             onClick={signOut}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-foreground border border-sidebar-border"
+            className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-md border border-sidebar-border px-3 py-1.5 text-xs text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-foreground"
           >
             <LogOut className="h-4 w-4" /> Sign Out
           </button>
@@ -358,8 +358,8 @@ export default function AdminLayout() {
       )}
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto mt-14 md:mt-0">
-        <div className="p-4 md:p-6 max-w-7xl mx-auto">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain mt-14 md:mt-0">
+        <div className="mx-auto w-full max-w-none px-3 py-3 sm:px-4 sm:py-4 xl:px-5 xl:py-4">
           <Outlet />
         </div>
       </main>
